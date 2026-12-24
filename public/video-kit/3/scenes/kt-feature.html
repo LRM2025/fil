@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="2.62 pop-soft · 2.80 ting">
+<title>Sorts itself</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .world { position: absolute; inset: 0; }
+  .line {
+    position: absolute; left: 50%; top: 0; margin: 0; width: 88cqw; transform: translateX(-50%);
+    text-align: center; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 8cqw; line-height: 1.08;
+  }
+  .line .w { display: inline-block; white-space: pre; transform-origin: 50% 60%; position: relative; }
+  .line.meas { visibility: hidden; }
+  .label {
+    position: absolute; left: 50%; top: 0; margin: 0; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 0.9cqw; white-space: nowrap;
+    font-family: var(--font-mono); font-size: 2.5cqw; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .label .dot { width: 0.7cqw; height: 0.7cqw; border-radius: 50%; background: var(--accent); }
+  .label .lt { display: inline-block; overflow: hidden; padding: 0.12em 0; margin: -0.12em 0; }
+  .label .lt > span { display: inline-block; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="world">
+    <p class="label"><i class="dot"></i><span class="lt"><span data-fil-text="label" data-fil-label="Small label">Organize</span></span></p>
+    <h1 class="line" data-fil-text="line" data-fil-label="The feature, in one line">Every piece, in its place.</h1>
+  </div>
+</main>
+<script>
+  // Sorts itself: the line about putting things in order opens out of
+  // order. Then it sorts itself, a pair of words at a time, on the beat:
+  // one lifts and arcs over (lit in the accent while it travels), the other
+  // dips under, and the words between them shuffle to make room. In order,
+  // it pulls in once, a click into place, and its label lands above it.
+  (() => {
+    const D = 5000, T = (s) => Math.min(1, Math.max(0, s / 5));
+    const W = 100;
+    const stage = document.querySelector('.stage');
+    const line = document.querySelector('.line');
+    const label = document.querySelector('.label');
+    const labelText = label.querySelector('[data-fil-text]');
+    const anim = (el, kf) => el.animate(kf, { duration: D, fill: 'both' });
+    // Each word's letters move; its trailing punctuation stays where it is,
+    // so the line out of order still reads as a sentence.
+    const raw = line.textContent.trim().split(/\s+/).filter(Boolean);
+    const words = raw.map((w) => { const m = /^(.*?[^.,;:!?…])?([.,;:!?…]*)$/.exec(w); return m && m[1] ? m[1] : w; });
+    const puncts = raw.map((w, i) => w.slice(words[i].length));
+    const n = words.length;
+    line.textContent = '';
+    const ws = words.map((w) => { const x = document.createElement('span'); x.className = 'w'; x.textContent = w; return x; });
+    const ps = puncts.map((q) => { const x = document.createElement('span'); x.className = 'w'; x.textContent = q; return x; });
+    // A hidden copy of the line, to find its rows and where words would sit.
+    const meas = line.cloneNode(false);
+    meas.removeAttribute('data-fil-text'); meas.removeAttribute('data-fil-label');
+    meas.classList.add('meas'); meas.setAttribute('aria-hidden', 'true');
+    line.after(meas);
+    const mw = words.map((w) => { const x = document.createElement('span'); x.className = 'w'; x.textContent = w; return x; });
+    const mp = puncts.map((q) => { const x = document.createElement('span'); x.className = 'w'; x.textContent = q; return x; });
+    const pA = ps.map((x) => anim(x, [{ transform: 'none' }, { transform: 'none' }]));
+    const wA = ws.map((x) => anim(x, [{ transform: 'none' }, { transform: 'none' }]));
+    const wC = ws.map((x) => anim(x, [{ color: 'var(--ink)' }, { color: 'var(--ink)' }]));
+    const dotA = anim(label.querySelector('.dot'), [{ transform: 'scale(0)' }, { transform: 'scale(0)' }]);
+    const labA = anim(labelText, [{ transform: 'translateY(115%)' }, { transform: 'translateY(115%)' }]);
+    const lineA = anim(line, [{ transform: 'translateX(-50%)' }, { transform: 'translateX(-50%)' }]);
+    const worldA = anim(document.querySelector('.world'), [{ transform: 'none' }, { transform: 'none' }]);
+    let rs = 0x51f15e;
+    const rnd = () => { rs = (rs + 0x6d2b79f5) | 0; let x = Math.imul(rs ^ (rs >>> 15), 1 | rs); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+
+    const fit = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      const H = stage.getBoundingClientRect().height / u;
+      rs = 0x51f15e;
+      // One row if it fits big enough, else two, balanced.
+      meas.textContent = '';
+      mw.forEach((x, i) => { meas.append(x, mp[i]); if (i < n - 1) meas.append(' '); });
+      meas.style.whiteSpace = 'nowrap';
+      let fs = 9;
+      for (let k = 0; k < 40 && fs > 5.4; k++) { meas.style.fontSize = fs + 'cqw'; if (meas.scrollWidth / u <= 86) break; fs *= 0.97; }
+      const oneRow = meas.scrollWidth / u <= 86;
+      if (!oneRow) meas.style.whiteSpace = '';
+      if (!oneRow) {
+        fs = 8;
+        for (let k = 0; k < 50; k++) { meas.style.fontSize = fs + 'cqw'; if (new Set(mw.map((x) => x.offsetTop)).size <= 2 && meas.scrollWidth <= meas.clientWidth + 1) break; fs *= 0.96; }
+      }
+      line.style.fontSize = meas.style.fontSize = fs + 'cqw';
+      // The rows, as the line ends.
+      const rowOf = mw.map((x) => x.offsetTop);
+      meas.style.whiteSpace = '';
+      const tops = [...new Set(rowOf)];
+      const rows = tops.map((tp) => words.map((_, i) => i).filter((i) => rowOf[i] === tp));
+      // The swaps that scramble it (seeded, within a row, each pair apart),
+      // undone in reverse order, one per beat.
+      const S = n < 2 ? 0 : 1;
+      const swaps = [];
+      const used = new Set();
+      // The swap undone last puts the line's last word in its place.
+      if (S > 0) {
+        const row = rows.find((r) => r.includes(n - 1));
+        const far = row.filter((i) => i !== n - 1).sort((a, b) => a - b);
+        if (far.length) { const a = far[Math.max(0, far.length - 3)]; swaps.push([Math.min(a, n - 1), n - 1]); used.add(Math.min(a, n - 1) + ':' + (n - 1)); }
+      }
+      for (let k = 0, tries = 0; swaps.length < S && tries < 400; tries++) {
+        const row = rows[Math.floor(rnd() * rows.length)];
+        if (row.length < 2) continue;
+        const a = row[Math.floor(rnd() * row.length)], b = row[Math.floor(rnd() * row.length)];
+        if (a === b || a === n - 1 || b === n - 1 || used.has(Math.min(a, b) + ':' + Math.max(a, b))) continue;
+        used.add(Math.min(a, b) + ':' + Math.max(a, b));
+        swaps.push([Math.min(a, b), Math.max(a, b)]);
+      }
+      let ord = words.map((_, i) => i);
+      const seq = [ord.slice()];
+      swaps.forEach(([a, b]) => { ord = ord.slice(); const ia = ord.indexOf(a), ib = ord.indexOf(b); [ord[ia], ord[ib]] = [ord[ib], ord[ia]]; seq.push(ord.slice()); });
+      const orders = seq.slice().reverse();
+      // Where each word sits in each order: each row laid out on its own.
+      const pos = orders.map((o) => {
+        const out = [], pout = [];
+        rows.forEach((row, ri) => {
+          const slots = row.slice().sort((a, b) => a - b);
+          meas.textContent = '';
+          meas.style.whiteSpace = 'nowrap';
+          slots.forEach((k, j) => { meas.append(mw[o[k]], mp[k]); if (j < slots.length - 1) meas.append(' '); });
+          slots.forEach((k) => { out[o[k]] = { x: mw[o[k]].offsetLeft / u, y: ri * fs * 1.08 }; pout[k] = { x: mp[k].offsetLeft / u, y: ri * fs * 1.08 }; });
+        });
+        meas.style.whiteSpace = '';
+        out.p = pout;
+        return out;
+      });
+      // The visible line laid out the same way: its rows, each centred.
+      line.textContent = '';
+      rows.forEach((row, ri) => {
+        row.forEach((i, k) => { line.append(ws[i], ps[i]); if (k < row.length - 1) line.append(' '); });
+        if (ri < rows.length - 1) line.append(document.createElement('br'));
+      });
+      const fin = words.map((_, i) => ({ x: ws[i].offsetLeft / u, y: ws[i].offsetTop / u }));
+      fin.p = puncts.map((_, i) => ({ x: ps[i].offsetLeft / u, y: ps[i].offsetTop / u }));
+      // pos is relative to each row's own start; make it relative to the
+      // visible row's (centred) start.
+      const shift = rows.map((row) => { const i = row[0]; return fin[i].x - pos[pos.length - 1][i].x; });
+      pos.forEach((p) => rows.forEach((row, ri) => row.forEach((i) => { p[i] = { x: p[i].x + shift[ri], y: fin[i].y }; p.p[i] = { x: p.p[i].x + shift[ri], y: fin.p[i].y }; })));
+      const lh = fs * 1.08;
+      const lhgt = line.offsetHeight / u;
+      const top = (H - lhgt) / 2 + 1.6;
+      line.style.top = top + 'cqw';
+      label.style.top = top - 4.6 - Math.max(0, (fs - 6) * 0.25) + 'cqw';
+      const beat0 = 0.72, each = 1.9, dur = 1.9;
+      const settle = beat0 + swaps.length * each + 0.08;
+      // The last word to go over stays lit: the last piece put in place.
+      const lastUp = (() => {
+        if (!swaps.length) return -1;
+        const j = swaps.length - 1, [a, b] = swaps[0];
+        return pos[j][a].x < pos[j][b].x ? a : b;
+      })();
+      // A word out of its place sits askew and dim; it straightens and
+      // comes up to full ink the moment it lands in its place.
+      const placed = (k, i) => Math.abs(pos[k][i].x - fin[i].x) < Math.max(1.2, lh * 0.15) && Math.abs(pos[k][i].y - fin[i].y) < 0.05;
+      let rr = 0x2a9f;
+      const rr1 = () => { rr = (rr * 1103515245 + 12345) & 0x7fffffff; return rr / 0x7fffffff; };
+      const askew = words.map((_, i) => ({ r: (i % 2 ? 1 : -1) * (3 + rr1() * 4), y: (rr1() - 0.5) * lh * 0.36 }));
+      ws.forEach((x, i) => {
+        const f = [];
+        const tilt = (k) => (placed(k, i) ? ' translateY(0cqw) rotate(0deg)' : ` translateY(${askew[i].y.toFixed(3)}cqw) rotate(${askew[i].r.toFixed(2)}deg)`);
+        const at = (k, extra = '') => `translate(${(pos[k][i].x - fin[i].x).toFixed(3)}cqw, ${(pos[k][i].y - fin[i].y).toFixed(3)}cqw)${tilt(k)}${extra}`;
+        // It opens by rising into its (wrong) order, word after word.
+        const e0 = 0.04 + orders[0].indexOf(i) * 0.05;
+        f.push({ transform: at(0, ` translateY(${(lh * 0.32).toFixed(3)}cqw) scale(1)`), opacity: 0, offset: 0 });
+        f.push({ transform: at(0, ` translateY(${(lh * 0.32).toFixed(3)}cqw) scale(1)`), opacity: 0, offset: T(e0), easing: 'cubic-bezier(.16,1,.3,1)' });
+        f.push({ transform: at(0, ' translateY(0cqw) scale(1)'), opacity: 1, offset: T(e0 + 0.4) });
+        const col = [{ color: placed(0, i) ? 'var(--ink)' : 'var(--muted)', offset: 0 }];
+        swaps.forEach((_, j) => {
+          const t0 = beat0 + j * each, t1 = t0 + dur;
+          const [a, b] = swaps[swaps.length - 1 - j];
+          const isPair = i === a || i === b;
+          const other = i === a ? b : a;
+          const up = isPair && pos[j][i].x < pos[j][other].x;
+          const ri = rows.findIndex((row) => row.includes(i));
+          const dir = rows.length > 1 && ri === rows.length - 1 ? 1 : -1;
+          const sx = pos[j][i].x - fin[i].x, ex = pos[j + 1][i].x - fin[i].x;
+          const sy = pos[j][i].y - fin[i].y, ey = pos[j + 1][i].y - fin[i].y;
+          f.push({ transform: at(j, ' translateY(0cqw) scale(1)'), opacity: 1, offset: T(t0), easing: 'cubic-bezier(.3,0,.2,1)' });
+          if (isPair) {
+            // Lifted clear first, carried across in its own lane, set down
+            // last, with a little give as it lands.
+            const ly = up ? dir * lh * 0.66 : rows.length === 1 ? lh * 0.6 : 0;
+            const sc = up ? 1.04 : rows.length === 1 ? 0.92 : 0.84;
+            const tl = tilt(j);
+            const p = (q) => `translate(${(sx + (ex - sx) * q).toFixed(3)}cqw, ${(sy + (ey - sy) * q + ly).toFixed(3)}cqw)${tl} scale(${sc})`;
+            f.push({ transform: p(0.04) + ' translateY(0cqw)', opacity: 1, offset: T(t0 + dur * 0.2), easing: 'cubic-bezier(.45,0,.55,1)' });
+            f.push({ transform: p(0.96) + ' translateY(0cqw)', opacity: 1, offset: T(t0 + dur * 0.8), easing: 'cubic-bezier(.6,0,.4,1)' });
+            f.push({ transform: at(j + 1, ' translateY(0cqw) scale(1.03, 0.93)'), opacity: 1, offset: T(t1), easing: 'cubic-bezier(.3,1.5,.5,1)' });
+            if (placed(j + 1, i)) {
+              const lastWord = i === n - 1;
+              col.push({ color: col[col.length - 1].color, offset: T(t1 - 0.12) }, { color: lastWord ? 'var(--accent)' : 'var(--ink)', offset: T(t1 + 0.04) });
+            }
+          } else {
+            f.push({ transform: at(j, ' translateY(0cqw) scale(1)'), opacity: 1, offset: T(t0 + dur * 0.3), easing: 'cubic-bezier(.65,0,.35,1)' });
+            f.push({ transform: at(j + 1, ' translateY(0cqw) scale(1)'), opacity: 1, offset: T(t0 + dur * 0.72) });
+            f.push({ transform: at(j + 1, ' translateY(0cqw) scale(1)'), opacity: 1, offset: T(t1) });
+            if (placed(j + 1, i) && !placed(j, i)) col.push({ color: col[col.length - 1].color, offset: T(t0 + dur * 0.55) }, { color: i === n - 1 ? 'var(--accent)' : 'var(--ink)', offset: T(t0 + dur * 0.75) });
+          }
+          f.push({ transform: at(j + 1, ' translateY(0cqw) scale(1)'), opacity: 1, offset: T(t1 + 0.2) });
+        });
+        f.push({ transform: 'translate(0cqw, 0cqw) translateY(0cqw) rotate(0deg) translateY(0cqw) scale(1)', opacity: 1, offset: 1 });
+        let last = 0;
+        f.forEach((k) => { if (k.offset < last) k.offset = last; last = k.offset; });
+        wA[i].effect.setKeyframes(f);
+        col.push({ color: col[col.length - 1].color, offset: 1 });
+        last = 0; col.forEach((k) => { if (k.offset < last) k.offset = last; last = k.offset; });
+        wC[i].effect.setKeyframes(col);
+      });
+      ps.forEach((x, k) => {
+        const at = (j) => `translate(${(pos[j].p[k].x - fin.p[k].x).toFixed(3)}cqw, 0cqw)`;
+        const e0 = 0.04 + k * 0.05;
+        const f = [
+          { transform: at(0) + ` translateY(${(lh * 0.32).toFixed(3)}cqw)`, opacity: 0, offset: 0 },
+          { transform: at(0) + ` translateY(${(lh * 0.32).toFixed(3)}cqw)`, opacity: 0, offset: T(e0), easing: 'cubic-bezier(.16,1,.3,1)' },
+          { transform: at(0) + ' translateY(0cqw)', opacity: 1, offset: T(e0 + 0.4) },
+        ];
+        swaps.forEach((_, j) => {
+          const t0 = beat0 + j * each;
+          f.push({ transform: at(j) + ' translateY(0cqw)', opacity: 1, offset: T(t0 + dur * 0.3), easing: 'cubic-bezier(.65,0,.35,1)' });
+          f.push({ transform: at(j + 1) + ' translateY(0cqw)', opacity: 1, offset: T(t0 + dur * 0.72) });
+        });
+        f.push({ transform: 'translate(0cqw, 0cqw) translateY(0cqw)', opacity: 1, offset: 1 });
+        let lo = 0; f.forEach((q) => { if (q.offset < lo) q.offset = lo; lo = q.offset; });
+        pA[k].effect.setKeyframes(f);
+      });
+      // In order, the line pulls in tight once, a click into place.
+      lineA.effect.setKeyframes([
+        { transform: 'translateX(-50%)', offset: 0 },
+        { transform: 'translateX(-50%)', offset: T(settle), easing: 'cubic-bezier(.5,0,.6,1)' },
+        { transform: 'translateX(-50%) scale(.975, 1)', offset: T(settle + 0.1), easing: 'cubic-bezier(.3,1.5,.5,1)' },
+        { transform: 'translateX(-50%)', offset: T(settle + 0.42) },
+        { transform: 'translateX(-50%)', offset: 1 },
+      ]);
+      worldA.effect.setKeyframes([
+        { transform: 'none', offset: 0 },
+        { transform: 'none', offset: T(settle + 0.2), easing: 'cubic-bezier(.4,0,.2,1)' },
+        { transform: 'scale(1.035)', offset: T(4.7) },
+        { transform: 'scale(1.035)', offset: 1 },
+      ]);
+      const k0 = settle - 0.06;
+      dotA.effect.setKeyframes([
+        { transform: 'scale(0)', offset: 0 },
+        { transform: 'scale(0)', offset: T(k0), easing: 'cubic-bezier(.3,1.5,.5,1)' },
+        { transform: 'none', offset: T(k0 + 0.34) },
+        { transform: 'none', offset: 1 },
+      ]);
+      labA.effect.setKeyframes([
+        { transform: 'translateY(115%)', offset: 0 },
+        { transform: 'translateY(115%)', offset: T(k0), easing: 'cubic-bezier(.2,.8,.2,1)' },
+        { transform: 'none', offset: T(k0 + 0.7) },
+        { transform: 'none', offset: 1 },
+      ]);
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+/* A video's Edit tab (VideoLook.jsx): the video as it'll be made, drawn
+   on a canvas over the playing file (kept out of sight), its look in the
+   inspector, and a play row above Save. */
+.lv-vl-src {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+.lv-vl-frame {
+  cursor: pointer;
+}
+.lv-vl-load {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--fg-3);
+}
+.lv-vl-note {
+  line-height: 1.45;
+}
+.lv-vl-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.lv-vl-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fg-2);
+  transition: width 0.2s linear;
+}
+.lv-vl-play {
+  flex-wrap: nowrap;
+}
+.lv-vl-time {
+  flex: none;
+  font-size: 12px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.lv-vl-scrub {
+  flex: 1;
+  min-width: 0;
+}
+/* While the video's being made from it, the look can't change. */
+.lv-vl-insp[aria-disabled='true'] .lv-lx-ibody {
+  pointer-events: none;
+  opacity: 0.55;
+}
+/* Eye contact by NVIDIA (EyeContactSection.jsx): its button with its
+   price, as Studio Sound's. */
+.lv-vl-eyes {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: 2px;
+}
+.lv-vl-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 4px;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+.lv-vl-cost .i {
+  width: 12px;
+  height: 12px;
+}
+/* Eye contact that's on: Use my own eyes, and Make again with its price. */
+.lv-vl-eyes-row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.lv-vl-eyes-row .lv-vl-eyes {
+  margin-top: 0;
+}

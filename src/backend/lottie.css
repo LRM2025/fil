@@ -1,0 +1,108 @@
+/* Lottie animations (LottieView.jsx): a tile as tall as the animation's
+   own shape, and its full view with a bar of controls under it. */
+
+.lv-lottie {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+.lv-lottie-stage {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.lv-lottie-stage > svg {
+  display: block;
+}
+.lv-lottie-failed {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 120px;
+  padding: 16px;
+  color: var(--fg-3);
+  font-size: 12px;
+  text-align: center;
+}
+.lv-lottie-failed .i {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---------- full view ---------- */
+
+.lv-lottie-full {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.lv-lottie-fit {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  container-type: size;
+}
+.lv-lottie-fit .lv-lottie {
+  /* As large as fits, at its own shape. */
+  width: min(100cqw, 100cqh * var(--r, 1));
+}
+.lv-lottie-back-light .lv-lottie-fit .lv-lottie {
+  background: #fff;
+}
+.lv-lottie-back-dark .lv-lottie-fit .lv-lottie {
+  background: #111;
+}
+.lv-lottie-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 auto 16px;
+  padding: 6px 8px;
+  width: min(720px, calc(100% - 32px));
+  border-radius: 12px;
+  background: var(--surface);
+  outline: var(--hair) solid var(--line);
+  outline-offset: calc(var(--hair) * -1);
+}
+.lv-lottie-bar .icon-btn {
+  flex: none;
+}
+.lv-lottie-scrub {
+  flex: 1;
+  min-width: 80px;
+}
+.lv-lottie-t,
+.lv-lottie-facts {
+  flex: none;
+  font-size: 11px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.lv-lottie-pick {
+  flex: none;
+  width: auto;
+  max-width: 160px;
+  height: 30px;
+}
+/* In the full view's strip of files: itself, small. */
+.lv-strip-lottie {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.lv-lottie-backbtn {
+  flex: none;
+}
+@media (max-width: 640px) {
+  .lv-lottie-facts {
+    display: none;
+  }
+}

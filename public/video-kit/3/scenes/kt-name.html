@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.95 whoosh-soft · 2.05 thud · 4.30 pop-soft">
+<title>Out from behind</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  /* The logo: its frame moves; the slot inside is the picture. */
+  .mark { position: absolute; left: 0; top: 0; width: 10cqw; transform-origin: 50% 50%; z-index: 2; }
+  .logo { width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 0; }
+  .logo svg { display: block; width: 100%; height: 100%; }
+  /* The name: each letter stands up on its baseline. */
+  .name {
+    position: absolute; left: 0; top: 0; margin: 0; white-space: nowrap;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    line-height: 1; color: var(--ink); letter-spacing: calc(var(--display-track) * 0.55);
+  }
+  .name .w { display: inline-block; white-space: nowrap; }
+  .name .c { display: inline-block; white-space: pre; }
+  /* What it is, sliding out from under the name. */
+  .desc {
+    position: absolute; left: 0; top: 0; margin: 0; text-align: center; text-wrap: balance;
+    font-family: var(--font-text); font-weight: 450; font-size: 2.6cqw; letter-spacing: -0.005em; line-height: 1.25;
+    color: color-mix(in srgb, var(--ink) 86%, transparent);
+  }
+  .desc .dw { display: inline-block; white-space: pre; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam">
+    <div class="mark">
+      <div class="logo" data-fil-image="logo" data-fil-label="Logo" data-fil-fit="contain">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color: color-mix(in srgb, var(--c1) 84%, var(--ink))"/><stop offset="1" style="stop-color: var(--c1)"/></linearGradient>
+            <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color: var(--c2)"/><stop offset="1" style="stop-color: color-mix(in srgb, var(--c2) 80%, transparent)"/></linearGradient>
+            <linearGradient id="g3" x1="1" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color: color-mix(in srgb, var(--c3) 92%, var(--ink))"/><stop offset="1" style="stop-color: color-mix(in srgb, var(--c3) 74%, transparent)"/></linearGradient>
+          </defs>
+          <polygon points="50,8 88,30 50,52 12,30" fill="url(#g1)"/>
+          <polygon points="12,30 50,52 50,95 12,73" fill="url(#g2)"/>
+          <polygon points="88,30 50,52 50,95 88,73" fill="url(#g3)"/>
+        </svg>
+      </div>
+    </div>
+    <h1 class="name" data-fil-text="name" data-fil-label="Name">Fil</h1>
+    <p class="desc" data-fil-text="descriptor" data-fil-label="What it is">A canvas where Claude makes pictures, films, sites and 3D.</p>
+  </div>
+</main>
+<script>
+  // The words are read from their marked elements at load. The logo starts
+  // alone and big in the middle; it shrinks and slides to its place in the
+  // lockup and lands, and the name stands up beside it letter by letter,
+  // each one hinged on its baseline, the nearest first. Then what it is
+  // slides out from under the name. Layout is measured and redone when fonts
+  // arrive or the stage changes size: the same Animation objects get new
+  // keyframes, so the timing never moves.
+  (() => {
+    const D = 5000;
+    const stage = document.querySelector('.stage');
+    const cam = document.querySelector('.cam');
+    const mark = document.querySelector('.mark');
+    const name = document.querySelector('.name');
+    const desc = document.querySelector('.desc');
+    const MOVE = 'cubic-bezier(.65,0,.35,1)', OUT = 'cubic-bezier(.2,.8,.2,1)';
+
+    // The name's letters, inside unbreakable words.
+    const nt = name.textContent.replace(/\s+/g, ' ').trim();
+    name.textContent = '';
+    const C = [];
+    nt.split(' ').forEach((word, wi, all) => {
+      const w = document.createElement('span'); w.className = 'w';
+      for (const ch of word) { const c = document.createElement('span'); c.className = 'c'; c.textContent = ch; w.append(c); C.push(c); }
+      name.append(w); if (wi < all.length - 1) name.append(' ');
+    });
+    const dt = desc.textContent.replace(/\s+/g, ' ').trim();
+    desc.textContent = '';
+    const DW = dt.split(' ').map((w, i, all) => { const s = document.createElement('span'); s.className = 'dw'; s.textContent = w; desc.append(s); if (i < all.length - 1) desc.append(' '); return s; });
+
+    const T = { go: 420, desc: 2150 };
+    const anims = [];
+    const add = (el, make) => { const a = el.animate([{ transform: 'none' }, { transform: 'none' }], { duration: D, fill: 'both', easing: 'linear' }); anims.push({ a, make }); return a; };
+    const at = (ms) => Math.max(0, Math.min(1, ms / D));
+
+    // The logo: big in the middle, then to its place, a touch past, back.
+    // The logo: big in the middle, turning to face us; then, in one long
+    // ease-out, it shrinks and slides left to its place while the name
+    // slides out from behind it to the right, showing only past the logo's
+    // edge. Sampled here so the two stay locked together.
+    const P = (m, x, y, ry, s1, s2 = s1) => `translate(${x}px, ${y}px) perspective(${m.a.p}px) rotateY(${ry}deg) scale(${s1}, ${s2})`;
+    const A = 520, B = 2050, N = 28;
+    const outE = (t) => 1 - Math.pow(1 - t, 3.2);
+    add(mark, (m) => {
+      const k = [];
+      k.push({ offset: 0, transform: P(m, m.a.x, m.a.y, -40, m.a.k * 0.62), easing: 'cubic-bezier(.2,.9,.3,1.1)' });
+      k.push({ offset: at(A * 0.72), transform: P(m, m.a.x, m.a.y, 6, m.a.k * 1.06), easing: 'cubic-bezier(.4,0,.4,1)' });
+      k.push({ offset: at(A), transform: P(m, m.a.x, m.a.y, 0, m.a.k), easing: 'linear' });
+      for (let i = 1; i <= N; i++) { const p = outE(i / N), sc = m.a.k + (1 - m.a.k) * p; k.push({ offset: at(A + (B - A) * i / N), transform: P(m, m.a.x + (m.b.x - m.a.x) * p, m.a.y + (m.b.y - m.a.y) * p, 0, sc), easing: 'linear' }); }
+      k.push({ offset: at(4000), transform: P(m, m.b.x, m.b.y, 0, 1), easing: 'cubic-bezier(.45,0,.3,1)' });
+      k.push({ offset: at(4300), transform: P(m, m.b.x, m.b.y, 20, 1.03), easing: 'cubic-bezier(.4,0,.3,1)' });
+      k.push({ offset: at(4750), transform: P(m, m.b.x, m.b.y, 0, 1), easing: 'linear' });
+      k.push({ offset: 1, transform: P(m, m.b.x, m.b.y, 0, 1) });
+      return k;
+    });
+    add(name, (m) => {
+      const k = [];
+      const at0 = (p) => {
+        const sc = m.a.k + (1 - m.a.k) * p;
+        const lx = m.a.x + (m.b.x - m.a.x) * p;                // logo box's left (unscaled origin at its centre)
+        // the logo's visible right edge (a little inside its box, where most marks end)
+        const logoRight = lx + m.logoW / 2 + (m.logoW / 2) * sc * 0.8;
+        const nx = (1 - p) * m.startOff;
+        const cl = Math.max(-0.3 * m.em, logoRight - (m.nameL + nx));
+        return { transform: `translateX(${nx}px)`, clipPath: `inset(-0.3em -0.3em -0.3em ${cl}px)` };
+      };
+      k.push({ offset: 0, ...at0(0), easing: 'linear' });
+      k.push({ offset: at(A), ...at0(0), easing: 'linear' });
+      for (let i = 1; i <= N; i++) k.push({ offset: at(A + (B - A) * i / N), ...at0(outE(i / N)), easing: 'linear' });
+      k.push({ offset: 1, ...at0(1) });
+      return k;
+    });
+    // What it is: out from under the name, word by word.
+    DW.forEach((w) => add(w, (m) => { const t0 = T.desc + m.idx(w) * 45; return [
+      { offset: 0, transform: 'translateY(0.5em)', opacity: 0, filter: 'blur(0.15em)', easing: 'linear' },
+      { offset: at(t0), transform: 'translateY(0.5em)', opacity: 0, filter: 'blur(0.15em)', easing: OUT },
+      { offset: at(t0 + 600), transform: 'none', opacity: 1, filter: 'blur(0px)', easing: 'linear' },
+      { offset: 1, transform: 'none', opacity: 1, filter: 'blur(0px)' },
+    ]; }));
+    // A slow push over the whole shot.
+    cam.animate([{ transform: 'scale(1)', easing: 'cubic-bezier(.4,0,.6,1)' }, { transform: 'scale(1.03)', offset: 0.5, easing: 'cubic-bezier(.3,0,.2,1)' }, { transform: 'scale(1.09)' }], { duration: D, fill: 'both' });
+
+    const fit = () => {
+      const r = stage.getBoundingClientRect(), u = r.width / 100;
+      if (!(u > 0)) return;
+      const H = r.height;
+      // The name as big as fits beside its logo; the descriptor under it.
+      let fs = 20;
+      const logoOf = (f) => f * 0.86, gapOf = (f) => f * 0.07;
+      for (let k = 0; k < 40; k++) {
+        name.style.fontSize = fs + 'cqw';
+        const wpx = name.offsetWidth + (logoOf(fs) + gapOf(fs)) * u;
+        if (wpx <= 78 * u) break;
+        fs *= 0.95;
+      }
+      let fd = Math.min(3.3, Math.max(2.1, fs * 0.19));
+      desc.style.fontSize = fd + 'cqw';
+      const logoW = logoOf(fs) * u, gap = gapOf(fs) * u;
+      mark.style.width = logoW + 'px';
+      // the descriptor no wider than the lockup (two lines if it must)
+      const lockW0 = logoW + gap + name.offsetWidth;
+      desc.style.width = 'auto'; desc.style.whiteSpace = 'nowrap';
+      const target = Math.min(Math.max(lockW0 * 1.05, 34 * u), 66 * u);
+      if (desc.offsetWidth > target) { desc.style.whiteSpace = 'normal'; desc.style.width = target + 'px'; }
+      for (let k = 0; k < 20 && (desc.offsetWidth > 80 * u || desc.offsetHeight > fd * u * 1.25 * 2.2); k++) { fd *= 0.95; desc.style.fontSize = fd + 'cqw'; }
+      const nameW = name.offsetWidth, nameH = name.offsetHeight;
+      const lockW = logoW + gap + nameW;
+      const descGap = fs * u * 0.1;
+      const groupH = nameH + descGap + desc.offsetHeight;
+      const gx = (r.width - lockW) / 2 - lockW * 0.025, gy = H * 0.5 - groupH / 2;
+      name.style.left = (gx + logoW + gap) + 'px'; name.style.top = gy + 'px';
+      desc.style.left = ((r.width - desc.offsetWidth) / 2) + 'px'; desc.style.top = (gy + nameH + descGap) + 'px';
+      // The logo's place: centred on the name's capital height.
+      const base = document.createElement('span'); base.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+      name.prepend(base);
+      const baseline = gy + base.offsetTop; base.remove();
+      const capMid = baseline - fs * u * 0.36;
+      const b = { x: gx, y: capMid - logoW / 2 };
+      // Big in the middle at first.
+      const k0 = Math.min(2.4, (0.42 * H) / logoW);
+      const a = { x: r.width / 2 - logoW / 2, y: H / 2 - logoW / 2, k: k0, p: logoW * 4 };
+      mark.style.transformOrigin = '50% 50%';
+      const nameL = gx + logoW + gap;
+      const tops = [...new Set(DW.map((w) => Math.round(w.offsetTop)))].sort((p, q) => p - q);
+      const m = { a, b, u, logoW, gap, nameL, em: fs * u, startOff: (a.x + logoW / 2) - (nameL + nameW), lineOf: (w) => tops.indexOf(Math.round(w.offsetTop)), idx: (w) => DW.indexOf(w) };
+      anims.forEach(({ a: an, make }) => an.effect.setKeyframes(make(m)));
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

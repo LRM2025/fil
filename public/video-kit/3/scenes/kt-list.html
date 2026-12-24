@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="1.34 tap · 2.08 tap · 2.73 tap · 2.96 ting">
+<title>Lined up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .world { position: absolute; inset: 0; }
+  .src { display: none; }
+  /* The list: the three features stacked, seen through a window one line
+     tall that opens at the end. Placed by script. */
+  .row {
+    position: absolute; left: 0; top: 0; margin: 0; white-space: nowrap; transform-origin: 0 0;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 8cqw; line-height: 1.1;
+  }
+  .num {
+    position: absolute; left: 0; top: 0; margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono); font-weight: 500; line-height: 1; letter-spacing: 0.04em; color: var(--accent);
+  }
+  .row .ix {
+    display: none; position: absolute; right: 100%; top: 0.24em; margin-right: 0.6em; font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono); font-weight: 500; font-size: 0.4em; line-height: 1; letter-spacing: 0.06em; color: var(--accent);
+  }
+  .headline {
+    position: absolute; left: 0; top: 0; margin: 0; width: 80cqw;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: calc(var(--display-track) * 0.75);
+    font-size: 7cqw; line-height: 1.04; color: var(--ink); text-wrap: balance;
+  }
+  .headline .ln { display: block; overflow: hidden; padding: 0.06em 0.1em 0.24em; margin: -0.06em -0.1em -0.24em; }
+  .headline .li { display: block; }
+  .headline.meas { visibility: hidden; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="world">
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">One canvas makes all of it.</h1>
+    <p class="src" data-fil-text="list" data-fil-label="Three features">Pictures in seconds · Films cut to the beat · Sites that go live</p>
+  </div>
+</main>
+<script>
+  // Lined up: one continuous hand-off. Each feature rises big, low in the
+  // frame, and is carried up on the same curve into its line of the list
+  // above, each quicker than the last, the next already rising as the one
+  // before it docks; each line's number ticks on in its column as it lands.
+  // The headline then rises under the list with its own weight, and the
+  // frame keeps one slow push from first to last.
+  (() => {
+    const D = 5000, T = (s) => Math.min(1, Math.max(0, s / 5));
+    const W = 100;
+    const stage = document.querySelector('.stage');
+    const world = document.querySelector('.world');
+    const src = document.querySelector('.src');
+    const head = document.querySelector('.headline');
+    const anim = (el, kf) => el.animate(kf, { duration: D, fill: 'both' });
+    const items = src.textContent.split(/\s+·\s+/).map((x) => x.trim()).filter(Boolean);
+    const n = items.length;
+    const rows = items.map((t) => { const r = document.createElement('p'); r.className = 'row'; r.textContent = t; world.append(r); return r; });
+    const nums = items.map((_, i) => { const x = document.createElement('p'); x.className = 'num'; x.textContent = String(i + 1).padStart(2, '0'); world.append(x); return x; });
+    const rowA = rows.map((r) => anim(r, [{ transform: 'none' }, { transform: 'none' }]));
+    const rowM = rows.map((r) => anim(r, [{ clipPath: 'none' }, { clipPath: 'none' }]));
+    const rowC = rows.map((r) => anim(r, [{ color: 'var(--ink)' }, { color: 'var(--ink)' }]));
+    const numA = nums.map((x) => anim(x, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(0)', opacity: 0 }]));
+    // The headline in masked lines, built from the one marked element.
+    const hw = head.textContent.trim().split(/\s+/).filter(Boolean);
+    const meas = head.cloneNode(false);
+    meas.removeAttribute('data-fil-text'); meas.removeAttribute('data-fil-label');
+    meas.classList.add('meas'); meas.setAttribute('aria-hidden', 'true');
+    const ms = hw.map((w, i) => { const x = document.createElement('span'); x.textContent = w; meas.append(x); if (i < hw.length - 1) meas.append(' '); return x; });
+    head.after(meas);
+    head.textContent = '';
+    const hl = [0, 1].map(() => { const o = document.createElement('span'), x = document.createElement('span'); o.className = 'ln'; x.className = 'li'; o.append(x); head.append(o); return x; });
+    const hA = hl.map((x) => anim(x, [{ transform: 'translateY(140%)' }, { transform: 'translateY(140%)' }]));
+    const hTrack = anim(head, [{ letterSpacing: 'normal' }, { letterSpacing: 'normal' }]);
+    // One slow push, first frame to last.
+    anim(world, [{ transform: 'none', offset: 0 }, { transform: 'scale(1.04)', offset: 1 }]);
+
+    const fit = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      const H = stage.getBoundingClientRect().height / u;
+      // The headline: big, two lines at most.
+      let hs = 8.4;
+      meas.style.width = '76cqw';
+      for (let k = 0; k < 40; k++) {
+        meas.style.fontSize = hs + 'cqw';
+        const tops = [...new Set(ms.map((x) => x.offsetTop))];
+        const wide = Math.max(...tops.map((tp) => { const r = ms.filter((x) => x.offsetTop === tp); return r[r.length - 1].offsetLeft + r[r.length - 1].offsetWidth - r[0].offsetLeft; })) / u;
+        if (tops.length <= 2 && wide <= 66) break;
+        hs *= 0.96;
+      }
+      head.style.fontSize = hs + 'cqw';
+      const groups = [];
+      ms.forEach((x, i) => { const g = groups.find((r) => r.top === x.offsetTop); if (g) g.w.push(i); else groups.push({ top: x.offsetTop, w: [i] }); });
+      hl.forEach((x, k) => { x.textContent = groups[k] ? groups[k].w.map((i) => hw[i]).join(' ') : ''; x.parentNode.style.display = groups[k] ? '' : 'none'; });
+      const headW = Math.max(...groups.map((g) => { const a = ms[g.w[0]], b = ms[g.w[g.w.length - 1]]; return (b.offsetLeft + b.offsetWidth - a.offsetLeft) / u; }));
+      const hh = head.offsetHeight / u;
+      // A feature on its beat: as big as fits from the block's edge.
+      let F = Math.min(8.4, hs * 1.05);
+      const L0 = Math.max(10, (W - headW) / 2);
+      for (let k = 0; k < 50; k++) {
+        rows.forEach((r) => { r.style.fontSize = F + 'cqw'; });
+        if (Math.max(...rows.map((r) => r.offsetWidth)) / u <= W - L0 - 7) break;
+        F *= 0.97;
+      }
+      const rw = rows.map((r) => r.offsetWidth / u);
+      const lh = F * 1.1;
+      const widest = Math.max(...rw);
+      // The list, set under half the headline's size; its numbers in one
+      // column to its left, a little larger than a label.
+      const s = Math.min((hs * 0.4) / F, 56 / widest);
+      const nf = Math.max(1.6, hs * 0.2);
+      nums.forEach((x) => { x.style.fontSize = nf + 'cqw'; });
+      const numW = nums[0].offsetWidth / u, numGap = nf * 0.9;
+      const rowH = lh * s * 1.3;
+      const listH = rowH * (n - 1) + lh * s;
+      const gap = hs * 0.8;
+      const blockH = listH + gap + hh;
+      const top = (H - blockH) / 2;
+      // The block centred: the headline's width or the list's with its
+      // numbers, whichever is wider, and everything on one left edge.
+      const blockW = Math.max(headW, widest * s);
+      const L = W / 2 - blockW / 2;
+      const headTop = top + listH + gap;
+      head.style.left = L + 'cqw'; head.style.top = headTop + 'cqw';
+      const rowY = (k) => top + rowH * k;
+      nums.forEach((x, k) => { x.style.left = L - numGap - numW + 'cqw'; x.style.top = rowY(k) + lh * s * 0.5 - nf * 0.5 + 'cqw'; });
+      const heroY = headTop + hh / 2 - lh / 2;
+      // The hand-off: each rises, holds a moment, and is carried up; each
+      // quicker than the last, the next rising as it goes.
+      const rise = [0.42, 0.36, 0.32], hold = [0.3, 0.24, 0.2], dock = [0.62, 0.5, 0.42];
+      const at = [];
+      let t = 0;
+      for (let k = 0; k < n; k++) {
+        const r = rise[Math.min(k, 2)], h = hold[Math.min(k, 2)], d = dock[Math.min(k, 2)];
+        at.push({ a: t, b: t + r, c: t + r + h, e: t + r + h + d });
+        t = t + r + h + d * 0.42; // the next rises as this one clears the spot
+      }
+      const tr = (x, y, sc) => `translate(${x.toFixed(3)}cqw, ${y.toFixed(3)}cqw) scale(${sc.toFixed(4)})`;
+      rows.forEach((r, k) => {
+        const { a, b, c, e } = at[k];
+        const f = [];
+        // Up out of a mask at the hero's place, a touch high, settling.
+        f.push({ transform: tr(L, heroY + lh * 0.95, 1), offset: 0 });
+        f.push({ transform: tr(L, heroY + lh * 0.95, 1), offset: T(a), easing: 'cubic-bezier(.16,1,.3,1)' });
+        f.push({ transform: tr(L, heroY - 0.3, 1), offset: T(b), easing: 'cubic-bezier(.4,0,.3,1)' });
+        f.push({ transform: tr(L, heroY, 1.012), offset: T(c) });
+        // The shared curve up into its line: it shrinks first, then rises,
+        // bowing a little to the right on the way.
+        const M = 10;
+        for (let m = 1; m <= M; m++) {
+          const x = m / M;
+          const py = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+          const ps = 1 - Math.pow(1 - x, 2.4);
+          const bow = Math.sin(Math.PI * x) * 3.2;
+          const sc = 1.012 + (s - 1.012) * ps;
+          f.push({ transform: tr(L + bow, heroY + (rowY(k) - heroY) * py, sc), offset: T(c + (e - c) * x) });
+        }
+        f.push({ transform: tr(L, rowY(k), s), offset: 1 });
+        let lo = 0; f.forEach((q) => { if (q.offset < lo) q.offset = lo; lo = q.offset; });
+        rowA[k].effect.setKeyframes(f);
+        // Its mask stays put at the hero's foot while it rises, then lets go.
+        const cut = (d) => `inset(-40% -30% ${d.toFixed(3)}cqw -30%)`;
+        rowM[k].effect.setKeyframes([
+          { clipPath: cut(lh * 0.97), offset: 0 },
+          { clipPath: cut(lh * 0.97), offset: T(a), easing: 'cubic-bezier(.16,1,.3,1)' },
+          { clipPath: cut(-0.28 + lh * 0.02), offset: T(b), easing: 'cubic-bezier(.4,0,.3,1)' },
+          { clipPath: cut(lh * 0.02), offset: T(b + 0.12) },
+          { clipPath: cut(-lh * 0.6), offset: T(b + 0.13) },
+          { clipPath: cut(-lh * 0.6), offset: 1 },
+        ]);
+        rowC[k].effect.setKeyframes([
+          { color: 'var(--ink)', offset: 0 },
+          { color: 'var(--ink)', offset: T(c + 0.1) },
+          { color: 'var(--muted)', offset: T(e) },
+          { color: 'var(--muted)', offset: 1 },
+        ]);
+        // Its number ticks on in the column as it lands; and once more, in
+        // turn, at the end.
+        const tk = 3.75 + k * 0.12;
+        numA[k].effect.setKeyframes([
+          { transform: 'scale(0)', opacity: 0, offset: 0 },
+          { transform: 'scale(0)', opacity: 0, offset: T(e - 0.12), easing: 'cubic-bezier(.3,1.6,.5,1)' },
+          { transform: 'none', opacity: 1, offset: T(e + 0.16) },
+          { transform: 'none', opacity: 1, offset: T(tk), easing: 'cubic-bezier(.3,1.6,.5,1)' },
+          { transform: 'scale(1.35)', opacity: 1, offset: T(tk + 0.14), easing: 'cubic-bezier(.5,0,.3,1)' },
+          { transform: 'none', opacity: 1, offset: T(tk + 0.36) },
+          { transform: 'none', opacity: 1, offset: 1 },
+        ]);
+      });
+      // The headline: up out of its masks as the last line docks, with
+      // more weight than the lines before it, its letters drawing in to rest.
+      const headAt = at[n - 1].c + 0.1;
+      hA.forEach((a, i) => a.effect.setKeyframes([
+        { transform: 'translateY(140%)', offset: 0 },
+        { transform: 'translateY(140%)', offset: T(headAt + i * 0.1), easing: 'cubic-bezier(.12,.9,.2,1)' },
+        { transform: 'translateY(-5%)', offset: T(headAt + 0.52 + i * 0.1), easing: 'cubic-bezier(.4,0,.3,1)' },
+        { transform: 'none', offset: T(headAt + 0.82 + i * 0.1) },
+        { transform: 'none', offset: 1 },
+      ]));
+      hTrack.effect.setKeyframes([
+        { letterSpacing: 'calc(var(--display-track) * 0.75 + 0.05em)', offset: 0 },
+        { letterSpacing: 'calc(var(--display-track) * 0.75 + 0.05em)', offset: T(headAt), easing: 'cubic-bezier(.2,.7,.2,1)' },
+        { letterSpacing: 'calc(var(--display-track) * 0.75)', offset: T(4.4) },
+        { letterSpacing: 'calc(var(--display-track) * 0.75)', offset: 1 },
+      ]);
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.42 tap · 1.62 whoosh-soft · 3.42 ting">
+<title>Pull back</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  /* The camera's zoom, so hairlines stay hairlines at any scale. */
+  @property --k { syntax: '<number>'; inherits: true; initial-value: 1; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+    /* Pictures keep a dark ground in either mode where they're night scenes. */
+    --night: var(--bg);
+  }
+  :root[data-mode="light"] .stage { --night: var(--ink); }
+  /* The new look the moodboard takes, carried down the thread: the same brand colours, turned. */
+  .stage { --was-a: var(--c2); --was-3: var(--c1); --now-a: var(--accent); }
+  /* Before the moodboard's new look reaches it, a node wears the old one. */
+  .pv > .was { position: absolute; inset: 0; --accent: var(--was-a); --c3: var(--was-a); }
+  .alt { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); }
+  .push { position: absolute; inset: 0; }
+  .world { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; transform-origin: 0 0; --hair: calc(0.09cqw / var(--k)); }
+  .grid {
+    position: absolute; left: -60cqw; top: -40cqw; width: 220cqw; height: 140cqw;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 15%, transparent) calc(0.09cqw / var(--k)), transparent calc(0.11cqw / var(--k)));
+    background-size: 1.6cqw 1.6cqw; background-position: 0.5cqw 0.3cqw;
+  }
+  :root[data-mode="light"] .grid { background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 20%, transparent) calc(0.09cqw / var(--k)), transparent calc(0.11cqw / var(--k))); }
+  svg.threads { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; }
+  svg.threads path { fill: none; stroke-linecap: round; }
+  svg.threads .t { stroke: color-mix(in srgb, var(--ink) 30%, transparent); stroke-width: calc(0.11 / var(--k)); }
+  :root[data-mode="light"] svg.threads .t { stroke: color-mix(in srgb, var(--ink) 34%, transparent); }
+  svg.threads .a { stroke: color-mix(in srgb, var(--accent) 55%, var(--bg)); stroke-width: calc(0.14 / var(--k)); }
+  svg.threads .lc { stroke: color-mix(in srgb, var(--now-a) 72%, var(--ink)); stroke-width: calc(0.34 / var(--k)); }
+  svg.threads .lt { stroke: color-mix(in srgb, var(--now-a) 60%, var(--bg)); stroke-width: calc(0.18 / var(--k)); }
+  :root[data-mode="light"] svg.threads .lt { stroke: color-mix(in srgb, var(--now-a) 70%, var(--card)); }
+  :root[data-mode="light"] svg.threads .lc { stroke: color-mix(in srgb, var(--now-a) 80%, var(--ink)); }
+  svg.threads .lg { display: none; }
+  .spark { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; }
+  .spark::before { content: ''; position: absolute; left: -1.6cqw; top: -1.6cqw; width: 3.2cqw; height: 3.2cqw; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--now-a) 55%, transparent) 0%, color-mix(in srgb, var(--now-a) 16%, transparent) 38%, transparent 68%); }
+  .spark::after { content: ''; position: absolute; left: -0.36cqw; top: -0.36cqw; width: 0.72cqw; height: 0.72cqw; border-radius: 50%; background: color-mix(in srgb, var(--now-a) 30%, var(--ink)); }
+  :root[data-mode="light"] .spark::after { background: var(--now-a); box-shadow: 0 0 0 0.12cqw var(--card); }
+
+  /* A section: a frame with a mono title, holding nodes. */
+  .sec { position: absolute; border-radius: 0.9cqw; background: color-mix(in srgb, var(--ink) 2.5%, transparent); box-shadow: inset 0 0 0 var(--hair) color-mix(in srgb, var(--ink) 14%, transparent); }
+  :root[data-mode="light"] .sec { background: color-mix(in srgb, var(--ink) 4.5%, transparent); box-shadow: inset 0 0 0 calc(0.1cqw / var(--k)) color-mix(in srgb, var(--ink) 18%, transparent); }
+  .sec .st {
+    position: absolute; left: 0.95cqw; top: 0.95cqw; display: flex; align-items: center; gap: 0.55cqw;
+    font-family: var(--font-mono); font-size: 1.35cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); white-space: nowrap;
+  }
+  .sec .st i { width: 0.66cqw; height: 0.66cqw; border-radius: 0.16cqw; background: var(--sc); flex: none; }
+  .sec .glow { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 calc(0.12cqw / var(--k) + 0.02cqw) var(--now-a), 0 0 2cqw 0.1cqw color-mix(in srgb, var(--now-a) 22%, transparent); opacity: 0; }
+
+  /* A node: Fil's card, a title row, its preview. */
+  .node { position: absolute; border-radius: 0.55cqw; background: var(--card); box-shadow: 0 0 0 var(--hair) var(--line); }
+  :root[data-mode="light"] .node { box-shadow: 0 0 0 var(--hair) var(--line), 0 0.2cqw 0.6cqw color-mix(in srgb, var(--ink) 6%, transparent); }
+  .node .nt {
+    height: 2.4cqw; display: flex; align-items: center; gap: 0.5cqw; padding: 0 0.65cqw;
+    font-family: var(--font-text); font-size: 1.2cqw; font-weight: 500; letter-spacing: -0.005em; color: var(--ink); white-space: nowrap; overflow: hidden;
+  }
+  .node .nt i { width: 0.42cqw; height: 0.42cqw; border-radius: 50%; background: var(--nc); flex: none; }
+  .node .pv { position: absolute; left: 0.3cqw; right: 0.3cqw; bottom: 0.3cqw; top: 2.4cqw; border-radius: 0.32cqw; overflow: hidden; background: color-mix(in srgb, var(--ink) 6%, var(--card)); }
+  .node .port { display: none; position: absolute; top: 50%; width: 0.42cqw; height: 0.42cqw; margin-top: -0.21cqw; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 calc(0.07cqw / var(--k) + 0.03cqw) color-mix(in srgb, var(--ink) 40%, transparent); }
+  .node .port.l { left: -0.21cqw; } .node .port.r { right: -0.21cqw; }
+  .node .port.on { display: block; }
+  .node.chain .port.on { box-shadow: 0 0 0 calc(0.07cqw / var(--k) + 0.03cqw) var(--accent); }
+  .node .flash { position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--accent) 16%, transparent); opacity: 0; }
+  .node .lit { position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 calc(0.15cqw / var(--k) + 0.03cqw) var(--now-a), 0 0 calc(1.4cqw / var(--k)) calc(0.1cqw / var(--k)) color-mix(in srgb, var(--now-a) 40%, transparent); opacity: 0; }
+
+  /* Previews, drawn. */
+  .dusk { position: absolute; inset: 0; background:
+    radial-gradient(ellipse 90% 30% at 30% 100%, color-mix(in srgb, var(--c2) 60%, var(--night)) 0 98%, transparent 100%),
+    radial-gradient(circle at 64% 38%, color-mix(in srgb, var(--c1) 90%, var(--card)) 0 15%, color-mix(in srgb, var(--c1) 30%, transparent) 16%, transparent 34%),
+    linear-gradient(185deg, color-mix(in srgb, var(--c3) 40%, var(--card)), color-mix(in srgb, var(--c2) 42%, var(--card))); }
+  .spec { position: absolute; inset: 0; background: color-mix(in srgb, var(--c1) 30%, var(--card)); display: flex; align-items: center; justify-content: center; }
+  .spec b { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 2.6cqw; line-height: 1; color: var(--ink); }
+  .orb { position: absolute; inset: 0; background:
+    radial-gradient(circle at 42% 40%, color-mix(in srgb, var(--accent) 40%, var(--ink)) 0%, var(--accent) 18%, color-mix(in srgb, var(--accent) 45%, var(--night)) 33%, transparent 34%),
+    color-mix(in srgb, var(--ink) 9%, var(--card)); }
+  .dune { position: absolute; inset: 0; background:
+    radial-gradient(ellipse 85% 48% at 25% 100%, color-mix(in srgb, var(--c2) 65%, var(--card)) 0 98%, transparent 100%),
+    radial-gradient(ellipse 80% 62% at 90% 100%, color-mix(in srgb, var(--c1) 70%, var(--card)) 0 98%, transparent 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--c1) 20%, var(--card)), color-mix(in srgb, var(--c1) 36%, var(--card))); }
+  .pal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-around; padding: 0 5%; }
+  .pal > * { width: 13%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 0.05cqw color-mix(in srgb, var(--ink) 20%, transparent); }
+  .titlecard { position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 22%, var(--card)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9%; }
+  .titlecard b { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 2.2cqw; line-height: 1; color: var(--ink); white-space: nowrap; }
+  .titlecard i { width: 16%; height: 0.1cqw; background: color-mix(in srgb, var(--ink) 55%, transparent); transform-origin: 50% 50%; }
+  .product { position: absolute; inset: 0; background: radial-gradient(ellipse 50% 70% at 50% 60%, color-mix(in srgb, var(--c3) 45%, var(--card)), color-mix(in srgb, var(--c3) 10%, var(--card)) 70%); }
+  .product .dev { position: absolute; left: 50%; top: 14%; width: 17%; height: 78%; transform: translateX(-50%) rotate(-8deg); border-radius: 0.5cqw; background: linear-gradient(160deg, color-mix(in srgb, var(--ink) 92%, var(--card)), color-mix(in srgb, var(--ink) 55%, var(--card))); box-shadow: 0 0.4cqw 0.9cqw color-mix(in srgb, var(--night) 45%, transparent); }
+  .product .dev::after { content: ''; position: absolute; inset: 5% 7%; border-radius: 0.36cqw; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, var(--card)), color-mix(in srgb, var(--c2) 60%, var(--card))); }
+  .hero-art { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse 80% 90% at 72% 70%, color-mix(in srgb, var(--accent) 30%, var(--night)), color-mix(in srgb, var(--night) 92%, var(--accent)) 70%); }
+  .hero-art .star { position: absolute; width: 0.12cqw; height: 0.12cqw; border-radius: 50%; background: color-mix(in srgb, var(--c3) 50%, var(--card)); }
+  :root[data-mode="light"] .hero-art .star { background: color-mix(in srgb, var(--c3) 40%, var(--bg)); }
+  .hero-art .planet { position: absolute; left: 51%; top: 27%; width: 36%; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--accent) 55%, var(--ink)) 0%, var(--accent) 30%, color-mix(in srgb, var(--accent) 55%, var(--night)) 70%, color-mix(in srgb, var(--accent) 30%, var(--night)) 100%); }
+  :root[data-mode="light"] .hero-art .planet { background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--accent) 35%, var(--card)) 0%, var(--accent) 30%, color-mix(in srgb, var(--accent) 50%, var(--night)) 80%); }
+  .hero-art .ringb, .hero-art .ringf { position: absolute; left: 39%; top: 43%; width: 60%; height: 17%; border-radius: 50%; transform: rotate(-12deg); box-shadow: inset 0 0 0 0.26cqw color-mix(in srgb, var(--c1) 80%, transparent); }
+  .hero-art .ringb { opacity: 0.45; }
+  .hero-art .ringf { clip-path: inset(50% 0 0 0); }
+  .hero-art .moon { position: absolute; left: 22%; top: 22%; width: 5%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c2) 70%, var(--card)), color-mix(in srgb, var(--c2) 60%, var(--night))); }
+  .hero-art .ttl { position: absolute; left: 6%; bottom: 15%; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 1.15cqw; line-height: 1; color: var(--card); white-space: nowrap; }
+  :root:not([data-mode="light"]) .hero-art .ttl { color: var(--ink); }
+  /* In light mode the film is a day shot: a pale sky, the planet in the accent. */
+  :root[data-mode="light"] .hero-art { background: radial-gradient(ellipse 80% 90% at 72% 70%, color-mix(in srgb, var(--accent) 30%, var(--card)), color-mix(in srgb, var(--accent) 10%, var(--card)) 70%); }
+  :root[data-mode="light"] .hero-art .ttl { color: var(--ink); }
+  :root[data-mode="light"] .hero-art .star { background: color-mix(in srgb, var(--accent) 45%, var(--card)); }
+  :root[data-mode="light"] .hero-art .bar { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+  .hero-art .bar { position: absolute; left: 5%; right: 5%; bottom: 7%; height: 2%; border-radius: 1cqw; background: color-mix(in srgb, var(--card) 45%, transparent); overflow: hidden; }
+  .hero-art .bar > * { position: absolute; inset: 0; background: var(--accent); transform-origin: 0 50%; }
+  .strip { position: absolute; inset: 18% 4% 18% 4%; display: flex; gap: 2.5%; }
+  .strip > * { height: 100%; border-radius: 0.14cqw; }
+  .strip-head { position: absolute; top: 10%; bottom: 10%; left: 4%; width: 0.12cqw; margin-left: -0.06cqw; background: var(--ink); border-radius: 1cqw; }
+  .wv { position: absolute; inset: 20% 6%; display: flex; align-items: center; gap: 2.6%; }
+  .wv > * { flex: 1; border-radius: 1cqw; background: color-mix(in srgb, var(--wc, var(--c2)) 75%, var(--card)); }
+  .page { position: absolute; inset: 0; background: color-mix(in srgb, var(--ink) 3%, var(--card)); overflow: hidden; }
+  .page .scroll { position: absolute; left: 0; right: 0; top: 0; height: 150%; }
+  .page .nav { position: absolute; left: 7%; right: 7%; top: 3.5%; height: 2.6%; display: flex; gap: 6%; align-items: center; }
+  .page .nav > * { height: 34%; border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 24%, transparent); width: 10%; }
+  .page .nav > :first-child { width: auto; height: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--c1); margin-right: auto; }
+  .page .ph { position: absolute; left: 7%; top: 9%; margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 2.4cqw; line-height: 1; color: var(--ink); white-space: nowrap; }
+  .page .l { position: absolute; left: 7%; height: 0.9%; border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 28%, transparent); }
+  .page .btnx { position: absolute; left: 7%; top: 22%; width: 26%; height: 2.6%; border-radius: 1cqw; background: var(--accent); }
+  .page .img { position: absolute; left: 7%; right: 7%; border-radius: 0.24cqw; overflow: hidden; }
+  .page .cards { position: absolute; left: 7%; right: 7%; display: flex; gap: 5%; }
+  .page .cards > * { flex: 1; border-radius: 0.18cqw; position: relative; overflow: hidden; }
+  .doc { position: absolute; inset: 0; padding: 9% 9%; box-sizing: border-box; display: flex; flex-direction: column; gap: 3.2%; background: color-mix(in srgb, var(--ink) 4%, var(--card)); }
+  .doc b { align-self: flex-start; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 1.9cqw; line-height: 1; color: var(--ink); margin-bottom: 4%; white-space: nowrap; }
+  .doc .ln { flex: none; height: 0.22cqw; border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 26%, transparent); }
+  .doc .gap { flex: none; height: 0.6cqw; }
+  .doc .sw { display: flex; gap: 4%; margin-top: auto; }
+  .doc .sw > * { width: 10%; aspect-ratio: 1; border-radius: 50%; }
+  .pal.sq { flex-wrap: wrap; align-content: center; gap: 10%; padding: 0 12%; justify-content: center; }
+  .pal.sq > * { width: 30%; }
+  .feat { position: absolute; left: 7%; right: 7%; display: flex; gap: 5%; }
+  .feat > * { flex: 1; aspect-ratio: 1; border-radius: 0.2cqw; position: relative; }
+  .feat > * > b { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; }
+  .post .reel { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); }
+  .post .ring2 { position: absolute; left: 14%; top: 34%; width: 72%; height: 26%; border-radius: 50%; transform: rotate(-14deg); box-shadow: inset 0 0 0 0.12cqw color-mix(in srgb, var(--c1) 85%, transparent); }
+  .post .ring2.b { left: 26%; top: 24%; width: 48%; height: 48%; transform: none; box-shadow: inset 0 0 0 0.12cqw color-mix(in srgb, var(--accent) 80%, transparent); }
+  .post { position: absolute; inset: 0; }
+  .post .hero-art .planet { left: 22%; top: 30%; width: 56%; }
+  .post .hero-art .ringb, .post .hero-art .ringf { left: 6%; top: 47%; width: 88%; height: 20%; }
+  .post .hero-art .moon { left: 16%; top: 14%; width: 8%; }
+  .post .pcap { position: absolute; left: 9%; bottom: 7%; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 1.5cqw; line-height: 1; color: var(--ink); white-space: nowrap; }
+  .post .im { position: absolute; inset: 0; }
+  .post .im.deep { background: color-mix(in srgb, var(--night) 92%, var(--accent)); }
+  :root[data-mode="light"] .post .im.deep { background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+  .post .cap { position: absolute; left: 7%; bottom: 7%; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 1.5cqw; line-height: 1; color: var(--ink); white-space: nowrap; }
+  .post .heart { position: absolute; right: 7%; top: 7%; width: 18%; aspect-ratio: 1; border-radius: 50%; background: var(--card); display: flex; align-items: center; justify-content: center; opacity: 0;
+    box-shadow: 0 0.2cqw 0.6cqw color-mix(in srgb, var(--night) 30%, transparent); }
+  .post .heart svg { width: 56%; height: 56%; display: block; }
+  .post .heart path { fill: var(--c2); }
+
+  .headline {
+    position: absolute; left: 7cqw; top: 44cqw; margin: 0; width: 86cqw;
+    text-align: left; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 5cqw; line-height: 1.04;
+  }
+  .headline .w { display: inline-block; white-space: pre; }
+  .headline .wi { display: inline-block; }
+  .src { display: none; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="push">
+    <div class="world"><div class="grid"></div></div>
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Change the moodboard. Everything follows.</h1>
+  </div>
+  <p class="src" data-fil-text="sections" data-fil-label="Sections">Moodboard · Scenes · Film · Site · Posts</p>
+  <p class="src" data-fil-text="project" data-fil-label="Project name">Orbit</p>
+</main>
+<script>
+  // Tight on the film the project is making; one long eased pull back reveals
+  // threads, the nodes around it, then every section of the launch as one map,
+  // and the headline rises beneath it. Then the work runs: a light travels the
+  // thread from the first section to the last, and each thing it reaches answers.
+  (() => {
+    const stage = document.querySelector('.stage');
+    const world = document.querySelector('.world');
+    const push = document.querySelector('.push');
+    const h = document.querySelector('.headline');
+    const E_IN = 'cubic-bezier(.2,.8,.2,1)', E_MOVE = 'cubic-bezier(.65,0,.35,1)', SPRING = 'cubic-bezier(.3,1.4,.5,1)';
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (cls, parent, css) => { const e = document.createElement('div'); e.className = cls; if (css) e.style.cssText = css; if (parent) parent.append(e); return e; };
+    const bez = (x1, y1, x2, y2) => (t) => {
+      if (t <= 0) return 0; if (t >= 1) return 1;
+      let a = 0, b = 1, m = t;
+      for (let k = 0; k < 40; k++) { m = (a + b) / 2; const u = 1 - m; const x = 3 * u * u * m * x1 + 3 * u * m * m * x2 + m * m * m; if (x < t) a = m; else b = m; }
+      const u = 1 - m; return 3 * u * u * m * y1 + 3 * u * m * m * y2 + m * m * m;
+    };
+
+    const names = document.querySelector('[data-fil-text="sections"]').textContent.split(' · ').map((s) => s.trim()).filter(Boolean);
+    if (!names.length) names.push('Film');
+    const project = document.querySelector('[data-fil-text="project"]').textContent.trim();
+    const n = names.length;
+    // What each section holds, from its name, else by place; the camera opens on the film.
+    const BY_NAME = [
+      ['film', /film|video|movie|trailer|reel|edit|cut|motion/i], ['scenes', /scene|story ?board|shot|frame|animatic|script/i],
+      ['site', /site|page|web|landing|shop|app\b/i], ['posts', /post|social|launch kit|campaign|ads?\b|share/i],
+      ['sound', /sound|voice|music|audio|song|podcast|narrat/i], ['doc', /brief|idea|doc|note|plan|outline|copy|\.md/i], ['pictures', /mood|picture|image|photo|brand|look|style|art|poster/i],
+    ];
+    const kinds = names.map((nm) => (BY_NAME.find(([, re]) => re.test(nm)) || [null])[0]);
+    const FALLBACK = ['pictures', 'scenes', 'film', 'site', 'posts', 'sound'];
+    names.forEach((_, i) => { if (!kinds[i]) kinds[i] = FALLBACK.find((k) => !kinds.includes(k)) || FALLBACK[i % FALLBACK.length]; });
+    if (!kinds.includes('film')) kinds[Math.min(n - 1, 2)] = 'film';
+    // The camera opens on the first section, where the change is made.
+    const HERO = 0;
+    const kindOf = (i) => kinds[i];
+    const DOTS = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
+    const HEART = '<svg viewBox="0 0 10 9"><path d="M5 8.4 C2 6.2 0.4 4.6 0.4 2.8 C0.4 1.4 1.5 0.4 2.8 0.4 C3.8 0.4 4.5 1 5 1.8 C5.5 1 6.2 0.4 7.2 0.4 C8.5 0.4 9.6 1.4 9.6 2.8 C9.6 4.6 8 6.2 5 8.4Z"/></svg>';
+
+    // Map geometry, in the world's cqw (the final frame is the world at scale 1),
+    // inside title-safe margins.
+    const X0 = 8, X1 = 92, GAP = n > 5 ? 1.4 : 1.8, PAD = 0.9, HEAD = 3.8, TR = 2.4, IN = 0.3, VG = 0.6;
+    const colW = (X1 - X0 - GAP * (n - 1)) / n, inner = colW - PAD * 2;
+    const nodes = [];
+    // A node `w` wide whose preview is `ph` tall.
+    const node = (sec, x, y, w, ph, label, opts = {}) => {
+      const hgt = TR + ph + IN;
+      const e = el('node', null, `left:${x}cqw;top:${y}cqw;width:${w}cqw;height:${hgt}cqw;--nc:${opts.dot || 'var(--muted)'}`);
+      e.innerHTML = `<div class="nt"><i></i><span></span></div><div class="pv"></div><i class="port l"></i><i class="port r"></i><i class="flash"></i><i class="lit"></i>`;
+      e.querySelector('.nt span').textContent = label;
+      const pv = e.querySelector('.pv');
+      let alt = null;
+      if (opts.fill) { const was = document.createElement('div'); was.className = 'was'; opts.fill(was); pv.append(was); alt = document.createElement('div'); alt.className = 'alt'; opts.fill(alt); pv.append(alt); }
+      const rec = { e, pv, alt, sec, x, y, w, h: hgt, ph, answer: opts.answer };
+      nodes.push(rec);
+      return rec;
+    };
+    const pw = (w) => w - 2 * IN;                       // a node's preview width
+    const half = (inner - VG) / 2;
+    const POSTS = [
+      'radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--accent) 85%, var(--card)) 0 25%, transparent 25.5%), radial-gradient(ellipse 44% 11% at 50% 46%, transparent 0 84%, color-mix(in srgb, var(--c1) 80%, transparent) 86% 96%, transparent 98%), linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, var(--card)), color-mix(in srgb, var(--accent) 12%, var(--card)))',
+      'linear-gradient(135deg, color-mix(in srgb, var(--c3) 70%, var(--card)) 0 50%, color-mix(in srgb, var(--c3) 30%, var(--card)) 50%)',
+      'repeating-linear-gradient(90deg, color-mix(in srgb, var(--c1) 70%, var(--card)) 0 12%, color-mix(in srgb, var(--c1) 25%, var(--card)) 12% 24%)',
+    ];
+    const wave = (pv, seed, tone) => { const wv = el('wv', pv, tone ? `--wc:${tone}` : ''); let z = seed; for (let i = 0; i < 24; i++) { z = (z * 9301 + 49297) % 233280; el('', wv, `height:${20 + (z / 233280) * 80}%`); } return wv; };
+    const content = {
+      pictures: (s, x, y) => {
+        const img = node(s, x, y, inner, pw(inner) / 1.15, 'Image', { dot: 'var(--c1)', fill: (pv) => el('dusk', pv) });
+        const pal = node(s, x, img.y + img.h + VG, inner, pw(inner) / 3.2, 'Palette', { dot: 'var(--c3)', fill: (pv) => { const p = el('pal', pv); ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--accent)', 'var(--ink)'].forEach((c) => el('', p, `background:${c}`)); } });
+        img.answer = (nd, at) => {
+          // The look is set: the palette's swatches bounce in turn.
+          [...(pal.alt || pal.pv).querySelectorAll('.pal > *')].forEach((c, k) => c.animate([{ transform: 'none' }, { transform: 'translateY(-24%) scale(1.16)', offset: 0.35 }, { transform: 'none' }], { duration: 520, delay: at + 60 + k * 60, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'none' }));
+        };
+        return { list: [img, pal], ins: [], outs: [img, pal], main: img, stretch: [img] };
+      },
+      scenes: (s, x, y) => {
+        const ph = pw(inner) / 1.78;
+        const a = node(s, x, y, inner, ph, 'Scene 1', { dot: 'var(--c3)', fill: (pv) => { const t = el('titlecard', pv); const b = document.createElement('b'); b.textContent = project; t.append(b, document.createElement('i')); },
+          answer: (nd, at) => { nd.pv.querySelector('.titlecard i').animate([{ transform: 'none' }, { transform: 'scaleX(3.2)' }], { duration: 700, delay: at, easing: E_IN, fill: 'both' }); } });
+        const b = node(s, x, a.y + a.h + VG, inner, ph, 'Scene 2', { dot: 'var(--c3)', fill: (pv) => { const p = el('product', pv); el('dev', p); } });
+        return { list: [a, b], ins: [a, b], outs: [a, b], main: a, stretch: [b] };
+      },
+      film: (s, x, y) => {
+        const v = node(s, x, y, inner, pw(inner) / 1.6, 'Video', { dot: 'var(--accent)', answer: (nd, at) => {
+          // The film plays on: its shot pushes in on the planet.
+          nd.pv.querySelectorAll('.planet, .ringb, .ringf').forEach((p) => p.animate([{ transform: p.classList.contains('planet') ? 'none' : 'rotate(-12deg)' }, { transform: p.classList.contains('planet') ? 'translate(-6%, 4%) scale(1.16)' : 'translate(-5%, 9%) rotate(-12deg) scale(1.16)' }], { duration: 1500, delay: at, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'both' }));
+        }, fill: (pv) => {
+          const a = el('hero-art', pv);
+          let z = 11; for (let i = 0; i < 22; i++) { z = (z * 9301 + 49297) % 233280; const x = z / 233280; z = (z * 9301 + 49297) % 233280; const y = z / 233280; el('star', a, `left:${(x * 100).toFixed(1)}%;top:${(y * 70).toFixed(1)}%;opacity:${(0.35 + (i % 4) * 0.16).toFixed(2)}`); }
+          el('ringb', a); el('planet', a); el('ringf', a); el('moon', a);
+          const bar = el('bar', a); el('', bar); } });
+        const t = node(s, x, v.y + v.h + VG, inner, pw(inner) / 3.6, 'Edit', { dot: 'var(--c2)', fill: (pv) => {
+          const st = el('strip', pv); [['c1', 18], ['c3', 26], ['c2', 14], ['accent', 22], ['c1', 12]].forEach(([c, w]) => el('', st, `flex:${w};background:color-mix(in srgb, var(--${c}) 70%, var(--card))`)); el('strip-head', pv); } });
+        return { list: [v, t], ins: [v, t], outs: [v, t], main: v, stretch: [v] };
+      },
+      site: (s, x, y) => {
+        const p = node(s, x, y, inner, pw(inner) * 1.5, 'Page', { dot: 'var(--c3)', fill: (pv) => {
+          const g = el('page', pv); const sc = el('scroll', g);
+          const nav = el('nav', sc); for (let i = 0; i < 4; i++) el('', nav);
+          const ph = document.createElement('h3'); ph.className = 'ph'; ph.textContent = project; sc.append(ph);
+          el('l', sc, 'top:16%;width:62%'); el('l', sc, 'top:18.4%;width:44%'); el('btnx', sc);
+          const hero = el('img', sc, 'top:28%;height:24%'); const pr = el('product', hero); el('dev', pr);
+          const f = el('feat', sc, 'top:57%');
+          [['c1', '50%'], ['c2', '0.12cqw'], ['c3', '50% 50% 0.12cqw 0.12cqw']].forEach(([c, r]) => { const t = el('', f, `background:color-mix(in srgb, var(--${c}) 22%, var(--card))`); t.innerHTML = `<b style="border-radius:${r};background:var(--${c})"></b>`; });
+          el('l', sc, 'top:73%;width:56%'); el('l', sc, 'top:75.4%;width:40%');
+        }, answer: (nd, at) => {
+          nd.pv.querySelectorAll('.img .dev').forEach((q) => q.animate([{ transform: 'translateX(-50%) rotate(-8deg)' }, { transform: 'translateX(-50%) rotate(-2deg) scale(1.1)' }], { duration: 1600, delay: at, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'both' }));
+        } });
+        return { list: [p], ins: [p], outs: [p], main: p, stretch: [p] };
+      },
+      posts: (s, x, y) => {
+        // The posts are cut from the work: the main one takes the film's frame when the run reaches it.
+        const big = node(s, x, y, inner, pw(inner), 'Post', { dot: 'var(--c2)', fill: (pv) => {
+          const g = el('post', pv); const a = el('hero-art', g); ['ringb', 'planet', 'ringf', 'moon'].forEach((c) => el(c, a)); const t = el('pcap', g); t.textContent = project;
+          } });
+        return { list: [big], ins: [big], outs: [big], main: big, stretch: [big] };
+      },
+      doc: (s, x, y) => {
+        const d = node(s, x, y, inner, pw(inner) * 1.2, 'Brief.md', { dot: 'var(--c1)', fill: (pv) => {
+          const g = el('doc', pv); const t = document.createElement('b'); t.textContent = project; g.append(t);
+          [[88, 0], [94, 0], [70, 0], [0, 1], [90, 0], [82, 0], [58, 0]].forEach(([w, gap]) => el(gap ? 'gap' : 'ln', g, gap ? '' : `width:${w}%`));
+          const sw = el('sw', g); ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--accent)'].forEach((c) => el('', sw, `background:${c}`)); } });
+        const q = node(s, x, d.y + d.h + VG, inner, pw(inner) / 3.4, 'Palette', { dot: 'var(--c2)', fill: (pv) => { const p = el('pal', pv); ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--accent)', 'var(--ink)'].forEach((c) => el('', p, `background:${c}`)); } });
+        return { list: [d, q], ins: [d], outs: [d, q], main: d, stretch: [d] };
+      },
+      sound: (s, x, y) => {
+        const a = node(s, x, y, inner, pw(inner) / 3.2, 'Voice', { dot: 'var(--c2)', fill: (pv) => wave(pv, 5) });
+        const b = node(s, x, a.y + a.h + VG, inner, pw(inner) / 3.2, 'Music', { dot: 'var(--c1)', fill: (pv) => wave(pv, 17, 'var(--c1)') });
+        return { list: [a, b], ins: [a], outs: [a, b], main: a, stretch: [b] };
+      },
+    };
+
+    // Build the sections, one row of equal frames: the last node in each grows to fill.
+    const secs = names.map((name, i) => {
+      const x = X0 + i * (colW + GAP);
+      const frame = el('sec', world);
+      const st = el('st', frame); const dot = document.createElement('i'); dot.style.setProperty('--sc', i === HERO ? 'var(--accent)' : DOTS[i % 3]);
+      const sp = document.createElement('span'); sp.textContent = name; st.append(dot, sp);
+      el('glow', frame);
+      const c = content[kindOf(i)](i, x + PAD, 0);
+      const ch = Math.max(...c.list.map((nd) => nd.y + nd.h));
+      return { i, x, frame, c, ch };
+    });
+    const CH = Math.max(...secs.map((s) => s.ch));
+    secs.forEach((s) => {
+      const extra = CH - s.ch;
+      if (extra > 0.05 && s.c.stretch) {
+        // Grow the chosen nodes; whatever sits below one moves down with it.
+        const grow = [].concat(s.c.stretch), each = extra / new Set(grow.map((nd) => nd.y)).size;
+        grow.forEach((nd) => { s.c.list.forEach((o) => { if (o.y > nd.y + 0.01) o.y += each; }); nd.h += each; nd.ph += each; nd.e.style.height = nd.h + 'cqw'; });
+      }
+    });
+    const SECH = HEAD + CH + PAD;
+    // The map and the headline under it sit as one block, centred in the frame (set in fit).
+    let MAPY = 8;
+    const layout = () => {
+      secs.forEach((s) => {
+        Object.assign(s.frame.style, { left: s.x + 'cqw', top: MAPY + 'cqw', width: colW + 'cqw', height: SECH + 'cqw' });
+        s.c.list.forEach((nd) => { nd.Y = nd.y + MAPY + HEAD; nd.e.style.top = nd.Y + 'cqw'; if (!nd.e.parentNode) world.append(nd.e); });
+      });
+    };
+    layout();
+
+    // Threads: each section's outputs into the next one's inputs; the accent one through the main nodes.
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'threads'); svg.setAttribute('viewBox', '0 0 100 56.25');
+    world.insertBefore(svg, world.children[1]);
+    const ports = (a, b) => { a.e.querySelector('.port.r').classList.add('on'); b.e.querySelector('.port.l').classList.add('on'); };
+    const curve = (a, b, rev) => {
+      const x0 = a.x + a.w, y0 = a.Y + a.h / 2, x1 = b.x, y1 = b.Y + b.h / 2, d = Math.max(1.4, (x1 - x0) * 0.6);
+      return rev ? `M${x1} ${y1} C ${x1 - d} ${y1}, ${x0 + d} ${y0}, ${x0} ${y0}` : `M${x0} ${y0} C ${x0 + d} ${y0}, ${x1 - d} ${y1}, ${x1} ${y1}`;
+    };
+    const path = (cls) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('class', cls); p.setAttribute('pathLength', '1'); svg.append(p); return p; };
+    const links = [];                                  // { a, b, p, kind, rev, dist }
+    const chain = [secs[0].c.main];
+    for (let i = 0; i < secs.length - 1; i++) {
+      const A = secs[i].c, B = secs[i + 1].c;
+      const ins = B.ins.length ? B.ins : [B.main];
+      const seen = new Set();
+      A.outs.forEach((o, j) => {
+        const t = ins[Math.min(j, ins.length - 1)];
+        const key = nodes.indexOf(o) + '>' + nodes.indexOf(t);
+        if (seen.has(key) || (o === A.main && t === B.main)) return;
+        seen.add(key); ports(o, t);
+        links.push({ a: o, b: t, p: path('t'), lit: path('lt'), kind: 't', from: i, to: i + 1 });
+      });
+      ports(A.main, B.main);
+      const fromHero = i >= HERO;
+      links.push({ a: A.main, b: B.main, p: path('a'), kind: 'a', rev: !fromHero, dist: fromHero ? i - HERO + 1 : HERO - i });
+      chain.push(B.main);
+    }
+    chain.forEach((nd) => nd.e.classList.add('chain'));
+    // The run: a glow and a bright core travel each accent link in turn.
+    const runs = [];
+    for (let i = 0; i < chain.length - 1; i++) {
+      const sp = el('spark'); world.append(sp);
+      runs.push({ a: chain[i], b: chain[i + 1], glow: path('lg'), core: path('lc'), spark: sp, moveAnim: null });
+    }
+    const drawThreads = () => {
+      links.forEach((l) => { l.p.setAttribute('d', curve(l.a, l.b, l.rev)); if (l.lit) l.lit.setAttribute('d', curve(l.a, l.b)); });
+      runs.forEach((r) => {
+        const dd = curve(r.a, r.b);
+        r.glow.setAttribute('d', dd); r.core.setAttribute('d', dd);
+        if (r.moveAnim) {
+          const L = r.core.getTotalLength(), kf = [];
+          for (let k = 0; k <= 16; k++) { const q = r.core.getPointAtLength((k / 16) * L); kf.push({ offset: k / 16, transform: `translate(${q.x.toFixed(3)}cqw, ${q.y.toFixed(3)}cqw)` }); }
+          r.moveAnim.effect.setKeyframes(kf);
+        }
+      });
+    };
+    drawThreads();
+
+    // ——— Timing (ms) ———
+    const T_PICK = 420;                                 // a new colour is picked in the moodboard
+    const T_CAM = 900, D_MOVE = 1500, D_SETTLE = 10, OVER = 0;
+    const T_HL = 1750;                                  // the headline, as the zoom lands
+    const T_CH = 980;                                   // the moodboard's image takes the new look
+    const T_RUN = 2060, SEG = 300, HOP = 340;           // the change runs down the thread to the posts
+
+    // The camera: from tight on the film node, out to the whole map, in one exponential
+    // move that lands a touch wide and settles back.
+    const camAnim = world.animate([{ transform: 'none' }, { transform: 'none' }], { duration: D_MOVE + D_SETTLE, delay: T_CAM, fill: 'both', easing: 'linear' });
+    const move = bez(0.36, 0, 0.14, 1);
+    const buildCam = () => {
+      const hero = secs[HERO].c.main;
+      // Open on the film node and its section's title, both whole in the frame.
+      // The section's title near the top, the film node, and the next node's title above the bottom edge.
+      // Open on the whole first section, its title and both its nodes.
+      // Open close on the palette, where the colour is picked, the image just above it.
+      const pal = secs[HERO].c.list.find((nd) => nd.pv.querySelector('.pal')) || hero;
+      const S0 = Math.min(3.0, 46 / pal.w);
+      const HX = pal.x + pal.w / 2, HY = pal.Y + pal.h / 2 - 3.6;
+      const AX = (50 - S0 * HX) / (1 - S0), AY = (28.125 - S0 * HY) / (1 - S0);
+      const kf = [], NK = 80, TOT = D_MOVE + D_SETTLE;
+      for (let j = 0; j <= NK; j++) {
+        const ms = (j / NK) * TOT;
+        let e;
+        if (ms <= D_MOVE) e = (1 + OVER) * move(ms / D_MOVE);
+        else { const u = (ms - D_MOVE) / D_SETTLE; e = 1 + OVER * (1 - u * u * (3 - 2 * u)); }
+        const s = Math.pow(S0, 1 - e);
+        kf.push({ offset: j / NK, transform: `translate(${(AX * (1 - s)).toFixed(4)}cqw, ${(AY * (1 - s)).toFixed(4)}cqw) scale(${s.toFixed(5)})`, '--k': s });
+      }
+      camAnim.effect.setKeyframes(kf);
+    };
+
+    // The film plays the whole time.
+    world.querySelectorAll('.hero-art .bar > *').forEach((b) => b.animate([{ transform: 'scaleX(0.3)' }, { transform: 'scaleX(0.8)' }], { duration: 5000, fill: 'both' }));
+    world.querySelectorAll('.strip-head').forEach((b) => b.animate([{ left: '20%' }, { left: '72%' }], { duration: 5000, fill: 'both' }));
+    // The accent thread reaches out from the film node, a section at a time.
+    const R0 = T_CAM + 100, RH = 190, RD = 480;
+    const reach = (d) => (d === 0 ? 0 : R0 + 160 + (d - 1) * RH);
+    links.filter((l) => l.kind === 'a').forEach((l) => {
+      l.p.style.strokeDasharray = '1 1.2';
+      l.p.animate([{ strokeDashoffset: 1.1 }, { strokeDashoffset: 0 }], { duration: RD, delay: R0 + (l.dist - 1) * RH, easing: E_MOVE, fill: 'both' });
+    });
+    // As the thread reaches a section, its frame draws and its nodes arrive.
+    secs.forEach((s) => {
+      const d = Math.abs(s.i - HERO), t0 = reach(d);
+      s.c.list.forEach((nd, k) => {
+        if (d === 0) return;
+        const at = t0 + 60 + k * 50;
+        nd.e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: at, easing: 'ease-out', fill: 'both' });
+        nd.e.animate([{ transform: 'scale(0.88)' }, { transform: 'none' }], { duration: 440, delay: at, easing: 'cubic-bezier(.3,1.25,.5,1)', fill: 'both' });
+      });
+      if (d === 0) return;
+      s.frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: Math.max(0, t0 - 60), easing: E_IN, fill: 'both' });
+      s.frame.querySelector('.st').animate([{ transform: 'translateY(0.5cqw)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: t0 + 80, easing: E_IN, fill: 'both' });
+    });
+    links.filter((l) => l.kind === 't').forEach((l) => {
+      const d = Math.max(Math.abs(l.to - HERO), Math.abs(l.from - HERO));
+      l.p.style.strokeDasharray = '1 1.2';
+      l.p.animate([{ strokeDashoffset: l.to > HERO ? 1.1 : -1.1 }, { strokeDashoffset: 0 }], { duration: 520, delay: reach(d) + 40, easing: E_MOVE, fill: 'both' });
+    });
+
+    // Then it runs: a light travels the accent thread end to end, each node answering as it arrives.
+    const answer = (nd, at, keep) => {
+      nd.e.querySelector('.lit').animate(keep ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: keep ? 260 : 900, delay: at, easing: 'ease-out', fill: 'both' });
+      nd.e.querySelector('.flash').animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], { duration: 640, delay: at, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+      nd.e.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.3 }, { transform: keep ? 'scale(1.025)' : 'scale(1)' }], { duration: keep ? 900 : 560, delay: at, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: keep ? 'forwards' : 'none' });
+      if (nd.answer) nd.answer(Object.assign({}, nd, { pv: nd.alt || nd.pv }), at + 60);
+    };
+    // A section takes the new look: each of its nodes re-renders, wiping in from the thread's side.
+    const turn = (sec, at) => sec.c.list.forEach((nd, k) => {
+      if (!nd.alt || nd.alt.dataset.done) return;
+      nd.alt.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: 520, delay: at + k * 70, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'both' });
+    });
+    // The moodboard changes first; then the change runs the thread, section by section.
+    const arriveAt = (i) => (i === 0 ? T_CH : T_RUN + (i - 1) * HOP + SEG - 40);
+    {
+      // The pick: the palette's accent swatch is pressed and takes its new colour.
+      const pal = secs[0].c.list.find((nd) => nd.pv.querySelector('.pal'));
+      if (pal) {
+        const sw = [...pal.alt.querySelectorAll('.pal > *')], old = [...pal.pv.querySelectorAll('.was .pal > *')];
+        const k = Math.min(3, sw.length - 1);
+        [sw[k], old[k]].forEach((x) => x && x.animate([{ transform: 'none' }, { transform: 'scale(.8)', offset: 0.25 }, { transform: 'scale(1.25)', offset: 0.6 }, { transform: 'scale(1.12)' }], { duration: 520, delay: T_PICK - 60, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'both' }));
+        if (sw[k]) sw[k].style.boxShadow = '0 0 0 0.16cqw var(--card), 0 0 0 0.3cqw var(--ink)';
+        pal.alt.animate([{ clipPath: 'inset(0 0 0 0)', opacity: 0 }, { clipPath: 'inset(0 0 0 0)', opacity: 1 }], { duration: 200, delay: T_PICK, easing: 'ease-out', fill: 'both' });
+        pal.alt.dataset.done = '1';
+      }
+    }
+    answer(chain[0], T_CH, false);
+    turn(secs[0], T_CH);
+    runs.forEach((r, i) => {
+      const t = T_RUN + i * HOP;
+      // The light runs this link, and leaves it lit.
+      [r.glow, r.core].forEach((p) => { p.style.strokeDasharray = '1 1.2'; p.animate([{ strokeDashoffset: 1.1 }, { strokeDashoffset: 0 }], { duration: SEG, delay: t, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' }); });
+      r.moveAnim = r.spark.animate([{ transform: 'none' }, { transform: 'none' }], { duration: SEG, delay: t, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' });
+      r.spark.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: SEG + 40, delay: t, easing: 'linear', fill: 'both' });
+      // Every other thread into that section lights with it.
+      links.filter((l) => l.lit && l.from === i).forEach((l) => { l.lit.style.strokeDasharray = '1 1.2'; l.lit.animate([{ strokeDashoffset: 1.1 }, { strokeDashoffset: 0 }], { duration: SEG + 60, delay: t + 30, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' }); });
+      answer(chain[i + 1], arriveAt(i + 1), false);
+      turn(secs[i + 1], arriveAt(i + 1) - 30);
+    });
+    drawThreads();
+    // The last section takes the light: its frame glows and stays lit.
+    const lastSec = secs[secs.length - 1];
+    const T_END = arriveAt(chain.length - 1);
+    lastSec.frame.querySelector('.glow').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: T_END + 220, easing: E_IN, fill: 'both' });
+    lastSec.frame.querySelector('.st i').animate([{ transform: 'none' }, { transform: 'scale(1.6)', offset: 0.35 }, { transform: 'none' }], { duration: 520, delay: T_END + 120, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'none' });
+    // The camera never stops pulling back: after the big move it keeps easing out, to the end.
+    push.animate([{ transform: 'scale(1.07)', easing: 'linear' }, { transform: 'scale(1.045)', offset: 0.36, easing: 'cubic-bezier(.3,0,.5,1)' }, { transform: 'none' }], { duration: 5000, fill: 'both' });
+
+    // The headline rises into the clear canvas under the map, as the zoom lands.
+    const words = h.textContent.trim().split(/\s+/).filter(Boolean);
+    h.textContent = '';
+    const inner2 = words.map((w, i) => {
+      const o = document.createElement('span'), x = document.createElement('span');
+      o.className = 'w'; x.className = 'wi'; x.textContent = w;
+      o.append(x); h.append(o);
+      if (i < words.length - 1) h.append(' ');
+      return x;
+    });
+    const wAnims = inner2.map((x, i) => x.animate([{ transform: 'translateY(40%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 760, delay: T_HL + i * 40, easing: E_IN, fill: 'both' }));
+
+    const fit = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      // One line under the map if it holds, else two.
+      const tryAt = (fs, max) => {
+        h.style.fontSize = fs + 'cqw';
+        const lines = new Set(inner2.map((x) => Math.round(x.parentNode.offsetTop))).size;
+        return lines <= max && h.scrollWidth <= h.clientWidth + 1;
+      };
+      let fs = 6.4, ok = false;
+      for (; fs >= 5.2; fs *= 0.97) if ((ok = tryAt(fs, 1))) break;
+      if (!ok) for (fs = 6.2; fs > 1; fs *= 0.96) if (tryAt(fs, 2)) break;
+      const lines = [...new Set(inner2.map((x) => Math.round(x.parentNode.offsetTop)))].sort((a, b) => a - b);
+      inner2.forEach((x, i) => wAnims[i].effect.updateTiming({ delay: T_HL + lines.indexOf(Math.round(x.parentNode.offsetTop)) * 90 + i * 40 }));
+      // The headline's first letter on the map's left edge (its side bearing taken out).
+      h.style.left = (X0 - fs * 0.05) + 'cqw';
+      // The map and the headline as one block, centred (a touch high).
+      const hh = h.offsetHeight / u, HG = 3.4;
+      MAPY = (56.25 - (SECH + HG + hh)) / 2 - 0.3;
+      layout();
+      drawThreads();
+      h.style.top = (MAPY + SECH + HG) + 'cqw';
+      buildCam();
+      push.style.transformOrigin = `50% ${(MAPY + SECH / 2).toFixed(2)}cqw`;
+      // Section titles fit their frames; words in pictures fit their boxes.
+      secs.forEach((s) => { const st = s.frame.querySelector('.st'); let f = 1.35; st.style.fontSize = f + 'cqw'; while (st.offsetWidth / u > colW - 1.9 && f > 0.5) { f *= 0.94; st.style.fontSize = f + 'cqw'; } });
+      nodes.forEach((nd) => { const t = nd.e.querySelector('.nt'); let f = 1.2; t.style.fontSize = f + 'cqw'; while (t.scrollWidth > t.clientWidth + 0.5 && f > 0.5) { f *= 0.94; t.style.fontSize = f + 'cqw'; } });
+      const shrink = (b, f0, room) => { let f = f0; b.style.fontSize = f + 'cqw'; for (let k = 0; k < 24 && !room(b); k++) { f *= 0.93; b.style.fontSize = f + 'cqw'; } };
+      world.querySelectorAll('.hero-art .ttl').forEach((t) => shrink(t, 1.3, (b) => b.offsetWidth <= b.parentNode.clientWidth * 0.42));
+      world.querySelectorAll('.titlecard b').forEach((b) => shrink(b, 2.2, (x) => x.offsetWidth <= x.parentNode.clientWidth * 0.8));
+      world.querySelectorAll('.page .ph').forEach((b) => shrink(b, 2.4, (x) => x.offsetWidth <= x.parentNode.clientWidth * 0.84));
+      world.querySelectorAll('.post .pcap').forEach((b) => shrink(b, 1.5, (x) => x.offsetWidth <= x.closest('.post').clientWidth * 0.8));
+      world.querySelectorAll('.doc b').forEach((b) => shrink(b, 1.9, (x) => x.offsetWidth <= x.parentNode.clientWidth * 0.8));
+      world.querySelectorAll('.post .cap').forEach((b) => shrink(b, 1.5, (x) => x.offsetWidth <= x.closest('.post').clientWidth * 0.6));
+    };
+    buildCam();
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

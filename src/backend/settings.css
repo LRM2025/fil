@@ -1,0 +1,564 @@
+/* Settings (Settings.jsx): one window as Claude's and Codex's are, its
+   sections down the left and the one open beside them, the window the
+   same size whichever is open. */
+.lv-modal:has(.lv-setx) {
+  width: min(880px, 100%);
+}
+.lv-modal:has(.lv-setx) .modal-b {
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+.lv-setx {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  height: min(620px, calc(100dvh - 160px));
+}
+.lv-setx-nav {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 10px 8px;
+  border-right: var(--hair) solid var(--line-2);
+  overflow-y: auto;
+}
+.lv-setx-tab {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg-3);
+  text-align: left;
+}
+.lv-setx-tab .i {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.lv-setx-tab:hover {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+.lv-setx-tab[aria-current='page'] {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+.lv-setx-pane {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+  min-width: 0;
+  padding: 18px 24px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Skills: two cards a row beside the sections. */
+.lv-setx .lv-plugs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lv-setx-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.lv-setx-group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+/* A group whose setting can't be shown here (the newsletter, where the
+   server can't say) leaves no heading behind. */
+.lv-setx-group:not(:has(> :not(h4))) {
+  display: none;
+}
+.lv-setx-group > h4 {
+  margin: 0;
+  padding-bottom: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-4);
+  border-bottom: var(--hair) solid var(--line-2);
+}
+.lv-setx-row {
+  gap: 24px;
+  font-size: 13px;
+  color: var(--fg);
+}
+.lv-setx-row > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.lv-setx-row > span small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.lv-setx-row > .btn,
+.lv-setx-row > .seg {
+  flex: none;
+}
+/* A switch that waits on another (While you're in Fil on Play sounds). */
+.lv-setx-row .switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.lv-setx-seg button {
+  min-width: 52px;
+  justify-content: center;
+}
+p.lv-setx-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--fg-4);
+}
+p.lv-setx-note .i {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+/* The notes Claude keeps (Agents): a note a row, its words wrapping, Edit
+   and Delete beside it; one being written is a field with Cancel and Save. */
+.lv-setx-memo > span {
+  overflow-wrap: anywhere;
+}
+.lv-setx-memo-acts {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.lv-setx-memo-acts .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+.lv-setx-memo-acts .icon-btn .i {
+  width: 14px;
+  height: 14px;
+}
+.lv-setx-memo-edit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.lv-setx-memo-edit .input {
+  flex: 1;
+  min-width: 0;
+}
+.lv-setx-memo-edit .btn {
+  flex: none;
+}
+.lv-setx-add {
+  justify-self: start;
+}
+
+/* What each section brings from where it lived before. */
+.lv-setx .lv-theme {
+  padding: 0;
+}
+.lv-setx .lv-theme > .lv-theme-h:first-child {
+  display: none;
+}
+
+/* Usage (UsageSettings.jsx): what was spent as figures, then the runs. */
+.lv-use-stats small,
+.lv-use-list h5 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--fg-4);
+}
+.lv-use-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -4px;
+  padding-bottom: 4px;
+  border-bottom: var(--hair) solid var(--line-2);
+}
+.lv-use-h h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-4);
+}
+.lv-use-seg {
+  font-weight: 400;
+}
+.lv-use-seg button {
+  min-width: 0;
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.lv-use-body {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  transition: opacity 0.2s var(--ease);
+}
+.lv-use-dim {
+  opacity: 0.5;
+}
+.lv-use-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.lv-use-stats > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.lv-use-stats b {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.lv-use-stats span {
+  font-size: 12px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.lv-use-chart {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.lv-use-read {
+  margin: 0;
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.lv-use-read b {
+  font-weight: 500;
+  color: var(--fg);
+}
+/* Each day a column the whole height, so the pointer finds it, its bar
+   rounded at the top and standing on the baseline, a 2px gap between. */
+.lv-use-bars {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 30), minmax(0, 1fr));
+  gap: 2px;
+  height: 120px;
+  border-bottom: var(--hair) solid var(--line-2);
+}
+.lv-use-bar {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+}
+.lv-use-bar i {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+  opacity: 0.85;
+}
+.lv-use-bar.on i {
+  opacity: 1;
+}
+.lv-use-bars:has(.on) .lv-use-bar:not(.on) i {
+  opacity: 0.45;
+}
+.lv-use-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--fg-4);
+}
+.lv-use-list {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.lv-use-list h5 {
+  margin-bottom: 6px;
+}
+.lv-use-line {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(60px, 120px) 96px;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.lv-use-ic {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+.lv-use-ic .i {
+  width: 14px;
+  height: 14px;
+}
+.lv-use-name,
+.lv-use-num {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.lv-use-name b,
+.lv-use-num b {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+}
+.lv-use-name small,
+.lv-use-num small {
+  font-size: 12px;
+  color: var(--fg-4);
+}
+.lv-use-name :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-use-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lv-use-share {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.lv-use-share i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* On a phone the sections are a row of tabs above the one open. */
+@media (max-width: 640px) {
+  .lv-setx {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: calc(100dvh - 120px);
+  }
+  .lv-setx-nav {
+    display: flex;
+    gap: 4px;
+    padding: 8px;
+    border-right: 0;
+    overflow-x: auto;
+  }
+  /* The tabs fade at the edge there are more past (workspace.css
+     lv-more-x); the line under them is the pane's, so it doesn't fade. */
+  @supports (animation-timeline: scroll()) {
+    .lv-setx-nav {
+      animation: lv-more-x linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+  .lv-setx-tab {
+    flex: none;
+  }
+  .lv-setx .lv-plugs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lv-setx-pane {
+    padding: 16px;
+    border-top: var(--hair) solid var(--line-2);
+  }
+  .lv-setx-row {
+    flex-wrap: wrap;
+  }
+  /* A note keeps Edit and Delete beside its words. */
+  .lv-setx-row.lv-setx-memo {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+  .lv-use-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .lv-use-line {
+    grid-template-columns: 28px minmax(0, 1fr) 88px;
+  }
+  .lv-use-share {
+    display: none;
+  }
+}
+
+/* API keys (KeySettings.jsx): a provider a row, its logo, what its key
+   turns on, the key's last four and how it's doing, and what to do with
+   it; the field to paste one opens under its row. */
+.lv-apikey {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.lv-apikey-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+.lv-apikey-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--fg);
+  background: var(--surface-2);
+}
+.lv-apikey-mark svg {
+  width: 16px;
+  height: 16px;
+}
+.lv-apikey-mark .lv-mono {
+  font-size: 13px;
+}
+.lv-apikey-what,
+.lv-apikey-is {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.4;
+}
+.lv-apikey-what {
+  flex: 1;
+}
+.lv-apikey-what b {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+}
+.lv-apikey-what small,
+.lv-apikey-is small {
+  font-size: 12px;
+  color: var(--fg-4);
+}
+.lv-apikey-is {
+  flex: none;
+  text-align: right;
+}
+.lv-apikey-is code {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.lv-apikey-is .is-good {
+  color: var(--ok);
+}
+.lv-apikey-is .is-bad,
+.lv-apikey-said.is-bad {
+  color: var(--bad);
+}
+.lv-apikey-acts {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 82px;
+}
+.lv-apikey-acts .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+.lv-apikey-acts .icon-btn .i {
+  width: 14px;
+  height: 14px;
+}
+.lv-apikey-acts .spin {
+  width: 12px;
+  height: 12px;
+}
+.lv-apikey-form,
+.lv-apikey > .lv-apikey-said {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 44px;
+}
+.lv-apikey-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lv-apikey-field .input {
+  flex: 1;
+  min-width: 0;
+}
+.lv-apikey-field .btn {
+  flex: none;
+}
+.lv-apikey-said {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-4);
+}
+.lv-apikey-said a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fg-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.lv-apikey-said a .i {
+  width: 11px;
+  height: 11px;
+}
+@media (max-width: 640px) {
+  .lv-apikey-row {
+    flex-wrap: wrap;
+  }
+  .lv-apikey-what {
+    flex-basis: calc(100% - 60px);
+  }
+  .lv-apikey-is {
+    margin-left: 44px;
+    flex: 1;
+    text-align: left;
+  }
+  .lv-apikey-acts:only-of-type {
+    margin-left: 44px;
+  }
+}
+
+/* Your name and photo (General), and the folder your work is in (About). */
+.lv-you {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.lv-you-name {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  max-width: 300px;
+}
+.lv-setx-path {
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--fg-3);
+  background: var(--surface-2);
+  user-select: all;
+}

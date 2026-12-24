@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<title>Cross it out</title>
+<meta name="fil:sounds" content="0.50 scribble · 1.70 snap · 3.20 blip">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .grid {
+    position: absolute; inset: -2cqw;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 13%, transparent) 0.06cqw, transparent 0.09cqw);
+    background-size: 2.5cqw 2.5cqw; background-position: 0.75cqw 0.6cqw;
+    -webkit-mask-image: radial-gradient(ellipse 64% 72% at 50% 50%, var(--ink) 35%, transparent 100%);
+    mask-image: radial-gradient(ellipse 64% 72% at 50% 50%, var(--ink) 35%, transparent 100%);
+  }
+  :root[data-mode="light"] .grid { background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 17%, transparent) 0.06cqw, transparent 0.09cqw); }
+  .cam { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; }
+
+  /* The old way: file names, big, one to a line. */
+  .old { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; }
+  .ln {
+    position: absolute; left: 0; top: 0; white-space: pre; line-height: 1;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    color: var(--ink);
+  }
+  .ln .w { display: inline-block; white-space: pre; }
+  .ln .ext { color: var(--muted); }
+  .ln i { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+
+  /* The pen: one accent thread drawn through every line. */
+  .pen { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; }
+  .pen g { transform-box: view-box; }
+  .pen path { fill: none; stroke: var(--accent); stroke-width: 0.3cqw; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .tip { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; }
+  .tip::before {
+    content: ''; position: absolute; left: -2.4cqw; top: -2.4cqw; width: 4.8cqw; height: 4.8cqw; border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 50%, transparent) 0%, color-mix(in srgb, var(--accent) 14%, transparent) 36%, transparent 68%);
+  }
+  .tip::after { content: ''; position: absolute; left: -0.36cqw; top: -0.36cqw; width: 0.72cqw; height: 0.72cqw; border-radius: 50%; background: color-mix(in srgb, var(--accent) 35%, var(--ink)); }
+  /* Taut: the thread as one straight line, then the wire through the node. */
+  .wire { position: absolute; left: 0; top: 0; height: 0.3cqw; margin-top: -0.15cqw; border-radius: 0.15cqw; background: var(--accent); opacity: 0; }
+  .end {
+    position: absolute; left: 0; top: 0; width: 1.3cqw; height: 1.3cqw; margin: -0.65cqw 0 0 -0.65cqw; border-radius: 50%;
+    background: var(--bg); box-shadow: inset 0 0 0 0.16cqw var(--accent); transform: scale(0);
+  }
+  .end i { position: absolute; inset: 0.38cqw; border-radius: 50%; background: var(--accent); }
+
+  /* The node it all becomes: a film, made. */
+  .node {
+    position: absolute; left: 0; top: 0; border-radius: 1.1cqw; background: var(--card);
+    box-shadow: 0 0 0 0.09cqw var(--line), 0 1.8cqw 4.4cqw color-mix(in srgb, var(--bg) 85%, transparent), 0 0.4cqw 1cqw color-mix(in srgb, var(--bg) 60%, transparent);
+  }
+  :root[data-mode="light"] .node { box-shadow: 0 0 0 0.09cqw var(--line), 0 1.6cqw 4cqw color-mix(in srgb, var(--ink) 10%, transparent), 0 0.3cqw 0.7cqw color-mix(in srgb, var(--ink) 6%, transparent); }
+  .node .edge { position: absolute; inset: 0; border-radius: 1.1cqw; box-shadow: inset 0 0 0 0.09cqw var(--line); pointer-events: none; }
+  .node .bar { position: absolute; left: 0; right: 0; top: 0; height: 3.3cqw; display: flex; align-items: center; gap: 0.75cqw; padding: 0 1.3cqw; }
+  .node .dot { width: 0.8cqw; height: 0.8cqw; border-radius: 50%; flex: none; background: var(--c1); box-shadow: 0 0 0.9cqw color-mix(in srgb, var(--c1) 45%, transparent); }
+  .node .name { font-family: var(--font-mono); font-size: 1.35cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .node .meta { margin-left: auto; flex: none; font-family: var(--font-mono); font-size: 1.25cqw; letter-spacing: 0.06em; color: var(--muted); }
+  .node .ok { flex: none; width: 1.35cqw; height: 1.35cqw; color: var(--accent); }
+  .node .ok svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .node .ok path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .node .pv { position: absolute; left: 0.9cqw; right: 0.9cqw; top: 3.3cqw; aspect-ratio: 2 / 1; border-radius: 0.6cqw; overflow: hidden; background: var(--bg); }
+  .nport { position: absolute; left: 0; top: 0; width: 1.3cqw; height: 1.3cqw; margin: -0.65cqw 0 0 -0.65cqw; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 0.16cqw var(--accent); transform: scale(0); }
+  .nport i { position: absolute; inset: 0.38cqw; border-radius: 50%; background: var(--accent); }
+
+  /* The film it makes, from the files: first light over the sea, in layers
+     (cloud bands, headlands, the sun's path on the water), the sun coming up;
+     the pulse floods the dawn. The progress runs along the picture's foot.
+     Dark in both modes (it is a film). */
+  .node .pv { background: var(--lb); }
+  .pv { --lb: var(--bg); --film-ink: var(--ink); }
+  :root[data-mode="light"] .pv { --lb: var(--ink); --film-ink: var(--card); }
+  .pic { position: absolute; inset: 0; overflow: hidden;
+    --wall-dark: var(--bg);
+    --ic1: color-mix(in srgb, var(--c1) 82%, var(--ink)); --ic2: var(--c2); --ic3: color-mix(in srgb, var(--accent) 62%, var(--bg)); }
+  :root[data-mode="light"] .pic { --wall-dark: var(--ink);
+    --ic1: color-mix(in srgb, var(--c1) 82%, var(--card)); --ic3: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
+  .dawnset { position: absolute; inset: 0; transform-origin: 58% 62%; }
+  .dawnset > * { position: absolute; }
+  .dawnset .sky2 { inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--ic3) 85%, var(--wall-dark)) 0%, color-mix(in srgb, var(--ic2) 65%, var(--ic3)) 36%, var(--ic2) 52%, var(--ic1) 61%, var(--ic1) 62%); }
+  .dawnset .glow2 { left: 58%; top: 62%; width: 110%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--ic1) 85%, transparent), color-mix(in srgb, var(--ic1) 25%, transparent) 45%, transparent); }
+  .dawnset .cl { border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--cl) 75%, transparent), color-mix(in srgb, var(--cl) 25%, transparent) 60%, transparent); }
+  .dawnset .sun2 { left: 58%; top: 62%; width: 21%; aspect-ratio: 1; margin-left: -10.5%; border-radius: 50%;
+    background: radial-gradient(circle, var(--film-ink) 0%, color-mix(in srgb, var(--ic1) 25%, var(--film-ink)) 46%, color-mix(in srgb, var(--ic1) 70%, transparent) 62%, transparent 71%);
+  }
+  .dawnset .isle { top: 0; height: 0; background: color-mix(in srgb, var(--ic3) 45%, var(--wall-dark)); }
+  .dawnset .isle.l { left: -2%; width: 36%; top: 58.4%; height: 3.8%; clip-path: polygon(0 18%, 14% 0, 34% 30%, 60% 58%, 100% 100%, 0 100%); }
+  .dawnset .isle.r { left: 79%; width: 15%; top: 60.3%; height: 1.9%; clip-path: polygon(0 100%, 28% 25%, 55% 0, 78% 35%, 100% 100%); }
+  .dawnset .sea { left: 0; right: 0; top: 62%; bottom: 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ic2) 30%, color-mix(in srgb, var(--ic3) 60%, var(--wall-dark))) 0%, color-mix(in srgb, var(--ic3) 40%, var(--wall-dark)) 40%, var(--wall-dark) 100%); }
+  .dawnset .path { left: 58%; top: 62%; bottom: -10%; width: 34%; transform: translateX(-50%);
+    background: radial-gradient(ellipse 50% 100% at 50% 0%, color-mix(in srgb, var(--ic1) 55%, transparent), color-mix(in srgb, var(--ic1) 12%, transparent) 55%, transparent 80%); }
+  .dawnset .gls { inset: 0; }
+  .dawnset .gl { position: absolute; height: 0.55%; border-radius: 1cqw; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ic1) 55%, var(--film-ink)) 35%, color-mix(in srgb, var(--ic1) 55%, var(--film-ink)) 65%, transparent); }
+  .dawnset .pre { inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--ic3) 75%, var(--wall-dark)) 0%, color-mix(in srgb, var(--ic3) 45%, var(--wall-dark)) 100%); }
+  .vig { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 85% at 55% 52%, transparent 55%, color-mix(in srgb, var(--wall-dark) 55%, transparent) 100%); }
+  .pic .sub { position: absolute; z-index: 2; left: 50%; bottom: 13%; margin: 0; transform: translateX(-50%); text-align: center; white-space: nowrap;
+    font-family: var(--font-text); font-size: 1.7cqw; font-weight: 500; letter-spacing: 0.005em; color: var(--film-ink);
+    text-shadow: 0 0.1cqw 0.6cqw color-mix(in srgb, var(--wall-dark) 85%, transparent); }
+  .scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--wall-dark) 65%, transparent)); }
+  .node .scrub { position: absolute; left: 6%; right: 6%; bottom: 7%; height: 0.24cqw; border-radius: 0.12cqw; background: color-mix(in srgb, var(--film-ink) 24%, transparent); opacity: 0; overflow: hidden; }
+  .node .scrub i { position: absolute; inset: 0; background: color-mix(in srgb, var(--film-ink) 88%, transparent); clip-path: inset(0 100% 0 0); }
+  .wire.hot { background: color-mix(in srgb, var(--accent) 45%, var(--ink)); box-shadow: 0 0 1cqw color-mix(in srgb, var(--accent) 60%, transparent); }
+  /* The dawn's light, spilling onto the canvas round the film. */
+  .spill { position: absolute; left: 0; top: 0; width: 110cqw; height: 70cqw; margin: -35cqw 0 0 -55cqw; border-radius: 50%; opacity: 0;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--c1) 16%, transparent), color-mix(in srgb, var(--c2) 6%, transparent) 50%, transparent); }
+  :root[data-mode="light"] .spill { background: radial-gradient(closest-side, color-mix(in srgb, var(--c1) 22%, transparent), color-mix(in srgb, var(--c2) 8%, transparent) 50%, transparent); }
+  .softspark { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; }
+  .softspark::before { content: ''; position: absolute; left: -2.8cqw; top: -2.8cqw; width: 5.6cqw; height: 5.6cqw; border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 50%, transparent) 0%, color-mix(in srgb, var(--accent) 14%, transparent) 36%, transparent 68%); }
+  .softspark::after { content: ''; position: absolute; left: -0.42cqw; top: -0.42cqw; width: 0.84cqw; height: 0.84cqw; border-radius: 50%; background: color-mix(in srgb, var(--accent) 35%, var(--ink)); }
+  .node .glowring { position: absolute; inset: -0.09cqw; border-radius: 1.1cqw; box-shadow: 0 0 0 0.12cqw color-mix(in srgb, var(--accent) 80%, transparent), 0 0 1.6cqw color-mix(in srgb, var(--accent) 20%, transparent); opacity: 0; }
+
+  .headline {
+    position: absolute; left: 50%; top: 0; margin: 0; width: 84cqw; transform: translateX(-50%); text-align: center; white-space: nowrap;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: max(var(--display-track), -0.035em);
+    font-size: 6.4cqw; line-height: 1.1;
+  }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.2em -0.2em -0.25em -0.2em); }
+  .headline .wi { display: inline-block; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="grid"></div>
+  <div class="cam">
+    <div class="old"></div>
+    <svg class="pen" viewBox="0 0 100 56.25" aria-hidden="true"><g><path d="M0 0"/></g></svg>
+    <span class="spill"></span>
+    <div class="wire"></div><div class="wire hot"></div>
+    <span class="softspark"></span>
+    <div class="node">
+      <div class="bar"><span class="dot"></span><span class="name" data-fil-text="node" data-fil-label="Node title">Launch film</span><span class="meta" data-fil-text="meta" data-fil-label="Node detail">0:45</span></div>
+      <div class="pv">
+        <div class="pic">
+          <div class="dawnset">
+            <div class="sky2"></div><div class="glow2"></div>
+            <span class="cl" style="left:-12%;top:15%;width:74%;height:6%;--cl:color-mix(in srgb, var(--ic2) 45%, var(--ic3))"></span>
+            <span class="cl" style="left:38%;top:25%;width:82%;height:4.5%;--cl:color-mix(in srgb, var(--ic2) 70%, var(--ic1))"></span>
+            <span class="cl" style="left:-6%;top:39%;width:62%;height:3.6%;--cl:color-mix(in srgb, var(--ic1) 70%, var(--film-ink))"></span>
+            <span class="cl" style="left:52%;top:47%;width:52%;height:2.6%;--cl:color-mix(in srgb, var(--ic1) 55%, var(--film-ink))"></span>
+            <span class="sun2"></span><span class="isle l"></span><span class="isle r"></span>
+            <div class="sea"></div><div class="path"></div><div class="gls"></div>
+            <div class="pre"></div>
+          </div>
+          <span class="vig"></span><span class="scrim"></span>
+          <p class="sub" data-fil-text="caption" data-fil-label="Subtitle in the film">We shipped it before lunch.</p>
+        </div>
+        <span class="scrub"><i></i></span>
+      </div>
+      <span class="edge"></span>
+      <span class="glowring"></span>
+    </div>
+    <span class="nport l"><i></i></span><span class="nport r"><i></i></span>
+    <span class="tip"></span>
+    <h1 class="headline" data-fil-text="new" data-fil-label="New way">Skip to the film.</h1>
+  </div>
+  <p hidden data-fil-text="old" data-fil-label="Old way (files, struck out)">launch-script.docx · poster-final.png · rough-cut.mov · captions.srt</p>
+</main>
+<script>
+  // The old way, as the files it leaves behind, set big and centred. One
+  // accent thread strikes through every line like a pen, back and forth; the
+  // struck names fold into their strikes and are gone. Then the thread is
+  // pulled taut, edge to edge, and opens into one node, a film, as the new
+  // line lands above it. The film plays, first light over the sea, the sun
+  // coming up; a pulse along the thread into it floods the dawn. One slow
+  // push-in runs through the whole shot. Words are read
+  // from their marked elements; layout is measured in the scene's fonts and
+  // redone when they arrive or the stage resizes, on the same Animation
+  // objects, so the timing never moves.
+  (() => {
+    const D = 5, FPS = 60, NK = D * FPS;
+    const $ = (s) => document.querySelector(s);
+    const stage = $('.stage'), oldEl = $('.old'), cam = $('.cam');
+    const svgG = $('.pen g'), pen = $('.pen path'), tip = $('.tip');
+    const wire = $('.wire:not(.hot)'), hot = $('.wire.hot'), spill = $('.spill'), soft = $('.softspark');
+    const node = $('.node'), pic = $('.pic'), pv = $('.pv'), h = $('.headline');
+    const files = ($('[data-fil-text="old"]').textContent || '').split(' · ').map((s) => s.trim()).filter(Boolean).slice(0, 6);
+    if (!files.length) files.push('final_v2.docx');
+
+    // Lines of the old way, word by word (each word dims as the pen crosses it).
+    const lines = files.map((f) => {
+      const el = document.createElement('div');
+      el.className = 'ln';
+      const parts = f.split(/(\s+)/).filter((p) => p.length);
+      const ws = [];
+      for (const p of parts) {
+        if (/^\s+$/.test(p)) { el.append(p); continue; }
+        const w = document.createElement('span'); w.className = 'w';
+        // a file's extension, quieter
+        const m = /^(.+?)(\.[A-Za-z0-9]{1,5})$/.exec(p);
+        if (m) { w.append(m[1]); const x = document.createElement('span'); x.className = 'ext'; x.textContent = m[2]; w.append(x); } else w.textContent = p;
+        el.append(w); ws.push(w);
+      }
+      const probe = document.createElement('i'); el.append(probe);
+      oldEl.append(el);
+      return { el, ws, probe };
+    });
+    // The sun's path on the water: short glints, wider and further apart
+    // towards the viewer (seeded, so every render is the same).
+    {
+      let seed = 7;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const gls = pic.querySelector('.gls');
+      for (let k = 0; k < 16; k++) {
+        const depth = (k + rnd() * 0.8) / 16, y = 63 + depth * 30, spread = 3 + depth * 13, w = 2 + depth * 9 * (0.5 + rnd());
+        const x = 58 + (rnd() * 2 - 1) * spread - w / 2;
+        const g = document.createElement('span'); g.className = 'gl';
+        g.style.cssText = `left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%;opacity:${(0.45 + 0.5 * rnd()).toFixed(2)}`;
+        gls.append(g);
+      }
+    }
+    // The new line, word by word.
+    const nw = h.textContent.trim().split(/\s+/).filter(Boolean);
+    h.textContent = '';
+    const hin = nw.map((w, i) => {
+      const o = document.createElement('span'), x = document.createElement('span');
+      o.className = 'w'; x.className = 'wi'; x.textContent = w; o.append(x); h.append(o);
+      if (i < nw.length - 1) h.append(' ');
+      return x;
+    });
+
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const bez = (x1, y1, x2, y2) => (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let lo = 0, hi = 1, t = x;
+      for (let k = 0; k < 28; k++) {
+        t = (lo + hi) / 2;
+        const xt = 3 * (1 - t) * (1 - t) * t * x1 + 3 * (1 - t) * t * t * x2 + t * t * t;
+        if (xt < x) lo = t; else hi = t;
+      }
+      return 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t;
+    };
+    const STROKE = bez(0.55, 0, 0.35, 1), TURN = bez(0.3, 0, 0.7, 1);
+    const PULL = bez(0.55, 0, 0.85, 0.55), STRETCH = bez(0.4, 0, 0.3, 1);
+    const ENTER = 'cubic-bezier(.2,.8,.2,1)', SPRING = 'cubic-bezier(.3,1.4,.5,1)';
+
+    // Timeline (s).
+    const T_PEN = 0.3, T_PEN_END = 1.16;        // the list, then the strikes (scribble)
+    const T_FOLD = 1.42, FOLD = 0.2;            // the struck names fade into their strikes as ...
+    const T_PULL = 1.42, T_TAUT = 1.7;          // ... the thread is pulled taut, edge to edge (snap)
+    const T_OPEN = 1.6, T_OPEN_END = 2.02;      // the film grows out of its middle, playing, its ports locking on ...
+    const T_NEW = 1.62;                         // ... and the new line lands with it
+    const T_LIVE = 2.7, T_LIVE_END = 3.2;       // a pulse along the thread into it (blip) ...
+    const T_DAWN = 3.22, T_DAWN_END = 3.9;      // ... floods the light as the sun clears the sea, and it spills round the card
+    const T_SUB = 3.34;                         // the captions' line comes up under the picture
+
+    const opts = { duration: D * 1000, fill: 'both', easing: 'linear' };
+    const still = [{ transform: 'none' }, { transform: 'none' }];
+    const op0 = [{ opacity: 0 }, { opacity: 0 }];
+    const A = {
+      lines: lines.map((l) => l.el.animate(still, opts)),
+      words: lines.map((l) => l.ws.map((w) => w.animate([{ opacity: 1 }, { opacity: 1 }], opts))),
+      g: svgG.animate(still, opts),
+      penDraw: pen.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: 0 }], opts),
+      penOp: pen.animate([{ opacity: 1 }, { opacity: 1 }], opts),
+      tip: tip.animate(still, opts),
+      wire: wire.animate(op0, opts),
+      node: node.animate(still, opts),
+      pv: pv.animate(op0, opts),
+      bar: node.querySelector('.bar').animate(op0, opts),
+      soft: soft.animate(still, opts),
+      hot: hot.animate([{ opacity: 0 }, { opacity: 0 }], opts),
+      spill: spill.animate(op0, opts),
+      glowring: node.querySelector('.glowring').animate(op0, opts),
+      dawn: pic.querySelector('.dawnset').animate(still, opts),
+      sun2: pic.querySelector('.sun2').animate(still, opts),
+      glow2: pic.querySelector('.glow2').animate(still, opts),
+      pre: pic.querySelector('.pre').animate([{ opacity: 1 }, { opacity: 1 }], opts),
+      path: pic.querySelector('.path').animate(still, opts),
+      gls: pic.querySelector('.gls').animate(still, opts),
+      cls: [...pic.querySelectorAll('.cl')].map((c) => c.animate(still, opts)),
+      sub: pic.querySelector('.sub').animate(op0, opts),
+      scrub: node.querySelector('.scrub').animate(op0, opts),
+      scrubFill: node.querySelector('.scrub i').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], opts),
+      nports: [...document.querySelectorAll('.nport')].map((p) => p.animate(still, opts)),
+      head: hin.map((x) => x.animate(still, opts)),
+      cam: cam.animate(still, opts),
+    };
+    const set = (anim, frames) => anim.effect.setKeyframes(frames);
+    const f3 = (v) => (Math.abs(v) < 1e-4 ? 0 : +v.toFixed(3));
+    const at = (t) => clamp(t / D);
+    const keys = (list) => list.map(([t, k, e]) => Object.assign({ offset: at(t) }, k, e ? { easing: e } : {}));
+    const cv = document.createElement('canvas').getContext('2d');
+
+    const build = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      // Measure the lines at 10cqw.
+      const fpx = 10 * u;
+      lines.forEach((l) => { l.el.style.fontSize = '10cqw'; });
+      const cs = getComputedStyle(lines[0].el);
+      cv.font = `${cs.fontWeight} 100px ${cs.fontFamily}`;
+      const xH = cv.measureText('x').actualBoundingBoxAscent / 100;
+      const capH = cv.measureText('H').actualBoundingBoxAscent / 100;
+      let maxW = 0;
+      lines.forEach((l) => {
+        const r = l.el.getBoundingClientRect();
+        l.wEm = r.width / fpx;
+        l.ascEm = (l.probe.getBoundingClientRect().top - r.top) / fpx;
+        l.wx = l.ws.map((w) => { const b = w.getBoundingClientRect(); return { a: (b.left - r.left) / fpx, b: (b.right - r.left) / fpx }; });
+        maxW = Math.max(maxW, l.wEm);
+      });
+      const n = lines.length;
+      const PITCH = 1.1;
+      const F = Math.min(8.6, 74 / maxW, 40 / (n * PITCH));
+      const pitch = PITCH * F;
+      // The final frame's layout first: the list sits on its axis and on the
+      // same middle as the headline and film.
+      const NWd = 52, pvW = NWd - 1.8, NHt = 3.3 + pvW / 2 + 0.9;
+      const CAM_END = 1.15;                        // the push-in's last scale
+      h.style.fontSize = '10cqw';
+      const hW = h.scrollWidth / u / 10;
+      const hF = Math.max(3.2, Math.min(5.3, 54 / Math.max(0.1, hW)));
+      const gapHN = 3.4 + 0.12 * hF;
+      const capHF = hF * 0.74;
+      const top = (56.25 - capHF - gapHN - NHt) / 2;
+      const yNode = top + capHF + gapHN + NHt / 2;
+      const yC = yNode;
+      const yMid = (28.1 + yNode) / 2;
+      lines.forEach((l, i) => {
+        l.el.style.fontSize = F + 'cqw';
+        l.base = yMid - ((n - 1) / 2) * pitch + i * pitch + capH * F / 2;
+        l.xa = 50 - l.wEm * F / 2; l.xb = l.xa + l.wEm * F;
+        l.el.style.left = l.xa + 'cqw';
+        l.el.style.top = (l.base - l.ascEm * F) + 'cqw';
+        l.sy = l.base - 0.5 * xH * F;              // the strike runs through the x-height
+        l.el.style.transformOrigin = `50% ${f3((l.sy - (l.base - l.ascEm * F)))}cqw`;
+      });
+
+      // The pen's path: across a line, a tight turn (two small round corners)
+      // clear of the longest name, back across the next.
+      const pad = 1.5;
+      const bx0 = Math.min(...lines.map((l) => l.xa)), bx1 = Math.max(...lines.map((l) => l.xb));
+      const segs = [];
+      let cx = lines[0].xa - 1.4;
+      let d = `M ${f3(cx)} ${f3(lines[0].sy)}`;
+      for (let i = 0; i < n; i++) {
+        const l = lines[i], dir = i % 2 === 0 ? 1 : -1;
+        const nxt = lines[i + 1];
+        const rc = nxt ? 0.32 * (nxt.sy - l.sy) : 0, c = 0.552 * rc;
+        const tx = nxt ? (dir > 0 ? bx1 + pad + rc : bx0 - pad - rc) : (dir > 0 ? l.xb + pad : l.xa - pad);
+        const ex = tx - dir * rc;
+        d += ` L ${f3(ex)} ${f3(l.sy)}`;
+        segs.push({ kind: 'line', i, x0: cx, x1: ex, y: l.sy, dir });
+        cx = ex;
+        if (nxt) {
+          d += ` C ${f3(ex + dir * c)} ${f3(l.sy)} ${f3(tx)} ${f3(l.sy + rc - c)} ${f3(tx)} ${f3(l.sy + rc)}`;
+          d += ` L ${f3(tx)} ${f3(nxt.sy - rc)}`;
+          d += ` C ${f3(tx)} ${f3(nxt.sy - rc + c)} ${f3(ex + dir * c)} ${f3(nxt.sy)} ${f3(ex)} ${f3(nxt.sy)}`;
+          segs.push({ kind: 'turn' });
+        }
+      }
+      pen.setAttribute('d', d);
+      const total = pen.getTotalLength();
+      // Dashes in screen pixels (the stroke doesn't scale): long enough for the
+      // drawing pulled out to twice its width.
+      const DA = (total + 2) * u * 2.2;
+      pen.style.strokeDasharray = `${f3(DA)} ${f3(DA)}`;
+      let acc = 0;
+      {
+        segs.forEach((s) => { if (s.kind === 'line') s.len = Math.abs(s.x1 - s.x0); });
+        const lineSum = segs.filter((s) => s.kind === 'line').reduce((a, s) => a + s.len, 0);
+        const turns = segs.filter((s) => s.kind === 'turn');
+        turns.forEach((s) => { s.len = (total - lineSum) / Math.max(1, turns.length); });
+        segs.forEach((s) => { s.s0 = acc; acc += s.len; s.s1 = acc; });
+      }
+      const wLine = 1, wTurn = 0.42;
+      const wSum = segs.reduce((a, s) => a + (s.kind === 'line' ? wLine : wTurn), 0);
+      let tAcc = T_PEN;
+      segs.forEach((s) => { s.t0 = tAcc; tAcc += (T_PEN_END - T_PEN) * (s.kind === 'line' ? wLine : wTurn) / wSum; s.t1 = tAcc; });
+      const sAt = (t) => {
+        if (t <= T_PEN) return 0;
+        if (t >= T_PEN_END) return total;
+        const s = segs.find((q) => t <= q.t1) || segs[segs.length - 1];
+        const k = (t - s.t0) / (s.t1 - s.t0);
+        return s.s0 + s.len * (s.kind === 'line' ? STROKE(k) : TURN(k));
+      };
+      const tAtS = (sv) => { let lo = T_PEN, hi = T_PEN_END; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (sAt(m) < sv) lo = m; else hi = m; } return (lo + hi) / 2; };
+
+      // Draw the stroke and move the tip with it.
+      const dfr = [], tfr = [];
+      for (let k = 0; k <= NK; k++) {
+        const t = k / FPS;
+        if (t > T_PEN_END + 0.3) break;
+        const sv = sAt(t);
+        if (t <= T_PEN_END) dfr.push({ offset: k / NK, strokeDashoffset: f3(DA - sv * u) });
+        const p = pen.getPointAtLength(Math.max(0.01, sv));
+        const on = t < T_PEN_END ? clamp((t - T_PEN + 0.06) / 0.08) : Math.max(0, 1 - (t - T_PEN_END) / 0.1);
+        tfr.push({ offset: k / NK, transform: `translate(${f3(p.x)}cqw, ${f3(p.y)}cqw)`, opacity: f3(on) });
+      }
+      dfr.push({ offset: at(T_PEN_END + 0.017), strokeDashoffset: 0 }, { offset: 1, strokeDashoffset: 0 });
+      tfr.push({ offset: 1, transform: tfr[tfr.length - 1].transform, opacity: 0 });
+      set(A.penDraw, dfr);
+      set(A.tip, tfr);
+
+      // Each word goes dim as the pen crosses its middle; then each struck
+      // line folds into its strike and is gone, before the pull.
+      lines.forEach((l, i) => {
+        const s = segs.find((q) => q.kind === 'line' && q.i === i);
+        l.ws.forEach((w, j) => {
+          const xm = l.xa + (l.wx[j].a + l.wx[j].b) / 2 * F;
+          const sv = s.s0 + Math.abs(xm - s.x0);
+          const tc = tAtS(sv);
+          set(A.words[i][j], keys([[0, { opacity: 1, color: 'var(--ink)' }], [tc - 0.02, { opacity: 1, color: 'var(--ink)' }, 'ease-out'], [tc + 0.22, { opacity: 0.42, color: 'var(--muted)' }], [D, { opacity: 0.42, color: 'var(--muted)' }]]));
+        });
+        const t0 = T_FOLD + 0.02 * i;
+        set(A.lines[i], keys([[0, { transform: 'scaleY(1)', opacity: 1 }], [t0, { transform: 'scaleY(1)', opacity: 1 }, 'cubic-bezier(.4,0,.6,1)'], [t0 + FOLD, { transform: 'scaleY(0.55)', opacity: 0 }], [D, { transform: 'scaleY(0.55)', opacity: 0 }]]));
+      });
+
+      // The final frame: the new line above, the film on the thread below.
+      node.style.width = NWd + 'cqw'; node.style.height = NHt + 'cqw';
+      node.style.left = (50 - NWd / 2) + 'cqw'; node.style.top = (yNode - NHt / 2) + 'cqw';
+      h.style.fontSize = hF + 'cqw';
+      let fs = hF;
+      for (let k = 0; k < 30 && h.scrollWidth > h.clientWidth + 1; k++) { fs *= 0.95; h.style.fontSize = fs + 'cqw'; }
+      const hr = h.getBoundingClientRect();
+      const hp = document.createElement('i'); hp.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; h.append(hp);
+      const hAsc = (hp.getBoundingClientRect().top - hr.top) / u; hp.remove();
+      // (measured through the camera's current scale: undo it)
+      const camS = cam.getBoundingClientRect().width / (100 * u) || 1;
+      h.style.top = (yNode - NHt / 2 - gapHN - hAsc / camS) + 'cqw';
+
+      // Pulled taut: the bare drawing stretches out to the frame's edges as
+      // its waves flatten onto the node's line.
+      svgG.style.transformOrigin = `50px ${f3(yC)}px`;
+      const bb = pen.getBBox();
+      const SX = Math.max(1.2, 108 / Math.max(10, 2 * Math.max(50 - bb.x, bb.x + bb.width - 50)));
+      const gfr = [{ offset: 0, transform: 'scale(1, 1)' }];
+      for (let k = 0; k <= 40; k++) {
+        const t = T_PULL + (T_TAUT - T_PULL) * k / 40, q = k / 40;
+        const sy = 1 - PULL(q), sx = 1 + (SX - 1) * STRETCH(q);
+        gfr.push({ offset: at(t), transform: `scale(${f3(sx)}, ${f3(Math.max(0.0005, sy))})` });
+      }
+      gfr.push({ offset: 1, transform: `scale(${f3(SX)}, 0.0005)` });
+      set(A.g, gfr);
+      set(A.penOp, keys([[0, { opacity: 1 }], [T_TAUT - 0.012, { opacity: 1 }], [T_TAUT - 0.01, { opacity: 0 }], [D, { opacity: 0 }]]));
+
+      // The straight wire, edge to edge, takes over from the drawing.
+      const fa = -4, fb = 104;
+      wire.style.left = fa + 'cqw'; wire.style.width = (fb - fa) + 'cqw'; wire.style.top = f3(yC) + 'cqw';
+      set(A.wire, keys([[0, { opacity: 0 }], [T_TAUT - 0.012, { opacity: 0 }], [T_TAUT - 0.01, { opacity: 1 }], [D, { opacity: 1 }]]));
+      // The node's ports, at its edges.
+      const nl = 50 - NWd / 2, nr = 50 + NWd / 2;
+      const portK = (x, t0) => keys([
+        [0, { transform: `translate(${f3(x)}cqw, ${f3(yNode)}cqw) scale(0)` }],
+        [t0, { transform: `translate(${f3(x)}cqw, ${f3(yNode)}cqw) scale(0)` }, SPRING],
+        [t0 + 0.32, { transform: `translate(${f3(x)}cqw, ${f3(yNode)}cqw) scale(1)` }],
+        [D, { transform: `translate(${f3(x)}cqw, ${f3(yNode)}cqw) scale(1)` }],
+      ]);
+      set(A.nports[0], portK(nl, T_OPEN + 0.2)); set(A.nports[1], portK(nr, T_OPEN + 0.22));
+      // A soft pulse along the thread into the node, which answers.
+      const sp = [{ offset: 0, transform: `translate(0cqw, ${f3(yNode)}cqw)`, opacity: 0 }];
+      for (let k = 0; k <= 20; k++) {
+        const t = T_LIVE + (T_LIVE_END - T_LIVE) * k / 20, q = bez(0.4, 0, 0.6, 1)(k / 20);
+        sp.push({ offset: at(t), transform: `translate(${f3(2 + (nl - 2) * q)}cqw, ${f3(yNode)}cqw)`, opacity: f3(0.85 * Math.sin(Math.PI * Math.min(1, k / 20 * 1.02))) });
+      }
+      sp.push({ offset: 1, transform: `translate(${f3(nl)}cqw, ${f3(yNode)}cqw)`, opacity: 0 });
+      set(A.soft, sp);
+      hot.style.left = wire.style.left; hot.style.width = wire.style.width; hot.style.top = wire.style.top;
+      const hf = [{ offset: 0, opacity: 0, clipPath: 'inset(0 100% 0 0)' }];
+      for (let k = 0; k <= 20; k++) {
+        const t = T_LIVE + (T_LIVE_END - T_LIVE) * k / 20, q = bez(0.4, 0, 0.6, 1)(k / 20), x = 2 + (nl - 2) * q;
+        hf.push({ offset: at(t), opacity: 1, clipPath: `inset(0 ${f3((fb - x) / (fb - fa) * 100)}% 0 ${f3(Math.max(0, (x - 14 - fa) / (fb - fa) * 100))}%)` });
+      }
+      hf.push({ offset: at(T_LIVE_END + 0.2), opacity: 0, clipPath: hf[hf.length - 1].clipPath }, { offset: 1, opacity: 0, clipPath: hf[hf.length - 1].clipPath });
+      set(A.hot, hf);
+      spill.style.left = '50cqw'; spill.style.top = f3(yNode) + 'cqw';
+      set(A.spill, keys([[0, { opacity: 0 }], [T_OPEN + 0.4, { opacity: 0 }, 'ease-in'], [T_DAWN, { opacity: 0.35 }, 'cubic-bezier(.3,0,.25,1)'], [T_DAWN_END, { opacity: 1 }], [D, { opacity: 1 }]]));
+      set(A.glowring, keys([[0, { opacity: 0 }], [T_LIVE_END - 0.04, { opacity: 0 }, 'ease-out'], [T_LIVE_END + 0.06, { opacity: 0.7 }, 'ease-in-out'], [T_LIVE_END + 0.6, { opacity: 0 }], [D, { opacity: 0 }]]));
+
+      // The node opens out of the straight thread, at its own size; its
+      // picture comes up once the card is open.
+      node.style.transformOrigin = '50% 50%';
+      const GROWE = bez(0.2, 0.85, 0.3, 1.04);
+      const nf = [{ offset: 0, opacity: 0, transform: 'scale(0.3)' }];
+      for (let k = 0; k <= 30; k++) {
+        const t = T_OPEN + (T_OPEN_END - T_OPEN) * k / 30, q = GROWE(k / 30);
+        nf.push({ offset: at(t), opacity: f3(clamp((t - T_OPEN) / 0.06)), transform: `scale(${f3(0.3 + 0.7 * q)})` });
+      }
+      nf.push({ offset: 1, opacity: 1, transform: 'scale(1)' });
+      set(A.node, nf);
+      set(A.bar, [{ opacity: 1 }, { opacity: 1 }]);
+      set(A.pv, keys([[0, { opacity: 0 }], [T_OPEN + 0.02, { opacity: 0 }, 'ease-out'], [T_OPEN + 0.2, { opacity: 1 }], [D, { opacity: 1 }]]));
+      // The new line lands with the node, as one line.
+      hin.forEach((x, i) => set(A.head[i], keys([[0, { transform: 'translateY(0.3em)', opacity: 0 }], [T_NEW, { transform: 'translateY(0.3em)', opacity: 0 }, ENTER], [T_NEW + 0.55, { transform: 'none', opacity: 1 }], [D, { transform: 'none', opacity: 1 }]])));
+
+      // The film, playing: first light, the clouds drifting, the sun coming
+      // up out of the sea from the moment the card lands; on the pulse the
+      // light floods in and its path lights up on the water.
+      set(A.scrub, keys([[0, { opacity: 0 }], [T_OPEN + 0.3, { opacity: 0 }, 'ease-out'], [T_OPEN + 0.6, { opacity: 1 }], [D, { opacity: 1 }]]));
+      set(A.scrubFill, keys([[0, { clipPath: 'inset(0 100% 0 0)' }], [T_OPEN + 0.3, { clipPath: 'inset(0 100% 0 0)' }], [D, { clipPath: 'inset(0 70% 0 0)' }]]));
+      const DAWN = 'cubic-bezier(.3,0,.25,1)';
+      set(A.dawn, keys([[0, { transform: 'scale(1)' }], [T_OPEN, { transform: 'scale(1)' }, 'cubic-bezier(.3,.1,.5,1)'], [D, { transform: 'scale(1.09)' }]]));
+      set(A.pre, keys([[0, { opacity: 0.62 }], [T_OPEN + 0.3, { opacity: 0.62 }, 'ease-in'], [T_DAWN, { opacity: 0.3 }, DAWN], [T_DAWN_END, { opacity: 0 }], [D, { opacity: 0 }]]));
+      set(A.sun2, keys([[0, { transform: 'translateY(46%)' }], [T_OPEN + 0.2, { transform: 'translateY(46%)' }, 'cubic-bezier(.35,0,.65,1)'], [T_DAWN, { transform: 'translateY(-14%)' }, 'cubic-bezier(.3,.3,.4,1)'], [D, { transform: 'translateY(-64%)' }]]));
+      set(A.glow2, keys([[0, { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 0.45 }], [T_OPEN + 0.3, { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 0.45 }, 'ease-in-out'], [T_DAWN, { transform: 'translate(-50%, -50%) scale(0.8)', opacity: 0.72 }, DAWN], [T_DAWN_END, { transform: 'translate(-50%, -54%) scale(1)', opacity: 1 }, 'ease-out'], [D, { transform: 'translate(-50%, -57%) scale(1.06)', opacity: 1 }]]));
+      set(A.path, keys([[0, { opacity: 0.15, transform: 'translateX(-50%) scaleX(0.6)' }], [T_OPEN + 0.5, { opacity: 0.15, transform: 'translateX(-50%) scaleX(0.6)' }, 'ease-in'], [T_DAWN, { opacity: 0.45, transform: 'translateX(-50%) scaleX(0.75)' }, DAWN], [T_DAWN_END, { opacity: 1, transform: 'translateX(-50%) scaleX(1)' }], [D, { opacity: 1, transform: 'translateX(-50%) scaleX(1.05)' }]]));
+      const gf = [];
+      for (let k = 0; k <= 40; k++) { const t = T_OPEN + (D - T_OPEN) * k / 40; const lit = 0.35 * clamp((t - T_OPEN - 0.6) / (T_DAWN - T_OPEN - 0.6)) + 0.65 * clamp((t - T_DAWN) / (T_DAWN_END - T_DAWN)); gf.push({ offset: at(t), opacity: f3(0.15 + 0.85 * lit * (0.85 + 0.15 * Math.sin(t * 23))), transform: `translateX(${f3(0.4 * Math.sin(t * 5.3))}%)` }); }
+      set(A.gls, [{ offset: 0, opacity: 0.15, transform: 'none' }, ...gf, { offset: 1, opacity: gf[gf.length - 1].opacity, transform: gf[gf.length - 1].transform }]);
+      A.cls.forEach((a, i) => set(a, keys([[0, { transform: 'translateX(0)', opacity: 0.65 }], [T_OPEN, { transform: 'translateX(0)', opacity: 0.65 }, 'linear'], [T_DAWN, { transform: `translateX(${i % 2 ? -1.6 : 1.2}%)`, opacity: 0.7 }, DAWN], [T_DAWN_END, { transform: `translateX(${i % 2 ? -2.8 : 2.1}%)`, opacity: 1 }, 'linear'], [D, { transform: `translateX(${i % 2 ? -3.8 : 2.9}%)`, opacity: 1 }]])));
+      // The subtitle fits the picture, whatever it says, and comes up as the light floods.
+      { const el = pic.querySelector('.sub'); let f = 1.7; el.style.fontSize = f + 'cqw'; for (let k = 0; k < 24 && el.scrollWidth > pvW * 0.84 * u; k++) { f *= 0.94; el.style.fontSize = f + 'cqw'; } }
+      set(A.sub, keys([[0, { opacity: 0, transform: 'translate(-50%, 0.35em)' }], [T_SUB, { opacity: 0, transform: 'translate(-50%, 0.35em)' }, ENTER], [T_SUB + 0.45, { opacity: 1, transform: 'translate(-50%, 0)' }], [D, { opacity: 1, transform: 'translate(-50%, 0)' }]]));
+      // One slow push-in over the whole shot.
+      cam.style.transformOrigin = `50cqw 28.1cqw`;
+      set(A.cam, keys([[0, { transform: 'scale(0.97)' }, 'cubic-bezier(.45,0,.55,1)'], [D, { transform: `scale(${CAM_END})` }]]));
+    };
+    build();
+    if (document.fonts) { document.fonts.ready.then(build); document.fonts.addEventListener('loadingdone', build); }
+    addEventListener('resize', build);
+    if (window.ResizeObserver) new ResizeObserver(build).observe(stage);
+  })();
+</script>
+</body>
+</html>

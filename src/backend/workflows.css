@@ -1,0 +1,24 @@
+.wf-start-rec {
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--fg-4);
+}
+@media (max-width: 560px) {
+  [data-pane='workflows'] .lib-search {
+    flex: 1 1 100%;
+  }
+}
+/* A workflow's brief or skill wired into many nodes: its links stay quiet. */
+.eg.ctx .edge {
+  opacity: 0.14;
+}
+.eg.ctx:hover .edge {
+  opacity: 0.7;
+}
+/* While a workflow's friendly start is open, it stands in for the guide
+   under it. */
+.cv .node[data-wf='_guide'] {
+  transition: opacity 0.25s;
+}

@@ -1,0 +1,412 @@
+/* Calculators (calcView.jsx): a sheet's lines on the left, typed in a
+   textarea whose text is drawn underneath it, coloured, on the same grid
+   rows as the answers on the right. The textarea and the lines under it
+   must break and space text exactly alike, so they share every rule that
+   sets where a letter falls; colours alone tell the parts apart (a bolder
+   weight would move the caret off its letters). */
+
+.lv-calc {
+  --calc-fs: 13px;
+  --calc-lh: 22px;
+  --calc-pad: 12px;
+  position: relative;
+  min-width: 0;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-family: var(--f-ui);
+  font-size: var(--calc-fs);
+  line-height: var(--calc-lh);
+  font-variant-numeric: tabular-nums;
+  transition: box-shadow 0.15s var(--ease);
+}
+.lv-calc:has(.lv-calc-ta:focus) {
+  box-shadow: inset 0 0 0 1px var(--line-3);
+}
+/* On the canvas a long sheet stops at 400px and scrolls inside, up and
+   down only, so sideways scrolling always moves the canvas. */
+.lv-calc-scroll {
+  max-height: 400px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 8px 0;
+}
+.lv-calc-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.lv-calc-ln,
+.lv-calc-ta {
+  grid-column: 1;
+  margin: 0;
+  padding: 0 10px 0 var(--calc-pad);
+  font: inherit;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-indent: 0;
+  text-transform: none;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  tab-size: 4;
+}
+.lv-calc-ln {
+  min-height: var(--calc-lh);
+  color: var(--fg-2);
+}
+.lv-calc-ta {
+  position: relative;
+  z-index: 1;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--fg);
+}
+.lv-calc-ta::selection {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.lv-calc-ta[readonly] {
+  cursor: default;
+}
+/* What each part of a line is. */
+.lv-calc .c-n {
+  color: var(--fg);
+}
+.lv-calc .c-u {
+  color: var(--c3);
+}
+.lv-calc .c-o {
+  color: var(--fg-3);
+}
+.lv-calc .c-v {
+  color: var(--accent);
+}
+.lv-calc .c-f {
+  color: var(--c1);
+}
+.lv-calc .c-c,
+.lv-calc .c-l {
+  color: var(--fg-4);
+}
+.lv-calc .c-h {
+  color: var(--fg);
+}
+/* A link: as typed, its colour alone; drawn as what it opens (an icon and
+   a name) when the lines aren't being typed in, above the textarea so it
+   takes the click. */
+.lv-calc .c-k {
+  color: var(--accent);
+}
+.lv-calc-link {
+  position: relative;
+  z-index: 2;
+  border-radius: 4px;
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--line-3);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: text-decoration-color 0.12s var(--ease);
+}
+.lv-calc-link:hover {
+  text-decoration-color: currentColor;
+}
+.lv-calc-link > .i {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.2em;
+  color: var(--fg-3);
+}
+.lv-calc-ln.k-heading {
+  color: var(--fg);
+}
+/* The answers: as wide as the widest, each copied with a click. */
+.lv-calc-ans {
+  grid-column: 2;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 220px;
+  padding: 0 calc(var(--calc-pad) - 5px) 0 7px;
+  border-left: 1px solid var(--line);
+}
+/* No negative margins: they'd take from the column's width. */
+.lv-calc-ans > button {
+  max-width: 100%;
+  height: var(--calc-lh);
+  padding: 0 5px;
+  border-radius: 5px;
+  overflow: hidden;
+  font: inherit;
+  font-weight: 500;
+  color: var(--fg);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: copy;
+  transition: background-color 0.12s var(--ease);
+}
+.lv-calc-ans > button:hover {
+  background: var(--surface-3);
+}
+.lv-calc-ans > button.sum {
+  color: var(--accent);
+}
+/* A subtotal, as Soulver draws one: bold, under a rule across the
+   answers (a shadow, so its row stays as tall as its line). */
+.lv-calc-ans.sub {
+  box-shadow: inset 0 1px 0 var(--line-3);
+}
+.lv-calc-ans.sub > button,
+.lv-calc-ans.sub > button.sum {
+  font-weight: 650;
+  color: var(--fg);
+}
+.lv-calc-ln.sub .c-f {
+  color: var(--fg-4);
+}
+/* A line without an answer: its ⋯ shows when the pointer's on it. */
+.lv-calc-ans > .lv-calc-more {
+  width: var(--calc-lh);
+  height: var(--calc-lh);
+  margin-right: -4px;
+  border-radius: 6px;
+  color: var(--fg-3);
+  opacity: 0;
+  transition: opacity 0.12s var(--ease);
+}
+.lv-calc-ans > .lv-calc-more.on,
+.lv-calc-ans > .lv-calc-more:focus-visible {
+  opacity: 1;
+}
+.lv-calc-ans > .lv-calc-more .i {
+  width: 15px;
+  height: 15px;
+}
+.lv-calc.empty .lv-calc-ans {
+  border-color: transparent;
+}
+.lv-calc-wait {
+  padding: 0 5px;
+  color: var(--fg-4);
+}
+/* An empty sheet's examples, faded, until something's typed. */
+.lv-calc-ghost {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  padding: 0 var(--calc-pad);
+  color: var(--fg-4);
+  opacity: 0.75;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.lv-calc-ghost > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lv-calc-ghost > span:nth-child(even) {
+  text-align: right;
+}
+.lv-calc-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px var(--calc-pad) 7px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.lv-calc-total > button {
+  min-width: 0;
+  margin: 0 -5px;
+  padding: 0 5px;
+  border-radius: 5px;
+  overflow: hidden;
+  font: inherit;
+  font-size: var(--calc-fs);
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: copy;
+}
+.lv-calc-total > button:hover {
+  background: var(--surface-3);
+}
+/* A long sheet's opening lines (longDocs.js): its total is full screen. */
+.lv-calc-rest {
+  padding: 6px var(--calc-pad) 7px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.lv-calc > .lv-conflict,
+.lv-calc > .lv-bytes {
+  padding: 0 var(--calc-pad) 8px;
+}
+.lv-calc-frame {
+  min-width: 0;
+}
+.node-f .lv-calc-open {
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  flex: none;
+  color: var(--fg-3);
+}
+
+/* ---------- full screen ---------- */
+
+.lv-calc.big {
+  --calc-fs: 17px;
+  --calc-lh: 30px;
+  --calc-pad: 28px;
+  border-radius: 0;
+  background: transparent;
+}
+.lv-calc.big:has(.lv-calc-ta:focus) {
+  box-shadow: none;
+}
+/* The sheet fills its page: the last row stretches to the foot. */
+.lv-calc.big {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.lv-calc.big .lv-calc-scroll {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  max-height: none;
+  overflow: visible;
+  padding: 22px 0 0;
+}
+.lv-calc.big .lv-calc-grid {
+  flex: 1 0 auto;
+  padding-bottom: 22px;
+}
+.lv-calc.big .lv-calc-ans {
+  max-width: 360px;
+  padding-left: 17px;
+}
+.lv-calc.big .lv-calc-ans > button {
+  height: var(--calc-lh);
+}
+.lv-calc.big .lv-calc-total {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 14px var(--calc-pad) 16px;
+  background: var(--surface);
+  font-size: 14px;
+}
+.lv-calc.big .lv-calc-total > button {
+  font-size: 19px;
+}
+.lv-calc-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.lv-calc-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  max-width: 860px;
+  overflow: auto;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--frame-shadow);
+}
+.lv-calc-help {
+  flex: none;
+  width: 300px;
+  overflow: auto;
+  padding: 4px 2px 16px;
+}
+.lv-calc-help > p {
+  margin: 2px 8px 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--fg-3);
+}
+.lv-calc-help h4 {
+  margin: 14px 8px 3px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fg-3);
+}
+.lv-calc-help button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--fg-2);
+  text-align: left;
+  transition: background-color 0.12s var(--ease);
+}
+.lv-calc-help button > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-calc-help button > span:last-child {
+  flex: none;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lv-calc-help button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.lv-calc-help button:disabled {
+  cursor: default;
+}
+.lv-calc-view .lv-lb-bar .btn.on {
+  background: var(--surface-3);
+}
+@media (max-width: 860px) {
+  .lv-calc-stage {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .lv-calc-help {
+    width: auto;
+    max-height: 36%;
+    border-top: 1px solid var(--line);
+  }
+  .lv-calc.big {
+    --calc-fs: 15px;
+    --calc-lh: 26px;
+    --calc-pad: 16px;
+  }
+}

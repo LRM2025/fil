@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.45 click · 1.03 tap · 2.18 pop-soft · 3.38 ting">
+<title>Change a step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+    --hair: 0.09cqw;
+    /* A film frame is dark in either mode. */
+    --night: var(--bg);
+  }
+  :root[data-mode="light"] .stage { --night: var(--ink); }
+  /* Storyboard paper and pencil, the same in either mode. */
+  .stage { --paper: color-mix(in srgb, color-mix(in srgb, var(--c1) 16%, var(--ink)) 66%, var(--card)); --pencil: color-mix(in srgb, var(--bg) 78%, transparent); }
+  :root[data-mode="light"] .stage { --paper: color-mix(in srgb, var(--c1) 7%, var(--card)); --pencil: color-mix(in srgb, var(--ink) 72%, transparent); }
+  .src { display: none; }
+
+  /* The canvas, filmed. */
+  .push { position: absolute; inset: 0; }
+  .cam { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; transform-origin: 0 0; }
+  .ground { position: absolute; left: -40cqw; top: -40cqw; width: 180cqw; height: 140cqw;
+    background-image: radial-gradient(circle at center, color-mix(in srgb, var(--ink) 15%, transparent) 0.08cqw, transparent 0.11cqw);
+    background-size: 1.875cqw 1.875cqw; background-position: 0.9375cqw 0.9375cqw; }
+  :root[data-mode="light"] .ground { background-image: radial-gradient(circle at center, color-mix(in srgb, var(--ink) 20%, transparent) 0.08cqw, transparent 0.11cqw); }
+  .graph { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; }
+  .threads { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; }
+  .threads path { fill: none; stroke-linecap: round; }
+  .threads .t { stroke: color-mix(in srgb, var(--ink) 34%, transparent); stroke-width: 0.13; }
+  .threads .hot { stroke: var(--accent); stroke-width: 0.2; }
+  .threads .run { stroke: color-mix(in srgb, var(--accent) 40%, var(--ink)); stroke-width: 0.42; }
+  :root[data-mode="light"] .threads .run { stroke: var(--accent); }
+  .port { position: absolute; width: 0.66cqw; height: 0.66cqw; margin: -0.33cqw 0 0 -0.33cqw; border-radius: 50%; background: var(--card);
+    box-shadow: inset 0 0 0 0.1cqw color-mix(in srgb, var(--ink) 38%, transparent); }
+  .port.hot { box-shadow: inset 0 0 0 0.12cqw var(--accent); }
+
+  /* Nodes. */
+  .node { position: absolute; }
+  .node .body { position: absolute; inset: 0; border-radius: 1.05cqw; background: var(--card); box-shadow: inset 0 0 0 var(--hair) var(--line); }
+  :root[data-mode="light"] .node .body { box-shadow: inset 0 0 0 var(--hair) var(--line), 0 0.3cqw 1cqw color-mix(in srgb, var(--ink) 6%, transparent); }
+  .node .ring { position: absolute; inset: 0; border-radius: 1.05cqw; box-shadow: inset 0 0 0 0.14cqw var(--accent), 0 0 2.6cqw -0.7cqw color-mix(in srgb, var(--accent) 55%, transparent); opacity: 0; }
+  .node .tr { position: absolute; left: 0.95cqw; right: 0.85cqw; top: 0; height: 3cqw; display: flex; align-items: center; gap: 0.7cqw; white-space: nowrap; }
+  .node .k { position: relative; flex: none; width: 0.66cqw; height: 0.66cqw; border-radius: 50%; background: var(--k); }
+  .node .tt { position: relative; flex: 0 1 auto; min-width: 0; overflow: hidden; height: 2.2cqw; }
+  .node .tt span { display: block; line-height: 2.2cqw; font-size: var(--tf, 1.45cqw); font-weight: 560; letter-spacing: -0.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .tt .t2 { position: absolute; left: 0; top: 0; }
+  .node .chev { position: absolute; left: 0; top: 50%; width: 1.1cqw; height: 1.1cqw; margin-top: -0.5cqw; color: var(--muted); }
+  .node .chev svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .node .chip { flex: none; margin-left: auto; height: 2.15cqw; padding: 0 0.75cqw; border-radius: 1.1cqw; display: flex; align-items: center;
+    font-family: var(--font-mono); font-size: 1.36cqw; font-weight: 500; letter-spacing: 0.04em; color: var(--accent-ink); background: var(--accent); opacity: 0; white-space: nowrap; }
+  .node .chip.kept { text-transform: uppercase; color: color-mix(in srgb, var(--accent) 55%, var(--ink)); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  :root[data-mode="light"] .node .chip.kept { color: color-mix(in srgb, var(--accent) 80%, var(--ink)); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .node.kept .st { display: none; }
+  .node .st { position: relative; flex: none; width: 1.3cqw; height: 1.3cqw; margin-left: auto; }
+  .node .chip + .st { margin-left: 0; }
+  .node .st svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .node .pv { position: absolute; left: 0.65cqw; right: 0.65cqw; top: 3cqw; bottom: 0.65cqw; border-radius: 0.65cqw; overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 4.5%, var(--card)); container-type: size; }
+  .node .sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 55%; opacity: 0;
+    background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--k) 22%, transparent) 50%, transparent); }
+  .res { position: absolute; inset: 0; }
+  .res > * { position: absolute; }
+
+  /* Script: a screenplay page. */
+  .p-script { left: 50%; top: 9cqh; bottom: 0; width: 64cqw; transform: translateX(-50%); border-radius: 2cqw 2cqw 0 0;
+    background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
+  .p-script i { position: absolute; display: block; height: 5.6cqh; border-radius: 9cqw; background: color-mix(in srgb, var(--ink) 26%, transparent); }
+  .p-script i.h { height: 7.2cqh; background: color-mix(in srgb, var(--ink) 78%, transparent); }
+  .p-script i.n { background: color-mix(in srgb, var(--k) 80%, transparent); }
+  .p-script b { position: absolute; left: 10%; top: 9%; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 15cqh; line-height: 1; color: var(--ink); white-space: nowrap; }
+  /* Storyboard: four drawn panels. */
+  .p-board { left: 5cqw; right: 5cqw; top: 12cqh; bottom: 12cqh; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3cqw; }
+  .p-board span { position: relative; border-radius: 1.6cqw; background: var(--paper); overflow: hidden; }
+  :root[data-mode="light"] .p-board span { box-shadow: inset 0 0 0 0.4cqw color-mix(in srgb, var(--ink) 12%, transparent); }
+  .p-board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Six scenes: rendered frames. */
+  .p-scenes { left: 5cqw; right: 5cqw; top: 9cqh; bottom: 9cqh; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 2.6cqw; }
+  .p-scenes span { position: relative; border-radius: 2.2cqw; overflow: hidden; background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
+  .p-scenes span b { position: absolute; inset: 0; }
+  .p-scenes span svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Music: a spectrum. */
+  .p-music { left: 6cqw; right: 6cqw; top: 16cqh; bottom: 16cqh; display: flex; align-items: center; gap: 1.1cqw; }
+  .p-music i { flex: 1; border-radius: 9cqw; background: color-mix(in srgb, var(--k) 85%, var(--card)); transform-origin: 50% 50%; }
+  /* Voiceover: a speaker and their voice. */
+  .p-voice { inset: 0; }
+  .p-voice .who svg { position: absolute; inset: 18%; width: 64%; height: 64%; }
+  .p-voice .who { position: absolute; left: 6cqw; top: 50%; width: 22cqh; height: 22cqh; margin-top: -11cqh; border-radius: 50%; background: var(--k) !important;
+    background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--k) 40%, var(--ink)) 0 22%, transparent 23%), radial-gradient(circle at 50% 108%, color-mix(in srgb, var(--k) 40%, var(--ink)) 0 46%, transparent 47%), color-mix(in srgb, var(--k) 70%, var(--card)); }
+  .p-voice .wave { position: absolute; left: calc(6cqw + 22cqh + 4cqw); right: 6cqw; top: 20cqh; bottom: 20cqh; display: flex; align-items: center; gap: 0.9cqw; }
+  .p-voice .wave i { flex: 1; border-radius: 9cqw; background: color-mix(in srgb, var(--k) 90%, var(--ink)); transform-origin: 50% 50%; }
+  .p-voice .wave i.gap { background: color-mix(in srgb, var(--ink) 20%, transparent); }
+  /* Edit: the film and its timeline. */
+  .p-edit { inset: 0; }
+  .p-edit .screen { position: absolute; left: 4cqw; right: 4cqw; top: 4cqw; height: 50cqh; border-radius: 2cqw; overflow: hidden; background: var(--night); }
+  .p-edit .screen svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .p-edit .lb { position: absolute; left: 0; right: 0; height: 9%; background: var(--night); }
+  .p-edit .cut { position: absolute; inset: 0; opacity: 0; }
+  .p-edit .c2 { background: radial-gradient(ellipse 60% 80% at 50% 62%, color-mix(in srgb, var(--c3) 55%, var(--night)), var(--night) 75%); }
+  .p-edit .c2 .ph { position: absolute; left: 50%; top: 18%; width: 15%; height: 68%; margin-left: -7.5%; border-radius: 2.2cqw; transform: rotate(-9deg);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, var(--night)), color-mix(in srgb, var(--c2) 70%, var(--night))); box-shadow: 0 0 0 0.9cqw color-mix(in srgb, var(--ink) 85%, var(--night)); }
+  :root[data-mode="light"] .p-edit .c2 .ph { box-shadow: 0 0 0 0.9cqw color-mix(in srgb, var(--card) 85%, var(--night)); }
+  .p-edit .c3 { background: radial-gradient(ellipse 80% 70% at 50% 118%, color-mix(in srgb, var(--accent) 55%, var(--night)), color-mix(in srgb, var(--accent) 10%, var(--night)) 62%, var(--night)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqw; }
+  .p-edit .c3 .ttl { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 12cqw; line-height: 1; color: var(--ink); white-space: nowrap; }
+  :root[data-mode="light"] .p-edit .c3 .ttl { color: var(--card); }
+  .p-edit .c3 .rule { width: 14%; height: 0.5cqw; border-radius: 1cqw; background: var(--accent); }
+  .p-edit .cc { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); padding: 0.6cqw 1.6cqw; border-radius: 1cqw; background: color-mix(in srgb, var(--night) 70%, transparent);
+    font-size: 4.6cqw; font-weight: 560; letter-spacing: -0.01em; color: var(--card); white-space: nowrap; opacity: 0; }
+  :root:not([data-mode="light"]) .p-edit .cc { color: var(--ink); }
+  .p-edit .tl { position: absolute; left: 4cqw; right: 4cqw; top: calc(50cqh + 8cqw); bottom: 4cqw; }
+  .p-edit .lane { position: absolute; left: 0; right: 0; height: 40%; }
+  .p-edit .lane i { position: absolute; top: 0; bottom: 0; border-radius: 1.4cqw; background: color-mix(in srgb, var(--k) 30%, var(--card)); box-shadow: inset 0 0 0 0.35cqw color-mix(in srgb, var(--k) 65%, transparent); transform-origin: 0 50%; }
+  .p-edit .lane.sc i { box-shadow: inset 0 0 0 0.3cqw color-mix(in srgb, var(--ink) 18%, transparent); overflow: hidden; }
+  .p-edit .lane.sc i svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .p-edit .lane.vo i { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--k) 80%, var(--card)) 0 0.5cqw, transparent 0.5cqw 1.2cqw), color-mix(in srgb, var(--k) 18%, var(--card)); }
+  .p-edit .lane.vw { border-radius: 1.4cqw; background: color-mix(in srgb, var(--c2) 14%, var(--card)); box-shadow: inset 0 0 0 0.3cqw color-mix(in srgb, var(--c2) 40%, transparent); opacity: 0; }
+  .p-edit .lane.vw i { position: absolute; top: 50%; width: 1.1%; margin-left: 0.6%; border-radius: 9cqw; background: color-mix(in srgb, var(--c2) 88%, var(--ink)); transform: translateY(-50%); box-shadow: none; }
+  .p-edit .lane.mw { border-radius: 1.4cqw; background: color-mix(in srgb, var(--c1) 12%, var(--card)); box-shadow: inset 0 0 0 0.3cqw color-mix(in srgb, var(--c1) 38%, transparent); }
+  .p-edit .lane.mu.mw i { position: absolute; top: 50%; width: 1.1%; margin-left: 0.6%; border-radius: 9cqw; background: color-mix(in srgb, var(--c1) 85%, var(--ink)); transform: translateY(-50%); box-shadow: none; }
+  .p-edit .lane.mu i { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--k) 55%, var(--card)) 0 1.6cqw, color-mix(in srgb, var(--k) 30%, var(--card)) 1.6cqw 2.4cqw); }
+  .p-edit .head { position: absolute; top: -6%; bottom: -6%; width: 0.7cqw; margin-left: -0.35cqw; border-radius: 9cqw; background: var(--accent); }
+  .p-edit .head::before { content: ''; position: absolute; left: 50%; top: -1.6cqw; width: 2.6cqw; height: 2cqw; margin-left: -1.3cqw; border-radius: 0.6cqw 0.6cqw 1.3cqw 1.3cqw; background: var(--accent); }
+  /* Fallbacks. */
+  .p-page { inset: 0; }
+  .p-page > i { position: absolute; display: block; border-radius: 9cqw; }
+  .p-page .h { left: 8cqw; top: 26cqh; width: 46cqw; height: 11cqh; background: color-mix(in srgb, var(--ink) 80%, transparent); }
+  .p-page .s { left: 8cqw; top: 44cqh; width: 32cqw; height: 6cqh; background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .p-page .b { left: 8cqw; top: 60cqh; width: 18cqw; height: 12cqh; background: var(--k); }
+  .p-page .a { right: 8cqw; top: 22cqh; width: 28cqw; bottom: 16cqh; border-radius: 3cqw; background: linear-gradient(150deg, color-mix(in srgb, var(--c2) 48%, var(--card)), color-mix(in srgb, var(--c3) 48%, var(--card))); }
+
+  /* The chat that built the canvas. */
+  .chat { position: absolute; box-sizing: border-box; border-radius: 1.05cqw; background: var(--card); box-shadow: inset 0 0 0 var(--hair) var(--line);
+    display: flex; flex-direction: column; padding: 0 1.1cqw 1cqw; gap: 0.7cqw; overflow: hidden; }
+  :root[data-mode="light"] .chat { box-shadow: inset 0 0 0 var(--hair) var(--line), 0 0.3cqw 1cqw color-mix(in srgb, var(--ink) 6%, transparent); }
+  .chat-h { flex: none; height: 3cqw; display: flex; align-items: center; gap: 0.6cqw; margin: 0 -1.1cqw; padding: 0 1.1cqw; box-shadow: inset 0 calc(-1 * var(--hair)) 0 var(--line);
+    font-family: var(--font-mono); font-size: 0.95cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .mark { flex: none; width: 1.15cqw; height: 1.15cqw; }
+  .mark svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .ask { align-self: flex-start; max-width: 80%; box-sizing: border-box; padding: 0.5cqw 0.9cqw 0.55cqw; border-radius: 0.95cqw 0.95cqw 0.95cqw 0.3cqw;
+    background: color-mix(in srgb, var(--ink) 9%, var(--card)); font-size: var(--cf, 1.3cqw); line-height: 1.25; color: var(--ink); }
+  .reply { display: flex; gap: 0.6cqw; align-items: flex-start; font-size: var(--cf, 1.3cqw); line-height: 1.25; color: var(--ink); }
+  .reply .mark { margin-top: 0.1cqw; }
+  .reply.note { color: var(--ink); }
+  .reply.note b { font-weight: inherit; }
+
+  /* The step's menu. */
+  .menu { position: absolute; box-sizing: border-box; padding: 0.5cqw; border-radius: 0.9cqw; background: var(--card);
+    box-shadow: inset 0 0 0 var(--hair) color-mix(in srgb, var(--ink) 18%, transparent), 0 1.4cqw 3cqw -1cqw color-mix(in srgb, var(--bg) 70%, transparent); opacity: 0; transform-origin: 20% 0; }
+  :root[data-mode="light"] .menu { box-shadow: inset 0 0 0 var(--hair) var(--line), 0 1.4cqw 3cqw -1cqw color-mix(in srgb, var(--ink) 22%, transparent); }
+  .menu .mh { height: 1.9cqw; display: flex; align-items: center; padding: 0 0.6cqw;
+    font-family: var(--font-mono); font-size: 0.85cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .menu .opt { position: relative; height: 2.6cqw; display: flex; align-items: center; gap: 0.65cqw; padding: 0 0.6cqw; border-radius: 0.55cqw; white-space: nowrap; font-size: 1.35cqw; font-weight: 500; }
+  .menu .opt .hl { position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--accent) 22%, transparent); opacity: 0; }
+  .menu .opt span { position: relative; overflow: hidden; text-overflow: ellipsis; }
+  .menu .opt .k { position: relative; width: 0.6cqw; height: 0.6cqw; border-radius: 50%; background: var(--k); flex: none; }
+  .menu .opt svg { position: relative; width: 1cqw; height: 1cqw; margin-left: auto; flex: none; overflow: visible; }
+
+  .cursor { position: absolute; left: 0; top: 0; width: 2.3cqw; height: 2.3cqw; margin: -0.26cqw 0 0 -0.48cqw; }
+  .cursor svg { width: 100%; height: 100%; overflow: visible; display: block; transform-origin: 20% 15%; }
+
+  /* The headline, landing once at its size. */
+  .headline {
+    position: absolute; left: 8cqw; top: 6cqw; margin: 0; width: 84cqw;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 5.6cqw; line-height: 1.05; text-wrap: balance;
+  }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.12em -0.1em -0.26em -0.1em); }
+  .headline .br { display: none; }
+  .headline.corner .br { display: block; height: 0; }
+  .headline .wi { display: inline-block; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="push">
+    <div class="cam">
+      <div class="ground"></div>
+      <div class="graph">
+        <svg class="threads" viewBox="0 0 100 56.25" preserveAspectRatio="none"></svg>
+        <div class="ports"></div>
+        <div class="nodes"></div>
+        <div class="menu">
+          <div class="mh" data-fil-text="menu" data-fil-label="Menu title">Replace with</div>
+          <div class="opt o1"><i class="hl"></i><i class="k"></i><span></span><svg viewBox="0 0 20 20"><path d="M4.6 10.4 L8.4 14.2 L15.6 6.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="opt o2"><i class="hl"></i><i class="k"></i><span></span></div>
+          <div class="opt o3"><i class="hl"></i><i class="k"></i><span data-fil-text="other" data-fil-label="Another choice in the menu">Sound effects</span></div>
+        </div>
+        <i class="cursor"><svg viewBox="0 0 24 24"><path d="M4.6 2.6 L4.6 19.6 L9.1 15.3 L12.1 21.8 L15.1 20.4 L12.1 14 L18.4 14 Z" fill="var(--ink)" stroke="var(--bg)" stroke-width="1.3" stroke-linejoin="round"/></svg></i>
+      </div>
+    </div>
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Change a step. Keep the rest.</h1>
+  </div>
+  <p class="src" data-fil-text="plan" data-fil-label="Plan steps">Script · Storyboard · Six scenes · Music · Edit</p>
+  <p class="src" data-fil-text="swap" data-fil-label="The step it becomes">Voiceover</p>
+  <p class="src" data-fil-text="kept" data-fil-label="Mark on the steps that stay">Kept</p>
+  <p class="src" data-fil-text="title" data-fil-label="Project name">Orbit</p>
+</main>
+<script>
+  // A launch film is built on the canvas. We open close on one step, its
+  // menu opens and it becomes a voiceover; the camera pulls back as that step
+  // alone runs again, then the edit that uses it, while every other step keeps
+  // its result. The edit plays the new cut; the headline lands over the canvas.
+  (() => {
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const OUT = 'cubic-bezier(.2,.8,.2,1)', SPRING = 'cubic-bezier(.3,1.4,.5,1)', MOVE = 'cubic-bezier(.65,0,.35,1)';
+    const play = (el, frames, delay, duration, easing = OUT) => el.animate(frames, { delay, duration, easing, fill: 'both' });
+    const then = (el, frames, delay, duration, easing = OUT) => el.animate(frames, { delay, duration, easing, fill: 'forwards' });
+    const list = (el) => (el ? el.textContent.split(' · ').map((s) => s.trim()).filter(Boolean) : []);
+    const f3 = (n) => n.toFixed(3);
+    const bez = (x1, y1, x2, y2) => (t) => {
+      if (t <= 0) return 0; if (t >= 1) return 1;
+      let a = 0, b = 1, m = t;
+      for (let k = 0; k < 40; k++) { m = (a + b) / 2; const u = 1 - m; const x = 3 * u * u * m * x1 + 3 * u * m * m * x2 + m * m * m; if (x < t) a = m; else b = m; }
+      const u = 1 - m; return 3 * u * u * m * y1 + 3 * u * m * m * y2 + m * m * m;
+    };
+
+    const stage = $('.stage'), cam = $('.cam'), graph = $('.graph'), nodesEl = $('.nodes'), portsEl = $('.ports'), svg = $('.threads'), push = $('.push');
+    const steps = list($('[data-fil-text="plan"]')).slice(0, 6);
+    while (steps.length < 3) steps.splice(steps.length - 1 < 0 ? 0 : steps.length, 0, ['Script', 'Music', 'Edit'][steps.length]);
+    const swapName = ($('[data-fil-text="swap"]').textContent || '').trim() || 'Voiceover';
+    const keptWord = ($('[data-fil-text="kept"]').textContent || '').trim();
+    const filmTitle = ($('[data-fil-text="title"]').textContent || '').trim();
+    const n = steps.length;
+
+    // ——— What each step makes ———
+    const KINDS = [
+      ['board', /storyboard|board|sketch|shot ?list|frames|animatic/i], ['edit', /edit|cut|timeline|final|export|assemble|master/i],
+      ['script', /script|copy|text|story|outline|write|article|brief|plan|notes?\b|\.md|research/i], ['scenes', /scene|shot|clip|film|video|motion|footage|render/i],
+      ['voice', /voice|narrat|speech|vo\b|dialog|read/i], ['music', /music|sound|audio|score|song|beat|sfx/i], ['page', /page|site|web|landing/i],
+    ];
+    const ORDER = ['script', 'board', 'scenes', 'music', 'edit', 'page'];
+    const TONE = { script: 'var(--c1)', board: 'var(--c2)', scenes: 'var(--c3)', music: 'var(--c1)', voice: 'var(--c2)', edit: 'var(--accent)', page: 'var(--c3)' };
+    const kindOf = (name, i, last) => (last ? 'edit' : (KINDS.find(([, re]) => re.test(name)) || [ORDER[i % ORDER.length]])[0]);
+
+    const ink = (p) => `color-mix(in srgb, var(--ink) ${p}%, transparent)`;
+    const draw = (kind) => {
+      if (kind === 'script') {
+        const L = [['h', 10, 50, 8], ['', 10, 82, 19], ['', 10, 70, 28], ['n', 34, 22, 41], ['', 22, 56, 50], ['', 22, 44, 59], ['', 10, 76, 72], ['', 10, 60, 81]];
+        return `<div class="p-script"><b class="stt"></b>${L.slice(1).map(([c, l, w, t]) => `<i class="${c}" style="left:${l}%;width:${w}%;top:${t + 8}%"></i>`).join('')}</div>`;
+      }
+      if (kind === 'board') {
+        const st = `fill="none" stroke="var(--pencil)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"`;
+        const P = [
+          `<path d="M2 66 Q18 60 32 64 T58 61" ${st}/><circle cx="36" cy="34" r="11" ${st}/><path d="M14 38 Q34 26 56 31" ${st}/><path d="M10 14 l2 0 M46 12 l2 0 M22 22 l1 0" ${st}/>`,
+          `<circle cx="30" cy="30" r="7" ${st}/><path d="M16 76 Q17 48 30 44 Q43 48 44 76" ${st}/><path d="M37 41 L50 22" ${st}/><path d="M48 14 l3 3 M52 10 l1 4" ${st}/>`,
+          `<rect x="18" y="20" width="24" height="44" rx="5" ${st}/><path d="M26 27 L34 27" ${st}/><path d="M6 78 Q14 64 20 58" ${st}/><path d="M52 40 Q48 34 44 34" ${st}/>`,
+          `<circle cx="30" cy="40" r="12" fill="color-mix(in srgb, var(--k) 75%, transparent)"/><ellipse cx="30" cy="40" rx="24" ry="7" ${st}/><path d="M6 70 L54 70 M14 76 L46 76" ${st}/>`,
+        ];
+        return `<div class="p-board">${P.map((p) => `<span><svg viewBox="0 0 60 90" preserveAspectRatio="xMidYMid meet">${p}</svg></span>`).join('')}</div>`;
+      }
+      if (kind === 'scenes') {
+        const T = ['var(--c3)', 'var(--c2)', 'var(--c1)', 'var(--accent)', 'var(--c3)', 'var(--c2)'];
+        const S = [
+          '<rect width="100" height="64" fill="color-mix(in srgb, var(--accent) 30%, var(--night))"/><path d="M36 34 A26 6 0 0 1 88 30" fill="none" stroke="color-mix(in srgb, var(--c3) 55%, var(--night))" stroke-width="2.5"/><circle cx="62" cy="32" r="13" fill="color-mix(in srgb, var(--c1) 60%, var(--c2))"/><path d="M36 34 A26 6 0 0 0 88 30" fill="none" stroke="color-mix(in srgb, var(--c3) 80%, var(--card))" stroke-width="2.5"/>',
+          '<path d="M0 46 Q25 30 50 44 T100 40 L100 64 L0 64 Z" fill="color-mix(in srgb, var(--ink) 40%, transparent)"/>',
+          '<rect x="38" y="10" width="24" height="44" rx="5" fill="color-mix(in srgb, var(--ink) 80%, transparent)"/>',
+          '<circle cx="30" cy="40" r="20" fill="color-mix(in srgb, var(--ink) 30%, transparent)"/><circle cx="68" cy="26" r="9" fill="color-mix(in srgb, var(--ink) 85%, transparent)"/>',
+          '<path d="M8 52 L36 22 L56 42 L72 30 L94 52 Z" fill="color-mix(in srgb, var(--ink) 45%, transparent)"/>',
+          '<circle cx="50" cy="44" r="13" fill="color-mix(in srgb, var(--ink) 80%, transparent)"/><rect y="44" width="100" height="20" fill="color-mix(in srgb, var(--ink) 28%, transparent)"/>',
+        ];
+        return `<div class="p-scenes">${T.map((c, j) => `<span><b style="background:linear-gradient(160deg, color-mix(in srgb, ${c} 62%, var(--card)), color-mix(in srgb, ${c} 20%, var(--card)))"></b><svg viewBox="0 0 100 64" preserveAspectRatio="xMidYMid slice">${S[j]}</svg></span>`).join('')}</div>`;
+      }
+      if (kind === 'music') { const hs = [30, 52, 74, 60, 88, 70, 46, 80, 96, 64, 42, 70, 86, 58, 36, 62, 78, 50, 32, 48]; return `<div class="p-music">${hs.map((h) => `<i style="height:${h}%"></i>`).join('')}</div>`; }
+      if (kind === 'voice') {
+        const hs = [20, 46, 70, 38, 84, 56, 0, 30, 62, 92, 66, 40, 0, 26, 58, 76, 44, 22];
+        return `<div class="p-voice"><i class="who"><svg viewBox="0 0 20 20"><rect x="7.2" y="3" width="5.6" height="9.4" rx="2.8" fill="var(--card)"/><path d="M4.8 9.6 Q4.8 15 10 15 Q15.2 15 15.2 9.6 M10 15 L10 17.6" fill="none" stroke="var(--card)" stroke-width="1.5" stroke-linecap="round"/></svg></i><span class="wave">${hs.map((h) => (h ? `<i style="height:${h}%"></i>` : '<i class="gap" style="height:8%"></i>')).join('')}</span></div>`;
+      }
+      if (kind === 'edit') {
+        const TT = ['var(--c3)', 'var(--c2)', 'var(--c1)', 'var(--accent)', 'var(--c3)', 'var(--c2)'];
+        const G = ['<circle cx="62" cy="30" r="12" fill="color-mix(in srgb, var(--ink) 85%, transparent)"/>', '<path d="M0 44 Q25 30 50 42 T100 38 L100 64 L0 64 Z" fill="color-mix(in srgb, var(--ink) 40%, transparent)"/>', '<rect x="40" y="12" width="20" height="40" rx="4" fill="color-mix(in srgb, var(--ink) 80%, transparent)"/>', '<circle cx="34" cy="40" r="18" fill="color-mix(in srgb, var(--ink) 30%, transparent)"/>', '<path d="M8 52 L36 22 L56 42 L72 30 L94 52 Z" fill="color-mix(in srgb, var(--ink) 45%, transparent)"/>', '<circle cx="50" cy="44" r="13" fill="color-mix(in srgb, var(--ink) 80%, transparent)"/>'];
+        let vz = 5; const vbars = [];
+        for (let j = 0; j < 46; j++) { vz = (vz * 9301 + 49297) % 233280; const gap = j % 12 === 11 || j % 17 === 16; const hgt = gap ? 6 : 18 + (vz / 233280) * 78 * (0.55 + 0.45 * Math.abs(Math.sin(j * 0.45))); vbars.push(`<i style="left:${(j / 46 * 100).toFixed(2)}%;height:${hgt.toFixed(1)}%"></i>`); }
+        const vwave = vbars.join('');
+        let mz = 9; const mbars = [];
+        for (let j = 0; j < 46; j++) { mz = (mz * 9301 + 49297) % 233280; mbars.push(`<i style="left:${(j / 46 * 100).toFixed(2)}%;height:${(30 + (mz / 233280) * 50 + 15 * Math.sin(j * 0.6)).toFixed(1)}%"></i>`); }
+        const mwave = mbars.join('');
+        const clips = [[0, 15], [16, 17], [34, 15], [50, 16], [67, 15], [83, 17]].map(([l, w], j) => `<i style="left:${l}%;width:${w}%;background:linear-gradient(160deg, color-mix(in srgb, ${TT[j]} 62%, var(--card)), color-mix(in srgb, ${TT[j]} 22%, var(--card)))"><svg viewBox="0 0 100 64" preserveAspectRatio="xMidYMid slice">${G[j]}</svg></i>`).join('');
+        const lane = (cls, top, tone, parts) => `<span class="lane ${cls}" style="top:${top}%;--k:${tone}">${parts.map(([l, w]) => `<i style="left:${l}%;width:${w}%"></i>`).join('')}</span>`;
+        return `<div class="p-edit"><div class="screen"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">`
+          + `<defs><radialGradient id="sky" cx="0.7" cy="0.3" r="0.9"><stop offset="0" stop-color="color-mix(in srgb, var(--accent) 45%, var(--night))"/><stop offset="1" stop-color="var(--night)"/></radialGradient>`
+          + `<linearGradient id="pl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>`
+          + `<rect width="160" height="90" fill="url(#sky)"/>`
+          + [[22, 20], [40, 70], [58, 30], [128, 16], [146, 62], [110, 78], [12, 52], [96, 12]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="0.8" fill="color-mix(in srgb, var(--c3) 60%, var(--card))"/>`).join('')
+          + `<g class="orb"><path d="M59 42 A33 8 0 0 1 125 42" fill="none" stroke="color-mix(in srgb, var(--c3) 55%, var(--night))" stroke-width="2.2" transform="rotate(-14 92 42)"/><circle cx="92" cy="42" r="17" fill="url(#pl)"/><path d="M59 42 A33 8 0 0 0 125 42" fill="none" stroke="color-mix(in srgb, var(--c3) 80%, var(--card))" stroke-width="2.2" transform="rotate(-14 92 42)"/></g>`
+          + `</svg><div class="cut c2"><i class="ph"></i></div><div class="cut c3"><b class="ttl"></b><i class="rule"></i></div><i class="lb" style="top:0"></i><i class="lb" style="bottom:0"></i></div>`
+          + `<div class="tl"><span class="lane sc" style="top:0">${clips}</span><span class="lane mu mw" style="top:56%;--k:var(--c1)">${mwave}</span><span class="lane vw" style="top:56%;--k:var(--c2)">${vwave}</span><i class="head" style="left:34%"></i></div></div>`;
+      }
+      return '<div class="p-page"><i class="h"></i><i class="s"></i><i class="b"></i><i class="a"></i></div>';
+    };
+    const ST = '<svg class="s-ok" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.6" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.6"/><path d="M6.2 10.3 L8.9 12.9 L13.9 7.5" fill="none" stroke="currentColor" stroke-opacity=".8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      + '<svg class="s-spin" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.6" fill="none" stroke="var(--accent)" stroke-opacity=".25" stroke-width="2.2"/><circle cx="10" cy="10" r="7.6" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" pathLength="100" stroke-dasharray="28 100"/></svg>'
+      + '<svg class="s-new" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9.4" fill="var(--accent)"/><path d="M5.8 10.3 L8.8 13.2 L14.4 7.2" fill="none" stroke="var(--accent-ink)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.02"/></svg>';
+    const CHEV = '<svg viewBox="0 0 20 20"><path d="M6 8 L10 12 L14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    // ——— The graph: a main line along the top, the step that changes below its feed, the edit tall on the right ———
+    const X0 = 8, X1 = 92, NH = 15.2, LGAP = 4.4;
+    const last = n - 1;
+    const branch = n - 2;                                   // the step that gets changed
+    const main = steps.map((_, i) => i).filter((i) => i !== last && i !== branch);
+    const inline = main.length < 2;                         // too few steps for a second lane: one row
+    const C = main.length + 1 + (inline ? 1 : 0);
+    const GAP = C > 4 ? 2.6 : 3.2;
+    const W = (X1 - X0 - (C - 1) * GAP) / C;
+    const colX = (c) => X0 + c * (W + GAP);
+    const bCol = Math.max(0, main.length - 1);
+    const feed = main.length >= 2 ? main[main.length - 2] : main[0];
+    const GH = inline ? NH + 4 : 2 * NH + LGAP;             // the graph's height
+    const nodes = steps.map((name, i) => ({ i, name, kind: kindOf(name, i, i === last) }));
+    main.forEach((i, c) => Object.assign(nodes[i], { x: colX(c), y: 0, w: W, h: NH }));
+    Object.assign(nodes[last], { x: colX(C - 1), y: 0, w: W, h: GH });
+    if (inline) Object.assign(nodes[branch], { x: colX(1), y: 0, w: W, h: NH });
+    else Object.assign(nodes[branch], { x: colX(bCol), y: NH + LGAP, w: W, h: NH });
+    const CHAT = !inline && bCol >= 1 ? { x: X0, y: NH + LGAP, w: bCol * W + (bCol - 1) * GAP, h: NH } : null;
+    const swapKind = (() => { const k = kindOf(swapName, 3, false); return k === nodes[branch].kind ? (k === 'music' ? 'voice' : 'music') : k; })();
+
+    // Edges: [from, to]; the changed step and the edit are the branch that runs again.
+    const edges = [];
+    if (inline) edges.push([main[0], branch], [branch, last]);
+    else {
+      main.forEach((i, k) => edges.push([i, k < main.length - 1 ? main[k + 1] : last]));
+      edges.push([feed, branch], [branch, last]);
+    }
+
+    // Build the nodes.
+    nodes.forEach((d) => {
+      const el = document.createElement('div');
+      el.className = 'node';
+      el.style.setProperty('--k', TONE[d.kind]);
+      Object.assign(el.style, { left: d.x + 'cqw', top: d.y + 'cqw', width: d.w + 'cqw', height: d.h + 'cqw' });
+      const isB = d.i === branch;
+      const changes = isB || d.i === last;
+      el.innerHTML = '<i class="body"></i><i class="ring"></i>'
+        + `<div class="tr"><i class="k"></i><span class="tt"><span class="t1"></span>${isB ? '<span class="t2"></span>' : ''}</span>${isB ? `<span class="chev">${CHEV}</span>` : ''}${changes ? '<span class="chip">v2</span>' : (keptWord ? '<span class="chip kept"></span>' : '')}<span class="st">${ST}</span></div>`
+        + `<div class="pv"><i class="sheen"></i><div class="res r1">${draw(d.kind)}</div>${isB ? `<div class="res r2" style="--k:${TONE[swapKind]}">${draw(swapKind)}</div>` : ''}</div>`;
+      $('.t1', el).textContent = d.name;
+      if (isB) $('.t2', el).textContent = swapName;
+      const kc = $('.chip.kept', el); if (kc) kc.textContent = keptWord;
+      const stt = $('.stt', el); if (stt) stt.textContent = filmTitle;
+      $('.st', el).style.color = 'var(--ink)';
+      nodesEl.append(el);
+      d.el = el;
+    });
+    const edit = nodes[last];
+    $$('.p-edit .c3 .ttl', edit.el).forEach((t) => { t.textContent = filmTitle; });
+
+    // ——— Timing (ms) ———
+    const CLICK = 450, PICK = 1060;                        // the menu opens; the new step is picked
+    const R = PICK + 70;                                    // the step restyles and runs
+    const B_DONE = 2160;                                    // it's made
+    const E_RUN = 2300, E_DONE = 3360;                      // the edit runs again with it, then plays
+    const CAM0 = 1120, CAM1 = 2300;                         // the pull back
+    const HL = 1880;                                        // the headline
+
+    // Every step starts done; the two that change carry their status through the run.
+    nodes.forEach((d) => {
+      const el = d.el;
+      const sOk = $('.s-ok', el), sSpin = $('.s-spin', el), sNew = $('.s-new', el);
+      [sSpin, sNew].forEach((s) => { s.style.transformOrigin = '50% 50%'; s.style.opacity = 0; });
+      const isB = d.i === branch, isE = d.i === last;
+      if (!isB && !isE) return;
+      const run = isB ? R + 60 : E_RUN, done = isB ? B_DONE : E_DONE;
+      then(sOk, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.4)' }], run - 40, 160, OUT);
+      play(sSpin, [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], run, done - run, 'linear');
+      play(sSpin, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${Math.round((done - run) / 650) * 360 + 360}deg)` }], run, done - run, 'linear');
+      play(sNew, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], done, 420, SPRING);
+      play($('path', sNew), [{ strokeDashoffset: 1.02 }, { strokeDashoffset: 0 }], done + 80, 340, OUT);
+      play($('.chip', el), [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], done + 60, 460, SPRING);
+      // While it runs, light passes over it and its ring is lit; done, the ring settles.
+      const sh = $('.sheen', el);
+      play(sh, [{ opacity: 0, transform: 'translateX(-100%)' }, { opacity: 1, transform: 'translateX(40%)', offset: 0.5 }, { opacity: 0, transform: 'translateX(190%)' }], run + 40, Math.max(600, done - run - 80), 'linear');
+      play($('.ring', el), [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.75 }, { opacity: 0.7 }], run - 60, done - run + 700, 'linear');
+    });
+
+    // Threads, and the ports they join.
+    const NS = 'http://www.w3.org/2000/svg';
+    const portAt = (x, y) => { const p = document.createElement('i'); p.className = 'port'; Object.assign(p.style, { left: x + 'cqw', top: y + 'cqw' }); portsEl.append(p); return p; };
+    const pathD = (ax, ay, bx, by) => {
+      if (Math.abs(by - ay) < 0.5) return `M ${f3(ax)} ${f3(ay)} L ${f3(bx)} ${f3(by)}`;
+      const d = Math.max(3.4, (bx - ax) * 0.5 + 2.6);
+      return `M ${f3(ax)} ${f3(ay)} C ${f3(ax + d)} ${f3(ay)}, ${f3(bx - d)} ${f3(by)}, ${f3(bx)} ${f3(by)}`;
+    };
+    const threads = edges.map(([a, b]) => {
+      const A = nodes[a], B = nodes[b];
+      const ax = A.x + A.w, ay = A.y + Math.min(A.h, NH) / 2;
+      const bx = B.x, by = (b === last && A.y > 1) ? NH + LGAP + NH / 2 : B.y + Math.min(B.h, NH) / 2;
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('class', 't'); p.setAttribute('d', pathD(ax, ay, bx, by));
+      svg.append(p);
+      const hotEdge = a === branch || b === branch;
+      const pa = portAt(ax, ay), pb = portAt(bx, by);
+      let run = null;
+      if (hotEdge) {
+        // The changed branch's thread lights, and a pulse carries the new step on.
+        const hp = document.createElementNS(NS, 'path');
+        hp.setAttribute('class', 't hot'); hp.setAttribute('d', pathD(ax, ay, bx, by)); hp.setAttribute('pathLength', '1');
+        hp.style.strokeDasharray = '1 2';
+        svg.append(hp);
+        const from = b === branch ? R : B_DONE;
+        play(hp, [{ strokeDashoffset: 1.02 }, { strokeDashoffset: 0 }], from, 420, 'cubic-bezier(.45,0,.2,1)');
+        then(hp, [{ opacity: 1 }, { opacity: 0.55 }], E_DONE + 200, 700, OUT);
+        [pa, pb].forEach((p) => { p.classList.add('hot'); });
+        if (a === branch) {
+          run = document.createElementNS(NS, 'path');
+          run.setAttribute('class', 'run'); run.setAttribute('d', pathD(ax, ay, bx, by)); run.setAttribute('pathLength', '1');
+          run.style.strokeDasharray = '0.3 3';
+          svg.append(run);
+          play(run, [{ strokeDashoffset: 0.3 }, { strokeDashoffset: -1.02 }], B_DONE + 40, 320, 'cubic-bezier(.45,0,.55,1)');
+          play(run, [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], B_DONE + 40, 320, 'linear');
+        }
+      }
+      return { a, b, p };
+    });
+
+    // ——— The change: the step's menu opens, the new step is picked ———
+    const cur = $('.cursor'), menu = $('.menu');
+    let chevMove = null;
+    const curMove = cur.animate([{ transform: 'none' }, { transform: 'none' }], { duration: 5000, fill: 'both' });
+    {
+      const B = nodes[branch], el = B.el;
+      $('.o1 span', menu).textContent = B.name; $('.o1 .k', menu).style.setProperty('--k', TONE[B.kind]);
+      $('.o2 span', menu).textContent = swapName; $('.o2 .k', menu).style.setProperty('--k', TONE[swapKind]);
+      $('.o3 .k', menu).style.setProperty('--k', 'var(--c3)');
+      $('.o1 svg', menu).style.color = 'var(--muted)';
+      play(menu, [{ opacity: 0, transform: 'translateY(-0.4cqw) scale(.97)' }, { opacity: 1, transform: 'none' }], CLICK + 10, 150, OUT);
+      play($('.r1', el), [{ opacity: 1 }, { opacity: 0 }], CLICK + 10, 160, OUT);
+      then(menu, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-0.3cqw) scale(.98)' }], PICK + 70, 160, OUT);
+      play($('.o1 .hl', menu), [{ opacity: 0 }, { opacity: 0.55 }], CLICK + 40, 120, OUT);
+      then($('.o1 .hl', menu), [{ opacity: 0.55 }, { opacity: 0 }], PICK - 300, 120, OUT);
+      play($('.o2 .hl', menu), [{ opacity: 0 }, { opacity: 0.55 }], PICK - 280, 120, OUT);
+      then($('.o2 .hl', menu), [{ opacity: 0.55 }, { opacity: 1 }], PICK, 80, OUT);
+      play($('.chev svg', el), [{ transform: 'none' }, { transform: 'rotate(180deg)' }], CLICK, 200, OUT);
+      then($('.chev svg', el), [{ transform: 'rotate(180deg)' }, { transform: 'none' }], PICK + 60, 200, OUT);
+      // The node restyles: its words, its colour, its result.
+      chevMove = play($('.chev', el), [{ transform: 'none' }, { transform: 'none' }], R - 10, 300, OUT);
+      play($('.t1', el), [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-110%)', opacity: 0 }], R, 300, MOVE);
+      play($('.t2', el), [{ transform: 'translateY(110%)', opacity: 0 }, { transform: 'none', opacity: 1 }], R + 60, 360, OUT);
+      play($('.tr .k', el), [{ backgroundColor: TONE[B.kind], transform: 'scale(1)' }, { backgroundColor: TONE[swapKind], transform: 'scale(1.5)', offset: 0.4 }, { backgroundColor: TONE[swapKind], transform: 'scale(1)' }], R, 460, OUT);
+      then($('.r1', el), [{ opacity: 0 }, { opacity: 0 }], R, 200, OUT);
+      $('.r2', el).style.opacity = 0;
+      // The new step is made in front of us: its voice arrives left to right.
+      then($('.r2', el), [{ opacity: 0 }, { opacity: 1 }], R + 100, 260, OUT);
+      const grow = $$('.r2 .p-voice .wave i, .r2 .p-music i', el);
+      const g0 = R + 150, gSpan = B_DONE - 160 - g0;
+      grow.forEach((b, j) => play(b, [{ transform: 'scaleY(.06)', opacity: 0.5 }, { transform: 'none', opacity: 1 }], g0 + gSpan * (j / Math.max(1, grow.length - 1)), 420, SPRING));
+      $$('.r2 .who', el).forEach((w) => play(w, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], R + 120, 480, SPRING));
+      play(el, [{ transform: 'none' }, { transform: 'scale(1.025)', offset: 0.3 }, { transform: 'none' }], R - 20, 520, 'cubic-bezier(.3,.6,.3,1)');
+      el.style.setProperty('--k', TONE[swapKind]);
+      $('.r1', el).style.setProperty('--k', TONE[B.kind]);
+      $('.tr .k', el).style.backgroundColor = TONE[B.kind];
+    }
+
+    // ——— The edit runs again with the new step: its sound lane is replaced, then it plays ———
+    if (edit.kind === 'edit') {
+      const el = edit.el;
+      const mu = $('.lane.mu', el), vw = $('.lane.vw', el), head = $('.p-edit .head', el);
+      // The old sound lane goes; the new voice arrives along the lane, left to right.
+      then(mu, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scaleY(.5)' }], E_RUN + 40, 240, OUT);
+      then(vw, [{ opacity: 0 }, { opacity: 1 }], E_RUN + 160, 200, OUT);
+      const bars = $$('.lane.vw i', el);
+      bars.forEach((b, j) => then(b, [{ transform: 'translateY(-50%) scaleY(.08)' }, { transform: 'translateY(-50%)' }], E_RUN + 220 + (E_DONE - E_RUN - 420) * (j / bars.length), 360, SPRING));
+      bars.forEach((b) => { b.style.transform = 'translateY(-50%) scaleY(.08)'; });
+      then(head, [{ opacity: 1 }, { opacity: 0 }], E_RUN, 160, OUT);
+      then(head, [{ left: '0.5%', opacity: 0 }, { left: '0.5%', opacity: 1, offset: 0.1 }, { left: '13%', opacity: 1 }], E_DONE, 5000 - E_DONE, 'linear');
+      // The new cut plays: the opening shot pushes in, then one cut to the title, which settles.
+      play($('.p-edit .orb', el), [{ transform: 'none' }, { transform: 'translate(-6px, -1px) scale(1.08)', offset: 0.6 }, { transform: 'translate(-9px, -2px) scale(1.16)' }], 0, 5000, 'cubic-bezier(.4,0,.6,1)');
+      $('.p-edit .orb', el).style.transformOrigin = '92px 42px';
+    }
+    nodes.filter((d) => d.i !== branch && d.i !== last).forEach((d, k) => {
+      const kc = $('.chip.kept', d.el);
+      if (kc) { d.el.classList.add('kept'); play(kc, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], HL + 420 + k * 150, 460, SPRING); }
+    });
+    // The step plays while we look at it, until it's replaced.
+    {
+      const bars = $$('.r1 .p-music i', nodes[branch].el);
+      bars.forEach((b, j) => {
+        const kf = []; let z = 7 + j * 31;
+        for (let k = 0; k <= 8; k++) { z = (z * 9301 + 49297) % 233280; kf.push({ offset: k / 8, transform: `scaleY(${(k === 0 || k === 8 ? 1 : 0.55 + 0.5 * (z / 233280)).toFixed(3)})` }); }
+        b.animate(kf, { duration: PICK + 60, easing: 'ease-in-out', fill: 'none' });
+      });
+    }
+
+    // ——— The headline: one sentence, landing once ———
+    const h = $('.headline');
+    const words = h.textContent.trim().split(/\s+/).filter(Boolean);
+    h.textContent = '';
+    // Two sentences sit a line each when the headline is set in the canvas's corner.
+    const firstEnd = words.findIndex((w) => /[.!?]$/.test(w));
+    const twoSentences = firstEnd >= 0 && firstEnd < words.length - 1 && words.slice(firstEnd + 1).some((w) => /[.!?]$/.test(w));
+    const inner = words.map((w, i) => {
+      const o = document.createElement('span'), x = document.createElement('span');
+      o.className = 'w'; x.className = 'wi'; x.textContent = w; o.append(x); h.append(o);
+      if (i < words.length - 1) h.append(' ');
+      if (twoSentences && i === firstEnd) { const br = document.createElement('span'); br.className = 'br'; h.append(br); }
+      return x;
+    });
+    const wAnims = inner.map((x) => x.animate([{ transform: 'translateY(118%)' }, { transform: 'none' }], { duration: 760, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' }));
+
+    // ——— The camera: close on the step that changes, then back to the whole canvas ———
+    const camAnim = cam.animate([{ transform: 'none' }, { transform: 'none' }], { duration: CAM1 - CAM0, delay: CAM0, fill: 'both', easing: 'linear' });
+    const ease = bez(0.55, 0, 0.2, 1);
+    let GY = 20;
+    const buildCam = () => {
+      const B = nodes[branch];
+      // The step and the edit it feeds, side by side and whole.
+      // Close on the step that changes, with nothing but canvas above and below it.
+      const Z0 = Math.min(3, 52 / W);
+      const HX = B.x + B.w / 2 + 0.6, HY = GY + B.y + B.h / 2;
+      const AX = (50 - Z0 * HX) / (1 - Z0), AY = (28.125 - Z0 * HY) / (1 - Z0);
+      const kf = [];
+      for (let j = 0; j <= 50; j++) {
+        const e = ease(j / 50), s = Math.pow(Z0, 1 - e);
+        kf.push({ offset: j / 50, transform: `translate(${f3(AX * (1 - s))}cqw, ${f3(AY * (1 - s))}cqw) scale(${s.toFixed(5)})` });
+      }
+      camAnim.effect.setKeyframes(kf);
+    };
+    push.animate([{ transform: 'none' }, { transform: 'scale(1.035)' }], { duration: 5000 - CAM1, delay: CAM1, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
+
+    // ——— Measure ———
+    const pos = (el) => { let x = 0, y = 0; while (el && el !== graph && el !== stage) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } return { x, y }; };
+    const fit = () => {
+      const SW = stage.getBoundingClientRect().width;
+      if (!(SW > 0)) return;
+      const u = SW / 100;
+      // The headline: set in the canvas's empty corner (under the main line, left of the
+      // changed step) when it's big there; else above the graph, one line or two.
+      const lineCount = () => new Set(inner.map((x) => Math.round(x.parentNode.offsetTop))).size;
+      let fs = 7.4, corner = false;
+      h.classList.add('corner');
+      if (CHAT) {
+        Object.assign(h.style, { width: (CHAT.w - 2.2) + 'cqw' });
+        for (; fs >= 4.4; fs *= 0.97) { h.style.fontSize = fs + 'cqw'; if (lineCount() <= 3 && h.scrollWidth <= h.clientWidth + 1 && h.offsetHeight / u <= NH + 0.4) { corner = true; break; } }
+      }
+      if (!corner) {
+        h.classList.remove('corner');
+        Object.assign(h.style, { width: (X1 - X0) + 'cqw' });
+        let ok = false;
+        const tryAt = (f, max) => { h.style.fontSize = f + 'cqw'; return lineCount() <= max && h.scrollWidth <= h.clientWidth + 1; };
+        for (fs = 7; fs >= 4.6; fs *= 0.97) if ((ok = tryAt(fs, 1))) break;
+        if (!ok) for (fs = 5.2; fs > 1; fs *= 0.96) if (tryAt(fs, 2)) break;
+      }
+      h.style.left = (X0 - fs * 0.05) + 'cqw';
+      const lines = [...new Set(inner.map((x) => Math.round(x.parentNode.offsetTop)))].sort((a, b) => a - b);
+      inner.forEach((x, i) => wAnims[i].effect.updateTiming({ delay: HL + lines.indexOf(Math.round(x.parentNode.offsetTop)) * 60 + i * 28 }));
+      const hh = h.offsetHeight / u, HG = 4.6;
+      if (corner) {
+        GY = (56.25 - GH) / 2;
+        h.style.top = (GY + CHAT.y + (NH - hh) / 2 - 0.2) + 'cqw';
+        push.style.transformOrigin = `62% ${f3(GY + GH / 2)}cqw`;
+      } else {
+        const top = (56.25 - (hh + HG + GH)) / 2;
+        h.style.top = top + 'cqw';
+        GY = top + hh + HG;
+        push.style.transformOrigin = `50% ${f3(top + (hh + HG + GH) / 2)}cqw`;
+      }
+      graph.style.transform = `translateY(${f3(GY)}cqw)`;
+      buildCam();
+      // Node titles fit their row (the changed step's, both its words).
+      nodes.forEach((d) => {
+        const tt = $('.tt', d.el), spans = $$('span', tt);
+        const chipW = ($('.chip', d.el) ? $('.chip', d.el).offsetWidth / u + 0.7 : 0);
+        const room = d.w - 0.95 - 0.85 - 0.66 - 0.7 - 0.7 - 1.3 - (d.i === branch ? 1.4 : 0) - chipW;
+        tt.style.width = 'max-content';
+        spans.forEach((sp) => { sp.style.display = 'inline-block'; sp.style.maxWidth = ''; });
+        let tf = 1.45;
+        for (let k = 0; k < 14; k++) {
+          tt.style.setProperty('--tf', tf + 'cqw');
+          if (Math.max(...spans.map((sp) => sp.offsetWidth / u)) <= room || tf < 1.22) break;
+          tf *= 0.95;
+        }
+        d.tw = spans.map((sp) => Math.min(room, sp.offsetWidth / u));
+        spans.forEach((sp, k) => { sp.style.display = ''; sp.style.maxWidth = d.tw[k] + 'cqw'; });
+        tt.style.width = Math.max(...d.tw) + 'cqw';
+      });
+      $$('.p-edit .c3 .ttl', edit.el).forEach((t) => { let f = 24; t.style.fontSize = f + 'cqw'; for (let k = 0; k < 24 && t.offsetWidth > t.parentNode.clientWidth * 0.62; k++) { f *= 0.93; t.style.fontSize = f + 'cqw'; } });
+      // The changed step's menu arrow follows its words, old to new.
+      const B = nodes[branch], ch = $('.chev', B.el);
+      ch.style.left = (0.66 + 0.7 + B.tw[0] + 0.25) + 'cqw';
+      chevMove.effect.setKeyframes([{ transform: 'none' }, { transform: `translateX(${f3(B.tw[1] - B.tw[0])}cqw)` }]);
+      // The cursor's way: up to the step's menu, down to the pick, away.
+      const chev = pos(ch);
+      const cx = chev.x / u + 0.55, cy = chev.y / u + 0.6;
+      const mx = B.x + 0.7, my = B.y + 3.0 + 0.1;
+      Object.assign(menu.style, { left: mx + 'cqw', top: my + 'cqw', width: Math.min(B.w - 1.4, 17) + 'cqw' });
+      const o2 = $('.o2', menu);
+      const o2s = $('span', o2);
+      const ox = mx + (o2.offsetLeft + o2s.offsetLeft + o2s.offsetWidth) / u + 1.1, oy = my + (o2.offsetTop + o2.offsetHeight * 0.5) / u;
+      const P = (x, y) => `translate(${f3(x)}cqw, ${f3(y)}cqw)`;
+      const sx = B.x + B.w * 0.78, sy = B.y + B.h * 0.82;
+      curMove.effect.setKeyframes([
+        { offset: 0, transform: P(sx, sy), opacity: 1, easing: 'cubic-bezier(.35,.1,.2,1)' },
+        { offset: (CLICK - 40) / 5000, transform: P(cx, cy), opacity: 1 },
+        { offset: (CLICK + 120) / 5000, transform: P(cx, cy), opacity: 1, easing: 'cubic-bezier(.4,0,.2,1)' },
+        { offset: (PICK - 70) / 5000, transform: P(ox, oy), opacity: 1 },
+        { offset: (PICK + 200) / 5000, transform: P(ox, oy), opacity: 1, easing: 'cubic-bezier(.5,0,.5,1)' },
+        { offset: 1700 / 5000, transform: P(ox + 4, oy + 5), opacity: 0 },
+        { offset: 1, transform: P(ox + 4, oy + 5), opacity: 0 },
+      ]);
+    };
+    // The clicks.
+    const tip = $('.cursor svg');
+    [CLICK, PICK].forEach((t) => play(tip, [{ transform: 'scale(1)' }, { transform: 'scale(.82)', offset: 0.4 }, { transform: 'scale(1)' }], t - 60, 260, 'cubic-bezier(.3,.6,.3,1)').effect.updateTiming({ fill: 'none' }));
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

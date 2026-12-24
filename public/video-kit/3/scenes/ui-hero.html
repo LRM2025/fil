@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="1.05 whoosh · 2.55 pop-soft · 3.70 pop-soft">
+<title>Out of the screen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .stage * { box-sizing: border-box; }
+  /* Tints the frames are drawn with, from the variables above: dark mode
+     lights the ground with the screen's own glow, light mode casts shadows. */
+  .stage {
+    --wbar: color-mix(in srgb, var(--card) 90%, var(--ink));
+    --wedge: color-mix(in srgb, var(--ink) 17%, transparent);
+    --whi: color-mix(in srgb, var(--ink) 16%, transparent);
+    --wshadow: 0 0 0 0.08cqw color-mix(in srgb, var(--bg) 60%, transparent), 0 0 6cqw color-mix(in srgb, var(--accent) 9%, transparent), 0 2.4cqw 6cqw color-mix(in srgb, var(--bg) 85%, transparent);
+    --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+    --lift: color-mix(in srgb, var(--card) 70%, var(--bg));
+    --hi: var(--ink);
+  }
+  [data-mode="light"] .stage {
+    --wbar: color-mix(in srgb, var(--card) 93%, var(--ink));
+    --wedge: color-mix(in srgb, var(--ink) 15%, transparent);
+    --whi: color-mix(in srgb, var(--card) 80%, transparent);
+    --wshadow: 0 0.12cqw 0.3cqw color-mix(in srgb, var(--ink) 9%, transparent), 0 1.4cqw 3.2cqw color-mix(in srgb, var(--ink) 11%, transparent), 0 4.5cqw 9cqw color-mix(in srgb, var(--ink) 13%, transparent);
+    --glow: color-mix(in srgb, var(--accent) 9%, transparent);
+    --lift: var(--card);
+    --hi: var(--card);
+  }
+  .ground { position: absolute; inset: 0; background: radial-gradient(70% 80% at 50% 45%, var(--lift), var(--bg) 75%); }
+  .kicker {
+    margin: 0; font-family: var(--font-mono); font-size: 1.2cqw; font-weight: 500; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted); white-space: nowrap;
+  }
+  .headline {
+    margin: 0; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    line-height: 1.04;
+  }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.25em -0.3em -0.28em -0.3em); }
+  .headline .wi { display: inline-block; }
+  /* A window frame: its chrome and border are on .win, the picture slot
+     (.screen) is a plain 16:10 box inside it. */
+  .win { position: relative; border-radius: 1.1cqw; background: var(--wbar); box-shadow: var(--wshadow); }
+  .win::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 0.08cqw var(--wedge), inset 0 0.1cqw 0 var(--whi); }
+  .win .bar, .frame .bar { position: relative; height: 2.4cqw; display: flex; align-items: center; gap: 0.5cqw; padding: 0 1.05cqw; }
+  .win .bar i, .frame .bar i { width: 0.62cqw; height: 0.62cqw; border-radius: 50%; background: color-mix(in srgb, var(--ink) 19%, transparent); }
+  .screen { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden;
+    border-radius: 0 0 0.95cqw 0.95cqw; background: var(--card); container-type: inline-size; }
+  /* The stand-in: a calm desktop app in the scene's colours, sized in its
+     slot's own units (cqw = a hundredth of the slot's width). */
+  .app { position: absolute; inset: 0; display: flex; background: var(--card); color: var(--ink);
+    font-family: var(--font-text); font-size: 1.45cqw; line-height: 1.25; overflow: hidden; text-align: left; }
+  .app p, .app h3, .app figure { margin: 0; }
+  .app p, .app h3, .app .btn, .app .seg span { backface-visibility: hidden; }
+  .app .side { width: 18.5cqw; flex: none; padding: 2.3cqw 1.5cqw; display: flex; flex-direction: column; gap: 0.35cqw;
+    background: color-mix(in srgb, var(--bg) 40%, var(--card)); border-right: 0.12cqw solid var(--line); }
+  .app .brand { display: flex; align-items: center; gap: 0.9cqw; margin: 0 0 1.8cqw 0.6cqw; font-weight: 600; font-size: 1.55cqw; white-space: nowrap; }
+  .app .mark { width: 2.3cqw; height: 2.3cqw; border-radius: 0.65cqw; flex: none;
+    background: conic-gradient(from 220deg, var(--c1), var(--c2), var(--c3), var(--c1)); }
+  .app .nav { display: flex; align-items: center; gap: 0.9cqw; padding: 0.72cqw 0.8cqw; border-radius: 0.7cqw; color: var(--muted); white-space: nowrap; }
+  .app .nav i { width: 1.35cqw; height: 1.35cqw; border-radius: 0.42cqw; border: 0.15cqw solid currentColor; flex: none; }
+  .app .nav.on { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+  .app .sec { margin: 2cqw 0 0.5cqw 0.8cqw; font-family: var(--font-mono); font-size: 1cqw; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .app .nav i.d { border: 0; border-radius: 50%; width: 0.95cqw; height: 0.95cqw; margin: 0 0.2cqw; }
+  .app .d1 { background: var(--c1); } .app .d2 { background: var(--c2); } .app .d3 { background: var(--c3); }
+  .app .me { margin-top: auto; display: flex; align-items: center; gap: 0.9cqw; padding: 0 0.6cqw; }
+  .app .me i { width: 2.4cqw; height: 2.4cqw; border-radius: 50%; background: linear-gradient(140deg, var(--c1), var(--c2)); }
+  .app .me { font-size: 1.3cqw; color: var(--muted); white-space: nowrap; }
+  .app .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 2.8cqw 2.6cqw; }
+  .app .top { height: 5.4cqw; flex: none; display: flex; align-items: center; gap: 1.3cqw; margin: 0 -2.8cqw; padding: 0 2.8cqw;
+    border-bottom: 0.12cqw solid var(--line); }
+  .app .crumb { color: var(--muted); white-space: nowrap; } .app .crumb b { color: var(--ink); font-weight: 500; }
+  .app .search { margin-left: auto; width: 15cqw; height: 2.6cqw; border-radius: 1.3cqw; background: color-mix(in srgb, var(--ink) 6%, transparent);
+    display: flex; align-items: center; gap: 0.8cqw; padding: 0 1.1cqw; color: var(--muted); font-size: 1.2cqw; white-space: nowrap; }
+  .app .search::before { content: ''; width: 0.9cqw; height: 0.9cqw; border-radius: 50%; box-shadow: inset 0 0 0 0.16cqw currentColor; flex: none; }
+  .app .wm { width: 6.5cqw; height: 1.1cqw; border-radius: 0.6cqw; background: color-mix(in srgb, var(--ink) 80%, transparent); }
+  .app .faces { display: flex; padding-left: 0.8cqw; }
+  .app .faces i { width: 2.5cqw; height: 2.5cqw; border-radius: 50%; margin-left: -0.8cqw; box-shadow: 0 0 0 0.25cqw var(--card); }
+  .app .faces i:nth-child(1) { background: linear-gradient(140deg, var(--c3), var(--accent)); }
+  .app .faces i:nth-child(2) { background: linear-gradient(140deg, var(--c2), var(--c1)); }
+  .app .faces i:nth-child(3) { background: linear-gradient(140deg, var(--c1), var(--c3)); }
+  .app .btn { padding: 0.72cqw 1.5cqw; border-radius: 0.8cqw; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 1.3cqw; white-space: nowrap; }
+  .app .head { display: flex; align-items: flex-end; justify-content: space-between; padding: 2.7cqw 0 2.1cqw; }
+  .app h3 { font-size: 2.9cqw; font-weight: 600; letter-spacing: -0.025em; white-space: nowrap; line-height: 1.1; }
+  .app .sub { color: var(--muted); margin-top: 0.5cqw; font-size: 1.3cqw; white-space: nowrap; }
+  .app .seg { display: flex; gap: 0.3cqw; padding: 0.3cqw; border-radius: 0.9cqw; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .app .seg span { padding: 0.5cqw 1.2cqw; border-radius: 0.6cqw; color: var(--muted); font-size: 1.2cqw; white-space: nowrap; }
+  .app .seg .on { background: var(--card); color: var(--ink); box-shadow: 0 0.1cqw 0.35cqw color-mix(in srgb, var(--ink) 14%, transparent); }
+  .app .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.8cqw; }
+  .app .img { position: relative; height: 14.6cqw; border-radius: 1.1cqw; overflow: hidden; }
+  .app .cap { display: flex; align-items: center; justify-content: space-between; margin-top: 0.9cqw; font-weight: 500; white-space: nowrap; }
+  .app .cap span { color: var(--muted); font-weight: 400; font-size: 1.2cqw; }
+  /* Pictures drawn as gradients: a low sun over water, a film frame, a lit sphere. */
+  .app .sun { background:
+      linear-gradient(to bottom, transparent 0 63%, color-mix(in srgb, var(--c2) 30%, var(--bg)) 63%, color-mix(in srgb, var(--accent) 16%, var(--bg)) 100%),
+      radial-gradient(circle at 50% 63%, color-mix(in srgb, var(--c1) 78%, var(--hi)) 0 3.6cqw, transparent 3.7cqw),
+      linear-gradient(to bottom, color-mix(in srgb, var(--c2) 50%, var(--card)) 0%, color-mix(in srgb, var(--c1) 58%, var(--card)) 63%); }
+  .app .sun::after { content: ''; position: absolute; left: 41%; right: 41%; top: 67.5%; height: 0.35cqw; border-radius: 1cqw;
+    background: color-mix(in srgb, var(--c1) 60%, transparent); box-shadow: 0 1cqw 0 -0.05cqw color-mix(in srgb, var(--c1) 35%, transparent), 0 2cqw 0 -0.1cqw color-mix(in srgb, var(--c1) 20%, transparent); }
+  .app .film { background: radial-gradient(90% 120% at 30% 20%, color-mix(in srgb, var(--accent) 55%, var(--bg)), color-mix(in srgb, var(--c3) 25%, var(--bg)) 60%, var(--bg)); }
+  .app .film::before { content: ''; position: absolute; left: 50%; top: 46%; width: 4.4cqw; height: 4.4cqw; transform: translate(-50%, -50%);
+    border-radius: 50%; background: color-mix(in srgb, var(--card) 30%, transparent); box-shadow: inset 0 0 0 0.12cqw color-mix(in srgb, var(--ink) 30%, transparent); }
+  .app .film::after { content: ''; position: absolute; left: 51%; top: 46%; transform: translate(-40%, -50%);
+    border-left: 1.4cqw solid color-mix(in srgb, var(--ink) 92%, var(--accent)); border-top: 0.85cqw solid transparent; border-bottom: 0.85cqw solid transparent; }
+  .app .film s { position: absolute; left: 1.4cqw; right: 1.4cqw; bottom: 1.3cqw; height: 0.4cqw; border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .app .film s::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: inherit; background: var(--ink); }
+  .app .orb { background: linear-gradient(to bottom, color-mix(in srgb, var(--c3) 26%, var(--card)), color-mix(in srgb, var(--c3) 12%, var(--card))); }
+  .app .orb::before { content: ''; position: absolute; left: 50%; top: 47%; width: 8.6cqw; height: 8.6cqw; transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(circle at 36% 30%, color-mix(in srgb, var(--hi) 75%, var(--c3)) 0%, var(--c3) 38%, color-mix(in srgb, var(--c3) 45%, var(--bg)) 100%); }
+  .app .orb::after { content: ''; position: absolute; left: 50%; top: 80%; width: 9cqw; height: 1.4cqw; transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--bg) 40%, transparent), transparent); }
+  .app .lower { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.55fr 1fr; gap: 1.8cqw; margin-top: 2cqw; }
+  .app .panel { border: 0.12cqw solid var(--line); border-radius: 1.2cqw; padding: 1.7cqw 1.9cqw; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .app .ph { display: flex; align-items: baseline; justify-content: space-between; white-space: nowrap; }
+  .app .ph span { color: var(--muted); font-size: 1.25cqw; }
+  .app .big { font-size: 2.6cqw; font-weight: 600; letter-spacing: -0.03em; margin-top: 0.3cqw; white-space: nowrap; }
+  .app .big em { font-style: normal; font-size: 1.15cqw; font-weight: 500; color: var(--accent); margin-left: 0.8cqw; letter-spacing: 0;
+    padding: 0.25cqw 0.6cqw; border-radius: 0.5cqw; background: color-mix(in srgb, var(--accent) 14%, transparent); vertical-align: 0.35cqw; }
+  .app .chart { flex: 1; min-height: 6cqw; width: 100%; margin-top: 1cqw; }
+  .app .chart .ln { fill: none; stroke: var(--accent); stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+  .app .chart .ar { fill: color-mix(in srgb, var(--accent) 13%, transparent); stroke: none; }
+  .app .chart .gl { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .app .row { display: flex; align-items: center; gap: 1cqw; padding: 0.95cqw 0; border-top: 0.12cqw solid var(--line); white-space: nowrap; }
+  .app .row:first-of-type { border-top: 0; margin-top: 0.6cqw; }
+  .app .row i { width: 2.3cqw; height: 2.3cqw; border-radius: 0.7cqw; flex: none; }
+  .app .row:nth-of-type(1) i { background: linear-gradient(140deg, var(--c2), var(--c1)); }
+  .app .row:nth-of-type(2) i { background: linear-gradient(140deg, var(--accent), var(--c3)); }
+  .app .row:nth-of-type(3) i { background: linear-gradient(140deg, var(--c3), var(--c1)); }
+  .app .row:nth-of-type(4) i { background: linear-gradient(140deg, var(--c1), var(--accent)); }
+  .app .row b { flex: 1; min-width: 0; overflow: hidden; font-weight: 400; }
+  .app .row span { color: var(--muted); font-size: 1.2cqw; }
+  /* Out of the screen: the shot opens full frame, the camera pulls back out
+     of it, the window lands and uncovers the headline it was hiding, then
+     stands up to face us. */
+  .copy { position: absolute; left: 0; right: 0; top: 0; height: 23.2cqw; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 1.5cqw; padding-top: 0.6cqw; text-align: center; }
+  .copy .headline { width: 60cqw; font-size: 5.2cqw; }
+  .rig { position: absolute; inset: 0; perspective: 150cqw; perspective-origin: 50% 20%; }
+  .cam { position: absolute; left: 16cqw; top: 23.2cqw; width: 68cqw; transform-origin: 50% 50%; }
+  .tilt { position: relative; transform-origin: 50% 100%; }
+  .glow { position: absolute; left: -14%; right: -14%; top: -10%; bottom: -30%; pointer-events: none;
+    background: radial-gradient(50% 46% at 50% 44%, var(--glow), transparent 100%); }
+  .drift { position: absolute; inset: 0; transform-origin: 50% 40%; }
+  .headline .w.soft { color: var(--muted); }
+  /* The window runs off the bottom of the frame into the ground. */
+  .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 10.5cqw; pointer-events: none;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent), color-mix(in srgb, var(--bg) 90%, transparent) 52%, var(--bg) 64%); }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="ground"></div>
+  <div class="drift">
+    <header class="copy">
+      <p class="kicker" data-fil-text="kicker" data-fil-label="Kicker">Introducing Fil</p>
+      <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">The whole launch, made in an afternoon.</h1>
+    </header>
+    <div class="rig">
+      <div class="cam">
+        <div class="tilt">
+          <div class="glow"></div>
+          <div class="win">
+            <div class="bar"><i></i><i></i><i></i><b></b></div>
+            <div class="screen" data-fil-image="shot" data-fil-label="Screenshot" data-fil-fit="cover">
+              <div class="app" aria-hidden="true">
+            <aside class="side">
+              <p class="brand"><i class="mark"></i>Workspace</p>
+              <p class="nav on"><i></i>Home</p>
+              <p class="nav"><i></i>Projects</p>
+              <p class="nav"><i></i>Library</p>
+              <p class="nav"><i></i>Shared</p>
+              <p class="sec">Spaces</p>
+              <p class="nav"><i class="d d1"></i>Launch</p>
+              <p class="nav"><i class="d d2"></i>Brand</p>
+              <p class="nav"><i class="d d3"></i>Campaign</p>
+              <p class="me"><i></i>Sam Rivera</p>
+            </aside>
+            <section class="main">
+              <div class="top"><p class="crumb">Projects &nbsp;/&nbsp; <b>Spring launch</b></p><span class="search">Search</span><span class="faces"><i></i><i></i><i></i></span><span class="btn">Share</span></div>
+              <div class="head"><div><h3>Spring launch</h3><p class="sub">6 pieces · edited 2 min ago</p></div><p class="seg"><span class="on">Grid</span><span>List</span><span>Board</span></p></div>
+              <div class="tiles">
+                <figure><div class="img sun"></div><p class="cap">Poster<span>4 versions</span></p></figure>
+                <figure><div class="img film"><s></s></div><p class="cap">Launch film<span>0:45</span></p></figure>
+                <figure><div class="img orb"></div><p class="cap">Product model<span>3D</span></p></figure>
+              </div>
+              <div class="lower">
+                <div class="panel"><p class="ph">Views<span>Last 30 days</span></p><p class="big">12,480<em>+18%</em></p>
+                  <svg class="chart" viewBox="0 0 100 30" preserveAspectRatio="none"><path class="gl" d="M0 10H100M0 20H100"/><path class="ar" d="M0 26 C8 25 12 22 18 23 S30 17 36 18 S48 12 55 14 S66 8 72 10 S86 4 92 5 L100 3 V30 H0Z"/><path class="ln" d="M0 26 C8 25 12 22 18 23 S30 17 36 18 S48 12 55 14 S66 8 72 10 S86 4 92 5 L100 3"/></svg></div>
+                <div class="panel"><p class="ph">Activity<span>Today</span></p>
+                  <div class="row"><i></i><b>Poster approved</b><span>2m</span></div>
+                  <div class="row"><i></i><b>Film exported</b><span>1h</span></div>
+                  <div class="row"><i></i><b>Site published</b><span>3h</span></div>
+                  <div class="row"><i></i><b>Model updated</b><span>5h</span></div></div>
+              </div>
+            </section>
+          </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="fade"></div>
+</main>
+<script>
+  (() => {
+    const EASE = {
+      in: 'cubic-bezier(.2,.8,.2,1)', move: 'cubic-bezier(.65,0,.35,1)', spring: 'cubic-bezier(.3,1.4,.5,1)',
+      cam: 'cubic-bezier(.7,0,.16,1)', out: 'cubic-bezier(.16,1,.3,1)', soft: 'cubic-bezier(.4,0,.2,1)',
+    };
+    const stage = document.querySelector('.stage');
+    // One animation from 0 s through timed steps: [[seconds, keyframe, easing to the next], ...].
+    const tl = (el, steps, o = {}) => {
+      const end = steps[steps.length - 1][0];
+      const kf = steps.map(([t, p, e]) => Object.assign({}, p, { offset: t / end, easing: e || 'linear' }));
+      if (kf[0].offset > 0) kf.unshift(Object.assign({}, steps[0][1], { offset: 0, easing: 'linear' }));
+      return el.animate(kf, Object.assign({ duration: end * 1000, fill: 'both' }, o));
+    };
+    const play = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'both', easing: EASE.in }, o));
+    // A headline's words, each in a mask: returns the inner spans.
+    const split = (el) => {
+      const words = el.textContent.trim().split(/\s+/).filter(Boolean);
+      el.textContent = '';
+      return words.map((w, i) => {
+        const o = document.createElement('span'), x = document.createElement('span');
+        o.className = 'w'; x.className = 'wi'; x.textContent = w;
+        o.append(x); el.append(o);
+        if (i < words.length - 1) el.append(' ');
+        return x;
+      });
+    };
+    const linesOf = (inner) => new Set(inner.map((x) => Math.round(x.parentNode.offsetTop))).size;
+    // As big as fits in `lines` lines (and no word wider than the box), from max down.
+    const fitWords = (el, inner, max, lines = 2, min = 1) => {
+      let fs = max;
+      for (let k = 0; k < 60; k++) {
+        el.style.fontSize = fs + 'cqw';
+        if ((linesOf(inner) <= lines && el.scrollWidth <= el.clientWidth + 1) || fs <= min) break;
+        fs *= 0.96;
+      }
+      return fs;
+    };
+    // One line, as big as fits its box's width, from max down.
+    const fitLine = (el, max, width, min = 0.6) => {
+      let fs = max;
+      for (let k = 0; k < 60; k++) {
+        el.style.fontSize = fs + 'cqw';
+        if (el.scrollWidth <= width + 1 || fs <= min) break;
+        fs *= 0.96;
+      }
+      return fs;
+    };
+    const unit = () => stage.getBoundingClientRect().width / 100;
+    const whenFonts = (fit) => {
+      fit();
+      if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+      addEventListener('resize', fit);
+      if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+    };
+    // A cubic-bezier easing as a function, for camera paths sampled into keyframes.
+    const bez = (x1, y1, x2, y2) => (x) => {
+      const cx = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+      let lo = 0, hi = 1, t = x;
+      for (let k = 0; k < 40; k++) { t = (lo + hi) / 2; if (cx(t, x1, x2) < x) lo = t; else hi = t; }
+      return cx(t, y1, y2);
+    };
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const mix = (a, b, p) => a + (b - a) * p;
+    // A headline with a comma near its middle breaks there, if both halves fit.
+    const commaBreak = (el, inner) => {
+      const n = inner.length, at = inner.findIndex((x, i) => i >= n * 0.25 && i < n * 0.75 && /,$/.test(x.textContent));
+      if (at < 0 || n < 5) return null;
+      const br = document.createElement('br');
+      const sp = inner[at].parentNode.nextSibling;
+      el.insertBefore(br, sp ? sp.nextSibling : null);
+      return br;
+    };
+    const copy = document.querySelector('.copy');
+    const kicker = document.querySelector('.kicker');
+    const h = document.querySelector('.headline');
+    const inner = split(h);
+    const cam = document.querySelector('.cam'), tilt = document.querySelector('.tilt');
+
+    // The window, 68 wide at (16, 23.2): 2.4 of bar over a 42.5 screen. It
+    // starts 1.85x with a point of its screen (fx, fy) at the stage's centre:
+    // the shot full frame.
+    const S0 = 1.85, fx = 0.586, fy = 0.36, Cx = 50, Cy = 23.2 + 44.9 / 2;
+    const Px = 16 + fx * 68, Py = 25.6 + fy * 42.5;
+    const tx = 50 - Cx - (Px - Cx) * S0, ty = 28.125 - Cy - (Py - Cy) * S0;
+    tl(cam, [
+      [0, { transform: `translate(${tx}cqw, ${ty}cqw) scale(${S0 + 0.06})` }],
+      [0.3, { transform: `translate(${tx}cqw, ${ty}cqw) scale(${S0})` }, 'cubic-bezier(.6,0,.1,1)'],
+      [2.6, { transform: 'translate(0cqw, 0cqw) scale(1)' }, 'cubic-bezier(.3,0,.5,1)'],
+      [5, { transform: 'translate(0cqw, -0.5cqw) scale(1.01)' }],
+    ]);
+    // A slight lean as it pulls away, settling flat in the same move.
+    tl(tilt, [[0.3, { transform: 'rotateX(0deg)' }, 'cubic-bezier(.5,0,.5,1)'], [1.5, { transform: 'rotateX(7deg)' }, 'cubic-bezier(.4,0,.2,1)'], [2.75, { transform: 'rotateX(0deg)' }]]);
+    tl(document.querySelector('.glow'), [[1.8, { opacity: 0 }, EASE.soft], [3.4, { opacity: 1 }]]);
+    // The headline in two beats: its first line as the window settles, its
+    // last line a beat later in the soft tone. Which line a word is on is
+    // known once the type is fitted, so the same animations get new keyframes.
+    const rise = inner.map((x) => tl(x, [[0, { transform: 'translateY(135%)' }], [5, { transform: 'translateY(135%)' }]]));
+    tl(kicker, [[1.75, { transform: 'translateY(0.7em)', opacity: 0 }, EASE.in], [2.4, { transform: 'translateY(0em)', opacity: 1 }]]);
+    const beats = () => {
+      const tops = inner.map((x) => Math.round(x.parentNode.offsetTop)), first = Math.min(...tops), two = new Set(tops).size > 1;
+      let a = 0, b = 0;
+      inner.forEach((x, i) => {
+        const late = two && tops[i] !== first;
+        x.parentNode.classList.toggle('soft', late);
+        const t0 = late ? 3.05 + 0.07 * b++ : 1.85 + 0.065 * a++;
+        rise[i].effect.setKeyframes([
+          { offset: 0, transform: 'translateY(135%)' },
+          { offset: t0 / 5, transform: 'translateY(135%)', easing: EASE.in },
+          { offset: (t0 + 0.85) / 5, transform: 'translateY(0%)' },
+          { offset: 1, transform: 'translateY(0%)' },
+        ]);
+      });
+    };
+    tl(document.querySelector('.drift'), [[2.4, { transform: 'scale(1)' }, 'cubic-bezier(.3,0,.4,1)'], [5, { transform: 'scale(1.03)' }]]);
+
+    const fit = () => {
+      if (!(unit() > 0)) return;
+      fitWords(h, inner, 5.2, 2, 2.4);
+      beats();
+      fitLine(kicker, 1.2, 70 * unit());
+    };
+    whenFonts(fit);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,246 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      /* Fil for Figma's window: takes what Fil copied (Copy for Figma), reads
+         the page's pictures, and hands both to code.js to build. */
+      :root {
+        --bg: var(--figma-color-bg, #ffffff);
+        --fg: var(--figma-color-text, #1e1e1e);
+        --fg-2: var(--figma-color-text-secondary, #757575);
+        --line: var(--figma-color-border, #e6e6e6);
+        --well: var(--figma-color-bg-secondary, #f5f5f5);
+        --accent: var(--figma-color-bg-brand, #0d99ff);
+        --accent-ink: var(--figma-color-text-onbrand, #ffffff);
+        --bad: var(--figma-color-text-danger, #dc3412);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--fg);
+        font: 11px/16px Inter, system-ui, -apple-system, sans-serif;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        height: 100%;
+        padding: 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+      }
+      ol {
+        margin: 0;
+        padding-left: 16px;
+        color: var(--fg-2);
+      }
+      li + li {
+        margin-top: 2px;
+      }
+      b {
+        color: var(--fg);
+        font-weight: 500;
+      }
+      kbd {
+        font: inherit;
+        font-weight: 500;
+        color: var(--fg);
+      }
+      #drop {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        min-height: 96px;
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+        background: var(--well);
+        color: var(--fg-2);
+        text-align: center;
+        outline: none;
+      }
+      #drop.on {
+        border-style: solid;
+        border-color: var(--accent);
+      }
+      #drop span {
+        display: block;
+        font-size: 12px;
+        color: var(--fg);
+        font-weight: 500;
+      }
+      .bar {
+        height: 4px;
+        margin-top: 10px;
+        border-radius: 2px;
+        background: var(--line);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--accent);
+        transition: width 0.2s;
+      }
+      #note.bad {
+        color: var(--bad);
+      }
+      footer {
+        display: flex;
+        justify-content: flex-end;
+      }
+      button {
+        height: 32px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 6px;
+        font: inherit;
+        font-weight: 500;
+        background: var(--accent);
+        color: var(--accent-ink);
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Paste a page from Fil</h1>
+      <ol>
+        <li>In Fil, open the page in <b>Design</b>.</li>
+        <li>Pick <b>Export › Copy for Figma</b>.</li>
+        <li>Come back and press <kbd>⌘V</kbd> here.</li>
+      </ol>
+      <div id="drop" tabindex="0" aria-live="polite">
+        <div>
+          <span id="head">Press ⌘V to paste</span>
+          <div id="note">It comes in as layers you can edit.</div>
+          <div class="bar" id="bar" hidden><i id="fill"></i></div>
+        </div>
+      </div>
+      <footer><button id="close" type="button">Close</button></footer>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const drop = $('drop');
+      let busy = false;
+      const say = (head, note = '', { bad = false, part = null } = {}) => {
+        $('head').textContent = head;
+        $('note').textContent = note;
+        $('note').className = bad ? 'bad' : '';
+        $('bar').hidden = part == null;
+        if (part != null) $('fill').style.width = Math.round(part * 100) + '%';
+      };
+      const send = (m) => parent.postMessage({ pluginMessage: m }, '*');
+      $('close').onclick = () => send({ type: 'close' });
+      drop.focus();
+
+      // Every picture the page shows: its pictures, and those behind its boxes.
+      function picturesOf(page) {
+        const out = new Set();
+        const walk = (n) => {
+          if (n.k === 'image' && n.src) out.add(n.src);
+          const bg = n.s && n.s['background-image'];
+          if (bg) for (const m of bg.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/g)) out.add(m[2]);
+          (n.kids || []).forEach(walk);
+        };
+        walk(page.root);
+        return [...out];
+      }
+      // A picture as Figma takes it: PNG, JPEG or GIF, at most 4096 px a side
+      // (others drawn to PNG).
+      async function bytesOf(src) {
+        const r = await fetch(src);
+        if (!r.ok) throw new Error(String(r.status));
+        const blob = await r.blob();
+        const kept = /^image\/(png|jpeg|gif)$/.test(blob.type);
+        let pic = null;
+        try {
+          pic = await createImageBitmap(blob);
+        } catch {
+          // An SVG, through an <img>.
+          const url = URL.createObjectURL(blob);
+          try {
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            pic = img;
+          } finally {
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }
+        }
+        const w = pic.width || pic.naturalWidth || 1,
+          h = pic.height || pic.naturalHeight || 1;
+        if (kept && w <= 4096 && h <= 4096) return new Uint8Array(await blob.arrayBuffer());
+        const k = Math.min(1, 4096 / Math.max(w, h));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * k));
+        c.height = Math.max(1, Math.round(h * k));
+        c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height);
+        const png = await new Promise((done) => c.toBlob(done, 'image/png'));
+        return new Uint8Array(await png.arrayBuffer());
+      }
+      async function take(text) {
+        if (busy) return;
+        let page = null;
+        try {
+          const o = JSON.parse(text);
+          if (o && o.fil === 'layers' && o.root) page = o;
+        } catch {
+          page = null;
+        }
+        if (!page) return say('That isn’t a page from Fil', 'In Fil, open the page in Design and pick Export › Copy for Figma, then paste here.', { bad: true });
+        busy = true;
+        drop.classList.add('on');
+        const srcs = picturesOf(page);
+        const images = {};
+        let done = 0;
+        say(`Reading ${page.title || 'the page'}`, srcs.length ? `Its ${srcs.length === 1 ? 'picture' : `${srcs.length} pictures`}…` : '', { part: 0 });
+        let next = 0;
+        const one = async () => {
+          for (;;) {
+            const i = next++;
+            if (i >= srcs.length) return;
+            try {
+              images[srcs[i]] = await bytesOf(srcs[i]);
+            } catch {
+              // Left grey, and said so after.
+            }
+            done++;
+            say(`Reading ${page.title || 'the page'}`, `Picture ${done} of ${srcs.length}…`, { part: (done / Math.max(1, srcs.length)) * 0.5 });
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(6, srcs.length) }, one));
+        say(`Building ${page.title || 'the page'}`, 'Its layers…', { part: 0.5 });
+        send({ type: 'build', page, images });
+      }
+      document.addEventListener('paste', (e) => {
+        e.preventDefault();
+        take(e.clipboardData.getData('text/plain'));
+      });
+      window.onmessage = (e) => {
+        const m = e.data && e.data.pluginMessage;
+        if (!m) return;
+        if (m.type === 'progress') say($('head').textContent, `Layer ${m.n} of ${m.of}…`, { part: 0.5 + Math.min(1, m.n / Math.max(1, m.of)) * 0.5 });
+        else if (m.type === 'done') {
+          busy = false;
+          drop.classList.remove('on');
+          say(`Added ${m.name}`, `${m.layers.toLocaleString('en-US')} layers${m.missing ? `. ${m.missing === 1 ? 'A picture' : `${m.missing} pictures`} couldn’t be read: grey in its place.` : '.'} Paste another, or close.`);
+        } else if (m.type === 'error') {
+          busy = false;
+          drop.classList.remove('on');
+          say('It couldn’t be built', m.message, { bad: true });
+        }
+      };
+    </script>
+  </body>
+</html>

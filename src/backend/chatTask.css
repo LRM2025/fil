@@ -1,0 +1,127 @@
+/* The task bar (ChatTask.jsx), between the chat's thread and its box, as
+   the queue sits there: what the task is doing, its step and spend, and a
+   hairline meter of its budget along the bottom. */
+.lv-task {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 10px 6px;
+  padding: 5px 6px 5px 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--fg-2);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.lv-task-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--fg-3);
+}
+.lv-task-ic .i {
+  width: 13px;
+  height: 13px;
+}
+.lv-task-ic .spin {
+  width: 11px;
+  height: 11px;
+}
+.lv-task[data-state='done'] .lv-task-ic {
+  color: var(--ok, var(--accent));
+}
+.lv-task[data-state='failed'] .lv-task-ic,
+.lv-task[data-state='slow'] .lv-task-ic {
+  color: var(--warn, var(--fg-2));
+}
+.lv-task-t {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.lv-task .lv-task-btn {
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+.lv-task .lv-task-btn .i {
+  width: 10px;
+  height: 10px;
+}
+.lv-task-x {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.lv-task-x .i {
+  width: 12px;
+  height: 12px;
+}
+.lv-task-meter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--fg) 35%, transparent) calc(var(--p) * 100%),
+    transparent 0
+  );
+  pointer-events: none;
+}
+.lv-task[data-state='budget'] .lv-task-meter {
+  background: color-mix(in srgb, var(--warn, var(--fg)) 55%, transparent);
+}
+
+/* Above an editor's agent box (agentTask.js), in its composer as the
+   queue is: a narrow panel, so its words go onto a second line rather
+   than being cut. */
+.lv-task.is-agent {
+  margin: 0 0 6px;
+}
+.lv-task.is-agent .lv-task-t {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+/* A step the chat took on its own, in the thread: a quiet line. */
+.lv-chat-carry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0;
+  font-size: 11.5px;
+  color: var(--fg-4);
+}
+.lv-chat-carry::before,
+.lv-chat-carry::after {
+  content: '';
+  flex: 1;
+  height: var(--hair);
+  background: var(--line-2);
+}
+.lv-chat-carry span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.lv-chat-carry .i {
+  width: 12px;
+  height: 12px;
+}

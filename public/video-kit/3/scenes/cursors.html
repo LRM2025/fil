@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.72 whoosh-soft · 0.92 tap · 2.44 pop-soft · 3.06 ting">
+<title>Side by side</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  /* Tones worked out from the colours above. */
+  .stage {
+    --on-mark: var(--bg);
+    --shade: color-mix(in srgb, var(--bg) 75%, transparent);
+    --dots: color-mix(in srgb, var(--ink) 12%, transparent);
+    --paper: color-mix(in srgb, var(--ink) 4%, var(--card));
+  }
+  :root[data-mode="light"] .stage {
+    --on-mark: var(--card);
+    --shade: color-mix(in srgb, var(--ink) 9%, transparent);
+    --dots: color-mix(in srgb, var(--ink) 16%, transparent);
+    --paper: var(--card);
+  }
+
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .src { display: none; }
+  .cam { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; transform-origin: 0 0; }
+  .grid {
+    position: absolute; inset: -20cqw;
+    background-image: radial-gradient(circle at center, var(--dots) 0.09cqw, transparent 0.11cqw);
+    background-size: 2.4cqw 2.4cqw; background-position: 1.2cqw 1.2cqw;
+  }
+  svg.wires { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; z-index: 1; }
+  .wire { fill: none; stroke-width: 0.2; stroke-linecap: round; }
+  .comet { fill: none; stroke-width: 0.6; stroke-linecap: round; }
+
+  .node {
+    position: absolute; box-sizing: border-box; z-index: 2;
+    background: var(--card); border: 0.08cqw solid var(--line); border-radius: 1.1cqw;
+    box-shadow: 0 0.6cqw 1.6cqw var(--shade);
+  }
+  .node .bar {
+    display: flex; align-items: center; gap: 0.75cqw; height: 3.9cqw; padding: 0 0.9cqw 0 1.3cqw;
+    font-family: var(--font-mono); font-size: 1.2cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--ink); white-space: nowrap;
+  }
+  .node .bar .t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .node .bar .slot { margin-left: auto; flex: none; display: flex; gap: 0.45cqw; }
+  .node .bar .slot i { width: 2.8cqw; height: 2.8cqw; }
+  .dot { width: 0.8cqw; height: 0.8cqw; border-radius: 50%; flex: none; }
+  .port {
+    position: absolute; width: 1.1cqw; height: 1.1cqw; margin: -0.55cqw 0 0 -0.55cqw; box-sizing: border-box; z-index: 6;
+    border-radius: 50%; background: var(--card); border: 0.12cqw solid color-mix(in srgb, var(--ink) 34%, transparent);
+  }
+  .port i { position: absolute; inset: -0.12cqw; border-radius: 50%; opacity: 0; }
+
+  /* the words */
+  .doc .body { padding: 1.4cqw 1.5cqw 1.7cqw; }
+  .doc .h1 { color: var(--ink); margin: 0 0 0.9cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); line-height: 1.05; font-size: 2.3cqw; }
+  .doc .p { text-wrap: balance; font-size: 1.3cqw; line-height: 1.42; color: color-mix(in srgb, var(--ink) 72%, transparent); margin: 0;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  /* the look */
+  .look .body { padding: 1.6cqw 1.5cqw 1.8cqw; display: flex; align-items: center; }
+  .look .sw { display: flex; gap: 0.55cqw; }
+  .look .sw i { width: 3.2cqw; height: 3.2cqw; border-radius: 0.55cqw; }
+  .look .aa { margin-left: auto; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 3.4cqw; line-height: 1; }
+
+  /* the poster: a grey draft at first */
+  .pic { z-index: 3; }
+  .pic .view { position: absolute; border-radius: 0.6cqw; overflow: hidden; background: var(--paper); box-shadow: inset 0 0 0 0.08cqw var(--line); }
+  .pic .title, .pic .draft { position: absolute; margin: 0; white-space: nowrap; color: var(--ink);
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); line-height: 1.04; }
+  .pic .draft { color: color-mix(in srgb, var(--ink) 34%, transparent); }
+  .pic .info { position: absolute; margin: 0; font-family: var(--font-mono); font-size: 1.3cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: color-mix(in srgb, var(--ink) 72%, transparent); white-space: nowrap; }
+  .selbox { position: absolute; box-sizing: border-box; border: 0.15cqw solid var(--c3); border-radius: 0.3cqw; pointer-events: none; opacity: 0; z-index: 4; }
+  .tile { position: absolute; overflow: hidden; border-radius: 0.35cqw; }
+  .tile i { position: absolute; display: block; }
+  .tile.g { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .tile b { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 0.2cqw var(--c1); opacity: 0; }
+  .sheen { position: absolute; top: -20%; bottom: -20%; width: 30%; left: 0; z-index: 5; pointer-events: none; opacity: 0;
+    background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--ink) 14%, transparent) 50%, transparent); }
+
+  /* the film's line, above it all, one tone */
+  .headline { position: absolute; margin: 0; z-index: 7; color: var(--ink); white-space: nowrap;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); line-height: 1.04; }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.25em -0.2em -0.3em -0.2em); }
+  .headline .wi { display: inline-block; }
+
+  /* the two people: a face that rides its thread, then a pointer at work */
+  .who { position: absolute; left: 0; top: 0; z-index: 9; }
+  .who .ptr { position: absolute; left: -0.36cqw; top: -0.33cqw; width: 2.75cqw; height: 2.75cqw; overflow: visible; filter: drop-shadow(0 0.25cqw 0.5cqw var(--shade)); }
+  .who .ptr path { stroke: var(--bg); stroke-width: 1.4; stroke-linejoin: round; }
+  .who .av { position: absolute; left: 1.35cqw; top: 1.65cqw; width: 2.9cqw; height: 2.9cqw; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 0.18cqw var(--bg);
+    font-family: var(--font-text); font-size: 1.4cqw; font-weight: 650; font-style: normal; color: var(--on-mark); line-height: 1; }
+  .who .av b { position: absolute; inset: -0.18cqw; border-radius: 50%; border: 0.15cqw solid currentColor; opacity: 0; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <p class="src" data-fil-text="names" data-fil-label="Names">Ana · Kai</p>
+  <div class="cam">
+    <div class="grid"></div>
+    <svg class="wires" viewBox="0 0 100 56.25" preserveAspectRatio="none"></svg>
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Design it together in real time.</h1>
+    <div class="node doc">
+      <div class="bar"><span class="dot" style="background: var(--c3)"></span><span class="t" data-fil-text="source" data-fil-label="Document">Poster.md</span><span class="slot"><i></i></span></div>
+      <div class="body"><div class="h1"></div><p class="p" data-fil-text="note" data-fil-label="Document text">Big type over our tile pattern, in the brand colours.</p></div>
+      <div class="port out"><i></i></div>
+    </div>
+    <div class="node look">
+      <div class="bar"><span class="dot" style="background: var(--c1)"></span><span class="t" data-fil-text="brand" data-fil-label="Brand node">Brand</span><span class="slot"><i></i></span></div>
+      <div class="body"><div class="sw"><i style="background: var(--c1)"></i><i style="background: var(--c2)"></i><i style="background: var(--c3)"></i><i style="background: var(--accent)"></i></div><span class="aa">Aa</span></div>
+      <div class="port out"><i></i></div>
+    </div>
+    <div class="node pic">
+      <div class="bar"><span class="dot pdot"></span><span class="t" data-fil-text="node" data-fil-label="Poster node">Poster</span><span class="slot"><i></i><i></i></span></div>
+      <div class="view"><h2 class="draft" data-fil-text="draft" data-fil-label="Draft title">Untitled</h2><h2 class="title" data-fil-text="title" data-fil-label="Poster title">Studio night</h2><p class="info" data-fil-text="info" data-fil-label="Poster details">Fri 7 pm · Hall B</p><i class="sheen"></i></div>
+      <div class="port in w"><i></i></div><div class="port in l"><i></i></div>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  const D = 5000;
+  const $ = (s, r = document) => r.querySelector(s);
+  const stage = $('.stage'), cam = $('.cam'), svg = $('svg.wires');
+  const NS = 'http://www.w3.org/2000/svg';
+
+  // ——— easing, curves, sampling ———
+  const bez = (x1, y1, x2, y2) => {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+    const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const fx = (t) => ((ax * t + bx) * t + cx) * t, fy = (t) => ((ay * t + by) * t + cy) * t;
+    const dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+    return (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let t = x;
+      for (let i = 0; i < 10; i++) { const e = fx(t) - x, d = dx(t); if (Math.abs(e) < 1e-7 || !d) break; t -= e / d; }
+      return fy(Math.min(1, Math.max(0, t)));
+    };
+  };
+  const MOVE = bez(.65, 0, .35, 1), OUT = bez(.2, .8, .2, 1), GLIDE = bez(.42, 0, .18, 1), SWEEP = bez(.4, 0, .6, 1), RIDE = bez(.45, 0, .3, 1);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const prog = (t, a, b) => clamp((t - a) / (b - a));
+  const cub = (p, t) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]); };
+  const arc = (a, b, bow = 0.18) => { const dx = b[0] - a[0], dy = b[1] - a[1], nx = -dy * bow, ny = dx * bow; return [a, [a[0] + dx * 0.28 + nx, a[1] + dy * 0.28 + ny], [a[0] + dx * 0.72 + nx * 0.8, a[1] + dy * 0.72 + ny * 0.8], b]; };
+  const measured = (P) => {
+    const N = 160, pts = [], acc = [0];
+    for (let i = 0; i <= N; i++) pts.push(cub(P, i / N));
+    for (let i = 1; i <= N; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = acc[N];
+    return (s) => { const l = clamp(s) * L; let i = 1; while (i < N && acc[i] < l) i++; const k = (l - acc[i - 1]) / ((acc[i] - acc[i - 1]) || 1); return mix(pts[i - 1], pts[i], k); };
+  };
+  const STEP = 1000 / 60, times = [];
+  for (let t = 0; t < D; t += STEP) times.push(t);
+  times.push(D);
+  const kf = (fn) => times.map((t) => Object.assign({ offset: t / D }, fn(t)));
+  const anim = (el, frames, o = {}) => el.animate(frames, Object.assign({ duration: D, fill: 'both', easing: 'linear' }, o));
+  const strip = (k) => { const o = Object.assign({}, k); delete o.t; delete o.e; return o; };
+  const at = (el, keys) => anim(el, [
+    Object.assign({ offset: 0 }, strip(keys[0])),
+    ...keys.map((k) => Object.assign({ offset: clamp(k.t / D) }, strip(k), k.e ? { easing: k.e } : {})),
+    Object.assign({ offset: 1 }, strip(keys[keys.length - 1])),
+  ]);
+  const OUTE = 'cubic-bezier(.2,.8,.2,1)', SPR = 'cubic-bezier(.3,1.4,.5,1)';
+  const tr = (p) => `translate(${p[0].toFixed(3)}cqw, ${p[1].toFixed(3)}cqw)`;
+  const d3 = (P) => `M${P[0].join(' ')} C${P[1].join(' ')} ${P[2].join(' ')} ${P[3].join(' ')}`;
+
+  // ——— words ———
+  const names = ($('.src').textContent || '').split(' · ').map((s) => s.trim()).filter(Boolean);
+  const initial = (s) => (s.match(/\p{L}|\p{N}/u) || ['?'])[0].toUpperCase();
+  const h = $('.headline');
+  const hw = h.textContent.trim().split(/\s+/).filter(Boolean);
+  h.textContent = '';
+  const hInner = hw.map((w, i) => { const o = document.createElement('span'), x = document.createElement('span'); o.className = 'w'; x.className = 'wi'; x.textContent = w; o.append(x); h.append(o); if (i < hw.length - 1) h.append(' '); return x; });
+  const title = $('.pic .title'), draft = $('.pic .draft'), info = $('.pic .info');
+  $('.doc .h1').textContent = title.textContent.trim();
+  const infoParts = info.textContent.split(' · ').map((x) => x.trim()).filter(Boolean);
+  const info2 = info.cloneNode(false); info2.removeAttribute('data-fil-text'); info2.removeAttribute('data-fil-label');
+  info.textContent = infoParts[0] || ''; info2.textContent = infoParts.slice(1).join(' · ');
+  info.after(info2);
+
+  // ——— the canvas (cqw) ———
+  const PIC = { x: 55, y: 16.4, w: 37, h: 33 };
+  const BAR = 3.9, IN = 0.9;
+  const VX = PIC.x + IN, VY = PIC.y + BAR + 0.1, VW = PIC.w - 2 * IN, VH = PIC.h - BAR - 0.1 - IN;
+  const COL = { x: 8, w: 29 };
+  const place = (el, x, y, w, hh) => Object.assign(el.style, { left: x + 'cqw', top: y + 'cqw', width: w + 'cqw' }, hh != null ? { height: hh + 'cqw' } : {});
+  place($('.pic'), PIC.x, PIC.y, PIC.w, PIC.h);
+  const view = $('.pic .view');
+  place(view, IN - 0.08, BAR + 0.1 - 0.08, VW, VH);
+  // the pattern: a grey draft under every tile, the brand's colours opened over it
+  const PAD = 2.3, GAP = 0.55, COLS = 4, ROWS = 2;
+  const TS = (VW - 2 * PAD - (COLS - 1) * GAP) / COLS;
+  const GH = ROWS * TS + (ROWS - 1) * GAP, GT = VH - PAD - GH;
+  const C = { a: 'var(--c1)', b: 'var(--c2)', c: 'var(--c3)', d: 'var(--accent)' };
+  const GREY = 'color-mix(in srgb, var(--ink) 16%, transparent)';
+  const TILES = [
+    ['b', 'q', 'a', 'bl'], ['d', 'h', 'c', 'b'], ['a', 't', 'b', ''], ['c', 'q', 'd', 'tr'],
+    ['c', 'r', 'a', ''], ['a', 'q', 'c', 'tl'], ['b', 's', 'c', ''], ['d', 'h', 'a', 't'],
+  ];
+  const shapeOf = (s, shape, where, fg, S) => {
+    s.style.background = fg;
+    if (shape === 'q') { const k = { bl: [0, 1], tl: [0, 0], tr: [1, 0], br: [1, 1] }[where]; Object.assign(s.style, { width: 2 * S + 'cqw', height: 2 * S + 'cqw', left: (k[0] ? 0 : -S) + 'cqw', top: (k[1] ? 0 : -S) + 'cqw', borderRadius: '50%' }); }
+    else if (shape === 'h') Object.assign(s.style, { width: S + 'cqw', height: S + 'cqw', left: 0, top: (where === 'b' ? S / 2 : -S / 2) + 'cqw', borderRadius: '50%' });
+    else if (shape === 't') Object.assign(s.style, { inset: 0, clipPath: 'polygon(0 100%, 50% 0, 100% 100%)' });
+    else if (shape === 'r') Object.assign(s.style, { inset: 0, clipPath: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)' });
+    else if (shape === 's') Object.assign(s.style, { inset: 0, background: `repeating-linear-gradient(-45deg, ${fg} 0 ${S / 8}cqw, transparent ${S / 8}cqw ${S / 4}cqw)` });
+  };
+  const tiles = TILES.map(([bg, shape, fg, where], i) => {
+    const r = Math.floor(i / COLS), c = i % COLS;
+    const x = PAD + c * (TS + GAP), y = GT + r * (TS + GAP);
+    const g = document.createElement('div'); g.className = 'tile g';
+    Object.assign(g.style, { left: x + 'cqw', top: y + 'cqw', width: TS + 'cqw', height: TS + 'cqw' });
+    const gs = document.createElement('i'); shapeOf(gs, shape, where, GREY, TS); g.append(gs); view.append(g);
+    const el = document.createElement('div'); el.className = 'tile';
+    Object.assign(el.style, { left: x + 'cqw', top: y + 'cqw', width: TS + 'cqw', height: TS + 'cqw', background: C[bg] });
+    const s = document.createElement('i'); shapeOf(s, shape, where, C[fg], TS);
+    const o = document.createElement('b');
+    el.append(s, o); view.append(el);
+    return { el, s, o, shape, x, y, cx: VX + x + TS / 2, cy: VY + y + TS / 2 };
+  });
+  view.append($('.pic .sheen'));
+
+  // ——— timing ———
+  const T_RIDE0 = 140, T_PORT = 260, T_RIDE1 = 720;   // each face leaves its node and rides its thread in
+  const A_T0 = 900, A_T1 = 1320, A_GO2 = 1400, A_D0 = 1640, A_D1 = 1900, A_GO3 = 1980, A_E0 = 2300, A_E1 = 2440;
+  const K_R0 = 960, K_R1 = 1480, K_GO2 = 1540, K_S0 = 1640, K_S1 = 2060, K_GO3 = 2120, K_E0 = 2400;
+  const ROW1 = [0, 1, 2, 3], ROW2 = [4, 5, 6], LAST = 7;
+  const SEAT0 = 2580, SEAT = 3060;            // both step off the artwork and take their seats on the poster
+  const T_CAM0 = 2480, T_CAM1 = 3480;         // then one move back: their threads lead to where they came from
+  const T_HEAD = 2860;                        // and the line lands as the camera settles
+  const T_SHEEN = 3000;                       // the finished poster catches the light
+  const T_END0 = 3980, T_END1 = 4440;
+
+  // ——— threads and the comets that run down them ———
+  const mkPath = (c, cls = 'wire') => { const p = document.createElementNS(NS, 'path'); p.setAttribute('class', cls); p.style.stroke = c; svg.append(p); return p; };
+  const wW = mkPath('color-mix(in srgb, var(--c3) 70%, transparent)'), wL = mkPath('color-mix(in srgb, var(--c1) 70%, transparent)');
+  // [wire, colour, start, end]: each edit runs down its person's thread and lands as they make it
+  const COMETS = [['w', 'var(--c3)', A_D0 - 340, A_D0], ['w', 'var(--c3)', A_E0 - 340, A_E0], ['l', 'var(--c1)', K_S0 - 340, K_S0], ['l', 'var(--c1)', K_E0 - 340, K_E0],
+    ['w', 'var(--c3)', T_END0, T_END1], ['l', 'var(--c1)', T_END0 + 60, T_END1 + 60]];
+  const comets = COMETS.map(([w, c, a, b]) => { const p = mkPath(c, 'comet'); p.setAttribute('pathLength', '1'); p.style.strokeDasharray = '0.14 3'; return { p, w, a, b, A: anim(p, [{ strokeDashoffset: 0 }]) }; });
+  // the trail each face leaves as it rides in
+  const trails = [['w', 'var(--c3)', 0], ['l', 'var(--c1)', 80]].map(([w, c, d]) => { const p = mkPath(c, 'comet'); p.setAttribute('pathLength', '1'); p.style.strokeDasharray = '0.3 3'; return { p, w, d, A: anim(p, [{ strokeDashoffset: 0 }]) }; });
+
+  // ——— the people ———
+  const pc = ['var(--c3)', 'var(--c1)'];
+  const ARROW = 'M1.5 1.3 L18.4 7.6 L10.9 10.4 L7.9 18.2 Z';
+  const people = names.slice(0, 2).map((nm, i) => {
+    const w = document.createElement('div'); w.className = 'who';
+    w.innerHTML = `<svg class="ptr" viewBox="0 0 20 20"><path d="${ARROW}" fill="${pc[i]}"/></svg><i class="av" style="background:${pc[i]};color:${pc[i]}"><b></b><span></span></i>`;
+    w.querySelector('.av span').textContent = initial(nm);
+    w.querySelector('.av span').style.color = 'var(--on-mark)';
+    cam.append(w);
+    return w;
+  });
+  const whoAnim = people.map((w) => anim(w, [{ transform: 'none' }]));
+  const ptrAnim = people.map((w) => anim(w.querySelector('.ptr'), [{ opacity: 0 }]));
+  const avAnim = people.map((w) => anim(w.querySelector('.av'), [{ transform: 'none' }]));
+  const press = (w, downs) => {
+    const keys = [{ t: 0, transform: 'scale(1)' }];
+    downs.forEach(([a, b], k) => { const nx = downs[k + 1] ? downs[k + 1][0] - 90 : 1e9; keys.push({ t: a - 80, transform: 'scale(1)', e: OUTE }, { t: a, transform: 'scale(0.82)' }, { t: b, transform: 'scale(0.82)', e: SPR }, { t: Math.min(b + 220, nx), transform: 'scale(1)' }); });
+    const p = w.querySelector('.ptr'); p.style.transformOrigin = '0.36cqw 0.33cqw';
+    at(p, keys);
+  };
+  if (people[0]) press(people[0], [[A_T0, A_T1], [A_D0, A_D1], [A_E0, A_E1]]);
+  if (people[1]) press(people[1], [[K_R0, K_R1], [K_S0, K_S1], [K_E0, K_E0 + 120]]);
+
+  // ——— the poster answers ———
+  const lit = (el, t, c) => at(el, [{ t: 0, opacity: 0, background: c }, { t, opacity: 0, background: c, e: OUTE }, { t: t + 160, opacity: 1, background: c }]);
+  lit($('.doc .port i'), T_PORT, 'var(--c3)'); lit($('.pic .port.w i'), T_RIDE1 - 30, 'var(--c3)');
+  lit($('.look .port i'), T_PORT + 60, 'var(--c1)'); lit($('.pic .port.l i'), T_RIDE1 + 50, 'var(--c1)');
+  at($('.pdot'), [{ t: 0, background: 'color-mix(in srgb, var(--ink) 28%, transparent)' }, { t: A_T0, background: 'color-mix(in srgb, var(--ink) 28%, transparent)' }, { t: A_T0 + 100, background: 'var(--accent)' }]);
+  const tileAt = {};
+  ROW1.forEach((i, k) => { tileAt[i] = K_R0 + 60 + k * ((K_R1 - K_R0 - 120) / (ROW1.length - 1)); });
+  ROW2.forEach((i, k) => { tileAt[i] = K_S0 + 60 + k * ((K_S1 - K_S0 - 120) / Math.max(1, ROW2.length - 1)); });
+  tileAt[LAST] = K_E0 + 40;
+  tiles.forEach((tl, i) => {
+    const t0 = tileAt[i];
+    // the colour opens out from where the pointer touched the grey draft
+    at(tl.el, [{ t: 0, clipPath: 'circle(0% at 32% 62%)', transform: 'none' }, { t: t0, clipPath: 'circle(0% at 32% 62%)', transform: 'none', e: 'cubic-bezier(.3,0,.2,1)' }, { t: t0 + 300, clipPath: 'circle(110% at 32% 62%)', transform: i === LAST ? 'scale(1.06)' : 'scale(1.02)', e: 'cubic-bezier(.3,0,.3,1)' }, { t: t0 + 560, clipPath: 'circle(110% at 32% 62%)', transform: 'none' }]);
+    at(tl.o, [{ t: 0, opacity: 0 }, { t: t0 + 40, opacity: 0 }, { t: t0 + 120, opacity: 1 }, { t: t0 + 560, opacity: 1, e: OUTE }, { t: t0 + 900, opacity: 0 }]);
+  });
+  // the title: the draft gives way to Ana's words; then the day, then the place
+  at(draft, [{ t: 0, opacity: 1 }, { t: A_T0 - 20, opacity: 1 }, { t: A_T0 + 50, opacity: 0 }]);
+  at(title, [{ t: 0, clipPath: 'inset(-20% 100% -30% -2%)' }, { t: A_T0 + 30, clipPath: 'inset(-20% 100% -30% -2%)', e: 'cubic-bezier(.45,0,.3,1)' }, { t: A_T1, clipPath: 'inset(-20% -2% -30% -2%)' }]);
+  at(info, [{ t: 0, clipPath: 'inset(-30% 100% -30% -2%)' }, { t: A_D0 + 30, clipPath: 'inset(-30% 100% -30% -2%)', e: 'cubic-bezier(.45,0,.3,1)' }, { t: A_D1, clipPath: 'inset(-30% -2% -30% -2%)' }]);
+  at(info2, [{ t: 0, opacity: 0, transform: 'translateY(0.6cqw)' }, { t: A_E0 + 20, opacity: 0, transform: 'translateY(0.6cqw)', e: OUTE }, { t: A_E0 + 380, opacity: 1, transform: 'none' }]);
+  const selA = document.createElement('i'); selA.className = 'selbox'; view.append(selA);
+  const selAnim = anim(selA, [{ opacity: 0 }]);
+  // the faces ring as they dock, and once more as the last pulse lands
+  people.forEach((w, i) => at(w.querySelector('.av b'), [{ t: 0, opacity: 0, transform: 'scale(1)' }, { t: SEAT + i * 80, opacity: 0.85, transform: 'scale(1)', e: OUTE }, { t: SEAT + 560 + i * 80, opacity: 0, transform: 'scale(1.8)' },
+    { t: T_END1 + 60 + i * 60, opacity: 0, transform: 'scale(1)' }, { t: T_END1 + 80 + i * 60, opacity: 0.8, transform: 'scale(1)', e: OUTE }, { t: 5000, opacity: 0, transform: 'scale(1.7)' }]));
+  // the poster, finished, catches the light once
+  at($('.pic .sheen'), [{ t: 0, opacity: 0, transform: 'translateX(-120%)' }, { t: T_SHEEN, opacity: 1, transform: 'translateX(-120%)', e: 'cubic-bezier(.45,0,.35,1)' }, { t: T_SHEEN + 760, opacity: 1, transform: 'translateX(420%)' }, { t: T_SHEEN + 761, opacity: 0, transform: 'translateX(420%)' }]);
+  // the film's line: word by word, in place
+  hInner.forEach((x, i) => at(x, [{ t: 0, transform: 'translateY(112%)', opacity: 0 }, { t: T_HEAD + i * 42, transform: 'translateY(112%)', opacity: 0, e: OUTE }, { t: T_HEAD + 100 + i * 42, transform: 'translateY(70%)', opacity: 1, e: OUTE }, { t: T_HEAD + 560 + i * 42, transform: 'none', opacity: 1 }]));
+  // the sources come into view whole as the camera draws back
+  [$('.doc'), $('.look')].forEach((el, i) => at(el, [{ t: 0, opacity: 0 }, { t: T_CAM0 + 180 + i * 60, opacity: 0, e: 'cubic-bezier(.4,0,.2,1)' }, { t: T_CAM0 + 620 + i * 60, opacity: 1 }]));
+
+  // ——— camera: close on the poster while they work, then one move back to the whole canvas ———
+  const K0 = 1.42, CW = [PIC.x + PIC.w / 2, PIC.y + PIC.h / 2], CF = [50, 28.125];
+  const CAMM = bez(.6, 0, .2, 1);
+  anim(cam, kf((t) => {
+    const p = CAMM(prog(t, T_CAM0, T_CAM1));
+    const W = mix(CW, CF, p), k = Math.exp(lerp(Math.log(K0), 0, p)) * (1 + 0.015 * MOVE(prog(t, T_CAM1, D)));
+    return { transform: `translate(${(50 - W[0] * k).toFixed(3)}cqw, ${(28.125 - W[1] * k).toFixed(3)}cqw) scale(${k.toFixed(4)})` };
+  }));
+
+  // ——— measured layout ———
+  const fit = () => {
+    const u = stage.getBoundingClientRect().width / 100;
+    if (!(u > 0)) return;
+    // the film's line: one line set to a steady width; two only if it must
+    const TW0 = 78, HW = 84;
+    h.style.whiteSpace = 'nowrap'; h.style.width = 'auto'; h.style.fontSize = '5cqw';
+    let fs = Math.max(3.8, Math.min(7.2, 5 * TW0 / (h.offsetWidth / u)));   // a long line wraps rather than shrinking past reading size
+    h.style.fontSize = fs + 'cqw';
+    while (h.offsetWidth / u > HW && fs > 3.8) { fs *= 0.96; h.style.fontSize = fs + 'cqw'; }
+    if (h.offsetWidth / u > HW) { h.style.whiteSpace = 'normal'; h.style.width = HW + 'cqw'; h.style.textWrap = 'balance'; }
+    Object.assign(h.style, { left: COL.x + 'cqw', top: '6.4cqw' });
+    // the poster's own words, sized to its top band
+    const TWp = VW - 2 * PAD;
+    let ts = 3.5; title.style.fontSize = ts + 'cqw';
+    while (title.offsetWidth / u > TWp && ts > 1.6) { ts *= 0.95; title.style.fontSize = ts + 'cqw'; }
+    draft.style.fontSize = ts + 'cqw';
+    const tH = title.offsetHeight / u;
+    Object.assign(title.style, { left: PAD + 'cqw', top: (PAD - 0.2) + 'cqw' });
+    Object.assign(draft.style, { left: PAD + 'cqw', top: (PAD - 0.2) + 'cqw' });
+    let is = 1.3; info.style.fontSize = is + 'cqw'; info2.style.fontSize = is + 'cqw';
+    while ((info.offsetWidth + info2.offsetWidth) / u > TWp - 2 && is > 0.7) { is *= 0.95; info.style.fontSize = is + 'cqw'; info2.style.fontSize = is + 'cqw'; }
+    const iY = PAD - 0.2 + tH + 0.7;
+    Object.assign(info.style, { left: PAD + 'cqw', top: iY + 'cqw' });
+    Object.assign(info2.style, { left: 'auto', right: PAD + 'cqw', top: iY + 'cqw' });
+    // the column of sources, centred on the poster
+    const doc = $('.doc'), look = $('.look');
+    doc.style.width = look.style.width = COL.w + 'cqw';
+    const dh = doc.offsetHeight / u, lh = look.offsetHeight / u, G = 4.6;
+    const top = PIC.y + PIC.h / 2 - (dh + G + lh) / 2;
+    place(doc, COL.x, top); place(look, COL.x, top + dh + G);
+    $('.doc .port').style.cssText = `left:${COL.w}cqw; top:${dh / 2}cqw`;
+    $('.look .port').style.cssText = `left:${COL.w}cqw; top:${lh / 2}cqw`;
+    const PA = [COL.x + COL.w, top + dh / 2], PB = [COL.x + COL.w, top + dh + G + lh / 2];
+    const PINW = [PIC.x, VY + PAD + tH / 2], PINL = [PIC.x, VY + GT + GH / 2];
+    $('.pic .port.w').style.cssText = `left:0; top:${PINW[1] - PIC.y}cqw`;
+    $('.pic .port.l').style.cssText = `left:0; top:${PINL[1] - PIC.y}cqw`;
+    const PWp = [PA, [PA[0] + 7, PA[1]], [PINW[0] - 7, PINW[1]], PINW];
+    const PLp = [PB, [PB[0] + 7, PB[1]], [PINL[0] - 7, PINL[1]], PINL];
+    wW.setAttribute('d', d3(PWp)); wL.setAttribute('d', d3(PLp));
+    const mW = measured(PWp), mL = measured(PLp);
+    comets.forEach((c) => {
+      c.p.setAttribute('d', d3(c.w === 'w' ? PWp : PLp));
+      c.A.effect.setKeyframes(kf((t) => { const f = RIDE(prog(t, c.a, c.b)); const pos = lerp(-0.02, 1.14, f); return { strokeDashoffset: (0.14 - pos).toFixed(4), opacity: t <= c.a || t >= c.b ? 0 : 1 }; }));
+    });
+    trails.forEach((c) => {
+      c.p.setAttribute('d', d3(c.w === 'w' ? PWp : PLp));
+      c.A.effect.setKeyframes(kf((t) => { const f = RIDE(prog(t, T_PORT + c.d, T_RIDE1 + c.d)); const head = f; const fade = 1 - prog(t, T_RIDE1 + c.d, T_RIDE1 + c.d + 260); return { strokeDashoffset: (0.3 - head).toFixed(4), opacity: t <= T_PORT + c.d ? 0 : fade.toFixed(3) }; }));
+    });
+
+    // seats, from the headers
+    const slotPos = (node, k, x0, y0) => { const sl = node.querySelectorAll('.slot i')[k]; return [x0 + (sl.offsetLeft + sl.offsetWidth / 2) / u, y0 + (sl.offsetTop + sl.offsetHeight / 2) / u]; };
+    const AVO = [1.35 + 1.45, 1.65 + 1.45];    // the face's centre, from the pointer's tip
+    const homeA = slotPos(doc, 0, COL.x, top), homeK = slotPos(look, 0, COL.x, top + dh + G);
+    const seatA = slotPos($('.pic'), 0, PIC.x, PIC.y), seatK = slotPos($('.pic'), 1, PIC.x, PIC.y);
+    const SEATK = 2.8 / 2.9;
+    // where each works
+    const tw = title.offsetWidth / u, iw = info.offsetWidth / u, i2w = info2.offsetWidth / u;
+    // her pointer runs just under what she sets, never over it
+    const tA0 = [VX + PAD + 0.4, VY + PAD + tH + 0.2], tA1 = [VX + PAD + tw + 0.4, VY + PAD + tH + 0.2];
+    const dA0 = [VX + PAD + 0.4, VY + iY + 2.0], dA1 = [VX + PAD + iw + 0.4, VY + iY + 2.0];
+    const eA = [VX + VW - PAD - 0.2, VY + iY + 2.0];
+    const cell = (i) => [tiles[i].cx - TS * 0.18, tiles[i].cy + TS * 0.12];
+    const kR0 = cell(ROW1[0]), kR1 = cell(ROW1[ROW1.length - 1]), kS0 = cell(ROW2[0]), kS1 = cell(ROW2[ROW2.length - 1]), kE = cell(LAST);
+    const tipOf = (face) => [face[0] - AVO[0], face[1] - AVO[1]];
+    // the ride: from the seat on its node, over the port, along the thread to the poster
+    const ride = (home, port, m, d) => (t) => {
+      if (t < T_RIDE0 + d) return home;
+      if (t < T_PORT + d) return mix(home, port, MOVE(prog(t, T_RIDE0 + d, T_PORT + d)));
+      return m(RIDE(prog(t, T_PORT + d, T_RIDE1 + d)));
+    };
+    const rideA = ride(homeA, PA, mW, 0), rideK = ride(homeK, PB, mL, 80);
+    const idle = (i, t) => { const a = 0.16, s = i * 1.9 + 0.5; return [a * Math.sin(t / 700 + s), a * 0.8 * Math.sin(t / 1100 + s * 2)]; };
+    const posA = (t) => {
+      if (t < T_RIDE1) return tipOf(rideA(t));
+      const in0 = tipOf(PINW);
+      if (t < A_T0) return cub(arc(in0, tA0, -0.2), GLIDE(prog(t, T_RIDE1, A_T0 - 30)));
+      if (t < A_T1) return mix(tA0, tA1, bez(.45, 0, .3, 1)(prog(t, A_T0 + 30, A_T1)));
+      if (t < A_D0) return cub(arc(tA1, dA0, 0.3), GLIDE(prog(t, A_GO2, A_D0 - 40)));
+      if (t < A_D1) return mix(dA0, dA1, bez(.45, 0, .3, 1)(prog(t, A_D0 + 30, A_D1)));
+      if (t < A_E0) return cub(arc(dA1, eA, -0.2), GLIDE(prog(t, A_GO3, A_E0 - 60)));
+      if (t < SEAT0) return eA;
+      return cub(arc(eA, tipOf(seatA), 0.25), MOVE(prog(t, SEAT0, SEAT)));
+    };
+    const posK = (t) => {
+      if (t < T_RIDE1 + 80) return tipOf(rideK(t));
+      const in0 = tipOf(PINL);
+      if (t < K_R0) return cub(arc(in0, kR0, 0.15), GLIDE(prog(t, T_RIDE1 + 80, K_R0 - 30)));
+      if (t < K_R1) return mix(kR0, kR1, SWEEP(prog(t, K_R0, K_R1)));
+      if (t < K_S0) return cub(arc(kR1, kS0, 0.25), GLIDE(prog(t, K_GO2, K_S0 - 40)));
+      if (t < K_S1) return mix(kS0, kS1, SWEEP(prog(t, K_S0, K_S1)));
+      if (t < K_E0) return cub(arc(kS1, kE, -0.3), GLIDE(prog(t, K_GO3, K_E0 - 60)));
+      if (t < SEAT0 + 80) return kE;
+      return cub(arc(kE, tipOf(seatK), -0.2), MOVE(prog(t, SEAT0 + 80, SEAT + 80)));
+    };
+    [[posA, 0], [posK, 1]].forEach(([pos, i]) => {
+      if (!whoAnim[i]) return;
+      const held = (t) => (i === 0 ? (t > A_T0 && t < A_T1) || (t > A_D0 && t < A_D1) || (t > A_E0 && t < A_E1) : (t > K_R0 && t < K_R1) || (t > K_S0 && t < K_S1));
+      whoAnim[i].effect.setKeyframes(kf((t) => { const q = pos(t), d = held(t) || t > SEAT0 || t < T_RIDE1 + 100 ? [0, 0] : idle(i, t); return { transform: tr([q[0] + d[0], q[1] + d[1]]) }; }));
+      const ent = T_RIDE1 + i * 80, end = SEAT + i * 80;
+      // the pointer: only while they work on the poster
+      ptrAnim[i].effect.setKeyframes([{ offset: 0, opacity: 0, transform: 'scale(0.4)' }, { offset: ent / D, opacity: 0, transform: 'scale(0.4)', easing: SPR }, { offset: (ent + 260) / D, opacity: 1, transform: 'none' }, { offset: (end - 300) / D, opacity: 1, transform: 'none' }, { offset: (end - 80) / D, opacity: 0, transform: 'scale(0.6)' }, { offset: 1, opacity: 0, transform: 'scale(0.6)' }]);
+      // the face: seated small on its node, full size on the thread and at work, seated again on the poster with a little overshoot
+      avAnim[i].effect.setKeyframes([{ offset: 0, transform: `scale(${SEATK})` }, { offset: (T_RIDE0 + i * 80) / D, transform: `scale(${SEATK})`, easing: OUTE }, { offset: (T_PORT + 120 + i * 80) / D, transform: 'scale(1.08)', easing: 'ease-out' }, { offset: (T_RIDE1 + i * 80) / D, transform: 'none' },
+        { offset: (end - 260) / D, transform: 'none', easing: 'cubic-bezier(.4,0,.2,1)' }, { offset: (end - 40) / D, transform: `scale(${SEATK * 0.86})`, easing: SPR }, { offset: (end + 220) / D, transform: `scale(${SEATK})` }, { offset: 1, transform: `scale(${SEATK})` }]);
+    });
+    people.forEach((w) => { w.querySelector('.av').style.transformOrigin = '50% 50%'; });
+    // Ana's selection: around what she is setting, as she sets it
+    const tY = PAD - 0.2;
+    const ent = [[A_T0, A_T1, PAD - 0.5, tY - 0.3, Math.max(tw, draft.offsetWidth / u) + 1, tH + 0.5], [A_D0, A_D1, PAD - 0.5, iY - 0.35, iw + 1, 2.3], [A_E0, A_E1, VW - PAD - i2w - 0.5, iY - 0.35, i2w + 1, 2.3]];
+    selAnim.effect.setKeyframes(kf((t) => {
+      for (const [a, b, x, y, w, hh] of ent) {
+        if (t >= a + 20 && t < b + 420) { const o = t < a + 120 ? prog(t, a + 20, a + 120) : t > b + 220 ? 1 - prog(t, b + 220, b + 420) : 1; return { opacity: o.toFixed(3), left: x + 'cqw', top: y + 'cqw', width: w.toFixed(3) + 'cqw', height: hh + 'cqw' }; }
+      }
+      return { opacity: 0, left: '0cqw', top: '0cqw', width: '1cqw', height: '1cqw' };
+    }));
+  };
+  fit();
+  if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+})();
+</script>
+</body>
+</html>

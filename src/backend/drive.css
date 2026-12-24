@@ -1,0 +1,210 @@
+/* Drive nodes (DriveNode.jsx): files and folders listed as Finder lists
+   them, each row its kind, name, size and downloads, then its globe or
+   lock, Copy link and Download. */
+
+.n-drive .node-b {
+  padding: 0;
+  display: block;
+}
+.lv-drive {
+  position: relative;
+  border-top: var(--hair) solid var(--line);
+}
+.lv-drive-list {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 0;
+  scrollbar-width: thin;
+}
+
+/* ---------- a row ---------- */
+
+.lv-drive-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 6px 0 calc(6px + var(--d, 0) * 16px);
+}
+/* Where a folder's chevron is, so files and folders line up. */
+.lv-drive-sp {
+  flex: none;
+  width: 12px;
+}
+.lv-drive-row:hover {
+  background: var(--surface-2);
+}
+.lv-drive-row .icon-btn {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.lv-drive-row .icon-btn .i {
+  width: 14px;
+  height: 14px;
+}
+.lv-drive-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--fg-3);
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line);
+  outline-offset: calc(var(--hair) * -1);
+}
+.lv-drive-row:hover .lv-drive-ic {
+  background: var(--surface-3);
+}
+.lv-drive-ic .i {
+  width: 14px;
+  height: 14px;
+}
+.lv-drive-ic .spin {
+  width: 11px;
+  height: 11px;
+}
+.lv-drive-txt {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+  margin-left: 6px;
+}
+.lv-drive-name {
+  font-size: 13px;
+  color: var(--fg);
+}
+.lv-drive-meta {
+  font-size: 11.5px;
+  color: var(--fg-4);
+  font-variant-numeric: tabular-nums;
+}
+.lv-drive-gone .lv-drive-name {
+  color: var(--fg-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--fg-4);
+}
+.lv-drive-restore {
+  height: 26px;
+  font-size: 12px;
+  gap: 5px;
+}
+
+/* A folder: the whole row opens or closes it. */
+.lv-drive-fold {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  gap: 4px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lv-drive-chev {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--fg-4);
+}
+.lv-drive-dir .lv-drive-ic {
+  color: var(--fg-2);
+}
+
+/* A file on its way up. */
+.lv-drive-up .lv-drive-name {
+  color: var(--fg-3);
+}
+.lv-drive-bar {
+  display: block;
+  height: 3px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.lv-drive-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fg-3);
+  transition: width 0.2s;
+}
+
+/* ---------- empty, and files dragged over it ---------- */
+
+.lv-drive-empty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 10px;
+  padding: 22px 14px 18px;
+  border-radius: 10px;
+  border: var(--hair) dashed var(--line-3);
+  text-align: center;
+}
+.lv-drive-eic {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 4px;
+  border-radius: 9px;
+  color: var(--fg-3);
+  background: var(--surface-2);
+}
+.lv-drive-eic .i {
+  width: 16px;
+  height: 16px;
+}
+.lv-drive-empty b {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.lv-drive-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+.lv-drive-pick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.lv-drive-pick .btn {
+  height: 28px;
+  font-size: 12px;
+  gap: 6px;
+}
+.lv-drive-pick .btn .i {
+  width: 14px;
+  height: 14px;
+}
+.lv-drive-drop {
+  position: absolute;
+  inset: 6px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  border: 1.5px dashed var(--fg-3);
+  background: var(--raise);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-2);
+  pointer-events: none;
+}
+.lv-drive-drop .i {
+  width: 18px;
+  height: 18px;
+}

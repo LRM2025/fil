@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="1.00 click · 1.81 pop-soft · 3.05 ting">
+<title>Brand swap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+    --hair: 0.09cqw;
+    --shade: color-mix(in srgb, var(--bg) 70%, transparent);
+  }
+  :root[data-mode="light"] .stage { --shade: color-mix(in srgb, var(--ink) 9%, transparent); }
+  /* a dark and a light that hold in both modes (one scene is set dark, one light), and your colour, deep enough for light type */
+  .stage { --lo: var(--bg); --hi: var(--ink); --brand: oklch(from var(--accent) min(l, 0.56) clamp(0.12, calc(c * 1.3), 0.19) h); }
+  :root[data-mode="light"] .stage { --lo: var(--ink); --hi: var(--card); }
+  .ground { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; transform-origin: 50% 50%; }
+  .grid {
+    position: absolute; inset: -8cqw;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 15%, transparent) 0.1cqw, transparent 0.12cqw);
+    background-size: 2.2cqw 2.2cqw; background-position: 0.4cqw 0.6cqw;
+    -webkit-mask-image: radial-gradient(ellipse 62% 66% at 50% 50%, var(--ink) 30%, transparent 100%);
+    mask-image: radial-gradient(ellipse 62% 66% at 50% 50%, var(--ink) 30%, transparent 100%);
+  }
+  .src { display: none; }
+  .cam { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; transform-origin: 0 0; }
+  svg.threads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  svg.threads path { fill: none; stroke-linecap: round; }
+  svg.threads .t { stroke: color-mix(in srgb, var(--ink) 24%, transparent); stroke-width: 0.12; }
+  svg.threads .lit { stroke: var(--accent); stroke-width: 0.24; }
+  svg.threads .b { stroke-width: 0.8; }
+  svg.threads .g { stroke-width: 0.34; }
+
+  /* Fil's nodes. */
+  .node { position: absolute; border-radius: 0.9cqw; background: var(--card); box-shadow: 0 0 0 var(--hair) var(--line), 0 1.2cqw 2.6cqw -1cqw var(--shade); }
+  .nt {
+    height: 2.6cqw; display: flex; align-items: center; gap: 0.6cqw; padding: 0 0.95cqw;
+    font-family: var(--font-mono); font-size: 1.3cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); white-space: nowrap;
+  }
+  .nt .dots { position: relative; width: 0.66cqw; height: 0.66cqw; flex: none; }
+  .nt .dots i { position: absolute; inset: 0; border-radius: 50%; }
+  .nt .names { margin-left: auto; display: inline-grid; color: var(--muted); }
+  .nt .names span { grid-area: 1 / 1; text-align: right; }
+  .port { position: absolute; top: 50%; width: 0.56cqw; height: 0.56cqw; margin-top: -0.28cqw; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 0.12cqw color-mix(in srgb, var(--ink) 40%, transparent); }
+  .port.l { left: -0.28cqw; } .port.r { right: -0.28cqw; }
+  .node .hl { position: absolute; inset: -0.06cqw; border-radius: 0.95cqw; box-shadow: 0 0 0 0.14cqw var(--accent); opacity: 0; pointer-events: none; }
+
+  /* The brand node: its colours, and under them its type in the colour in use. */
+  .brand .chips { position: absolute; left: 0.95cqw; right: 0.95cqw; display: grid; }
+  .chip { position: relative; border-radius: 0.55cqw; background: var(--sc); box-shadow: inset 0 0 0 var(--hair) color-mix(in srgb, var(--ink) 14%, transparent); }
+  .chip span { font-style: normal; position: absolute; left: 0.75cqw; bottom: 0.55cqw; max-width: calc(100% - 1.5cqw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-text); font-size: 1.2cqw; font-weight: 550; letter-spacing: -0.005em; line-height: 1.1; }
+  .sel { position: absolute; left: 0; top: 0; border-radius: 0.8cqw; box-shadow: 0 0 0 0.16cqw var(--ink); }
+  .ripple { position: absolute; left: 0; top: 0; border-radius: 0.6cqw; box-shadow: 0 0 0 0.14cqw var(--accent); opacity: 0; }
+  .brand .aa { position: absolute; left: 0.95cqw; right: 0.95cqw; bottom: 0.95cqw; border-radius: 0.6cqw; overflow: hidden; }
+  .brand .aa i { position: absolute; inset: 0; font-style: normal; }
+  .brand .aa b { position: absolute; left: 8%; bottom: 7%; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); line-height: 0.9; }
+  .brand .aa u { position: absolute; right: 8%; top: 9%; width: 18%; aspect-ratio: 1; border-radius: 50%; }
+  .brand .ramp { position: absolute; left: 0.95cqw; right: 0.95cqw; bottom: 0.95cqw; display: flex; gap: 0.45cqw; }
+  .brand .ramp span { position: relative; flex: 1; border-radius: 0.4cqw; overflow: hidden; }
+  .brand .ramp i { position: absolute; inset: 0; }
+
+  /* A scene, drawn once per look. Its tones: --c the colour, --ink type on it, --bright the colour on a dark
+     page, --deep the colour on a light page, --sun its lightest, --band a step deeper. */
+  .scene .frame { position: absolute; left: 0.5cqw; right: 0.5cqw; bottom: 0.5cqw; top: 2.6cqw; border-radius: 0.5cqw; overflow: hidden; }
+  .sc { position: absolute; inset: 0; overflow: hidden; }
+  .sc .w { position: absolute; margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); line-height: 0.98; text-wrap: balance; }
+  .sc.title { background: var(--c); }
+  .sc.title .glow { position: absolute; left: 24%; width: 86%; top: -24%; height: 120%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--sun) 60%, transparent), transparent); }
+  .sc.title .sun { position: absolute; left: 54%; width: 34%; top: 20%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 50% 38%, var(--sun) 0%, color-mix(in srgb, var(--sun) 50%, var(--c)) 100%); }
+  .sc.title .band { position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: var(--band); box-shadow: 0 -0.12cqw 0 color-mix(in srgb, var(--sun) 80%, transparent); }
+  .sc.title .w { left: 7%; bottom: 9%; width: 86%; white-space: nowrap; color: var(--ink); }
+  .sc.stat { background: color-mix(in srgb, var(--c) 16%, var(--lo)); }
+  .sc.stat .w { left: 7%; top: 11%; width: 64%; color: var(--bright); }
+  .sc.stat svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 58%; overflow: visible; }
+  .sc.stat .ln { fill: none; stroke: var(--bright); stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; }
+  .sc.stat .gl { fill: none; stroke: color-mix(in srgb, var(--hi) 12%, transparent); stroke-width: 0.25; }
+  .sc.stat .dt { fill: var(--bright); }
+  :root[data-mode="light"] .sc.stat { background: color-mix(in srgb, var(--c) 9%, var(--hi)); }
+  :root[data-mode="light"] .sc.stat .w { color: var(--deep); }
+  :root[data-mode="light"] .sc.stat .ln { stroke: var(--deep); }
+  :root[data-mode="light"] .sc.stat .dt { fill: var(--deep); }
+  :root[data-mode="light"] .sc.stat .gl { stroke: color-mix(in srgb, var(--lo) 10%, transparent); }
+  .sc.quote { background: color-mix(in srgb, var(--c) 12%, var(--hi)); }
+  .sc.quote .q { position: absolute; left: 6%; top: 2%; font-family: var(--font-display); font-weight: var(--display-weight); line-height: 1; color: var(--deep); }
+  .sc.quote .w { left: 7%; top: 33%; width: 84%; color: var(--lo); }
+  .sc.quote .rule { position: absolute; left: 7%; bottom: 12%; width: 16%; height: 0.3cqw; border-radius: 1cqw; background: var(--deep); transform-origin: 0 50%; }
+  .sc.end { background: var(--band); }
+  .sc.end .glow { position: absolute; left: 6%; width: 88%; top: -34%; height: 116%; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); }
+  .sc.end .mark { position: absolute; left: 50%; top: 13%; width: 20%; aspect-ratio: 1; margin-left: -10%; border-radius: 24%; background: var(--ink); }
+  .sc.end .mark i { position: absolute; left: 24%; top: 24%; width: 52%; height: 52%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--sun), var(--c) 70%); }
+  .sc.end .w { left: 8%; right: 8%; top: 60%; text-align: center; color: var(--ink); white-space: nowrap; }
+
+  .cursor { position: absolute; left: 0; top: 0; width: 3.3cqw; height: 3.3cqw; z-index: 8; }
+  .cursor svg { width: 100%; height: 100%; overflow: visible; }
+  .cursor path { fill: var(--ink); stroke: var(--bg); stroke-width: 1.4; stroke-linejoin: round; }
+  /* The line, in two halves: the cause first, the effect as the last scene follows. */
+  .headline { position: absolute; left: 0; top: 0; margin: 0; width: 100cqw; height: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); line-height: 1.04; }
+  .headline .half { position: absolute; top: 0; white-space: nowrap; clip-path: inset(-0.2em -0.3em -0.28em -0.3em); }
+  .headline .rise { display: inline-block; position: relative; }
+  .headline .tint { position: absolute; left: 0; top: 0; color: var(--accent); }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="ground"><div class="grid"></div></div>
+  <p class="src" data-fil-text="scenes" data-fil-label="Scene words">Launch day · 3× faster · Shipped before lunch. · orbit.example</p>
+  <p class="src" data-fil-text="chips" data-fil-label="Colours">Amber · Rose · Sky · Iris</p>
+  <div class="cam">
+    <svg class="threads" viewBox="0 0 100 56.25" preserveAspectRatio="none"></svg>
+    <div class="node brand"><div class="nt"><span class="dots"></span><span>Brand</span><span class="names"></span></div>
+      <div class="chips"></div><div class="aa"></div><div class="ramp"></div><i class="port r"></i></div>
+    <div class="cursor"><svg viewBox="0 0 20 20"><path d="M3 2.2 16.4 9.6 10.2 11 7.6 17.2Z"/></svg></div>
+  </div>
+  <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Change the colour. Every scene follows.</h1>
+</main>
+<script>
+  // The whole film is on the canvas in its first colour. Your colour is clicked
+  // on the brand node: its type takes it, and a pulse leaves the swatch and runs
+  // the thread through the scenes in film order; each takes your colour as it
+  // arrives, and the second half of the line lands with the last.
+  (() => {
+    const D = 5000;
+    const stage = document.querySelector('.stage');
+    const cam = document.querySelector('.cam');
+    const ground = document.querySelector('.ground');
+    const svg = document.querySelector('svg.threads');
+    const brand = document.querySelector('.brand');
+    const h = document.querySelector('.headline');
+    const NS = 'http://www.w3.org/2000/svg';
+    // threads sit over the brand node (the pulse starts on its swatch) and under the scenes
+    cam.insertBefore(svg, brand.nextSibling);
+    const E_IN = 'cubic-bezier(.2,.8,.2,1)', E_MOVE = 'cubic-bezier(.65,0,.35,1)', E_SPRING = 'cubic-bezier(.3,1.4,.5,1)';
+    const list = (sel) => (document.querySelector(sel).textContent || '').split(' · ').map((s) => s.trim()).filter(Boolean);
+    const words = list('[data-fil-text="scenes"]');
+    if (!words.length) words.push('Launch day');
+    const names = list('[data-fil-text="chips"]');
+    while (names.length < 2) names.unshift(names.length ? 'Default' : 'Yours');
+    const m = words.length;
+    // the click, the selection arriving on your colour, the pulse leaving it
+    const T_PRESS = 1000, T_PICK = 1180, T_LEAVE = 1250;
+    // the colour reaches the scenes one after another, in film order, the last by about 3.2 s
+    const HOP0 = 560, A0 = T_LEAVE + HOP0;
+    // each hop a little quicker than the last: the change gathers pace down the film
+    const GAPS = Array.from({ length: Math.max(0, m - 1) }, (_, i) => Math.max(200, 520 * Math.pow(0.78, i)));
+    const GK = Math.min(1, 1300 / Math.max(1, GAPS.reduce((a, b) => a + b, 0)));
+    const arrAt = (i) => Math.round(A0 + GAPS.slice(0, i).reduce((a, b) => a + b, 0) * GK);
+
+    // ——— helpers for sampled motion ———
+    const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const STEP = 1000 / 30, times = [];
+    for (let t = 0; t < D; t += STEP) times.push(t);
+    times.push(D);
+    const kf = (fn) => times.map((t) => Object.assign({ offset: t / D }, fn(t)));
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const smooth = (t) => t * t * (3 - 2 * t);
+
+    // ——— looks: the colour it starts on and yours; the same scenes, only the colour changes ———
+    const L = (c, d) => `oklch(from ${c} clamp(0.12, calc(l + ${d}), 0.97) c h)`;
+    const look = (c, ink, light) => ({ c, ink, bright: light ? c : L(c, 0.2), deep: light ? L(c, -0.16) : c, sun: L(c, light ? 0.15 : 0.3), band: L(c, light ? -0.1 : -0.1) });
+    const first = look('var(--c1)', 'var(--lo)', true), own = look('var(--brand)', 'var(--hi)', false);
+
+    // ——— the brand node ———
+    const CUBE = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'color-mix(in srgb, var(--c1) 50%, var(--c3))', 'color-mix(in srgb, var(--c2) 50%, var(--c3))'];
+    const last = names.length - 1;
+    const dots = brand.querySelector('.dots'), namesEl = brand.querySelector('.names');
+    const aa = brand.querySelector('.aa');
+    const chipsEl = brand.querySelector('.chips');
+    const bPortEl = brand.querySelector('.port.r');
+    const chips = names.map((nm, i) => {
+      const c = document.createElement('i'); c.className = 'chip'; c.style.setProperty('--sc', i === last ? 'var(--brand)' : CUBE[i % CUBE.length]);
+      const t = document.createElement('span'); t.textContent = nm; t.style.color = i === last ? 'var(--hi)' : 'var(--lo)'; c.append(t);
+      chipsEl.append(c); return c;
+    });
+    const sel = document.createElement('i'); sel.className = 'sel'; chipsEl.append(sel);
+    const ripple = document.createElement('i'); ripple.className = 'ripple'; chipsEl.append(ripple);
+    // its type and the tones of its colour: the first colour, then yours flooding in from the swatch's corner
+    const sample = (c, ink, light) => {
+      const e = document.createElement('i');
+      e.style.background = `linear-gradient(160deg, ${L(c, 0.06)}, ${c} 55%, ${L(c, -0.07)})`;
+      e.innerHTML = `<b style="color: ${ink}">Aa</b><u style="background: ${L(c, light ? 0.15 : 0.3)}"></u>`;
+      aa.append(e); return e;
+    };
+    sample('var(--c1)', 'var(--lo)', true);
+    const aaOwn = sample('var(--brand)', 'var(--hi)', false);
+    aaOwn.animate([{ clipPath: 'circle(0% at 100% 0%)' }, { clipPath: 'circle(150% at 100% 0%)' }], { duration: 520, delay: T_PICK - 30, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+    const rampEl = brand.querySelector('.ramp');
+    const TONES = [0.26, 0.13, 0, -0.1, -0.2];
+    TONES.forEach((d, k) => {
+      const cell = document.createElement('span'); rampEl.append(cell);
+      const a1 = document.createElement('i'); a1.style.background = L('var(--c1)', d); cell.append(a1);
+      const a2 = document.createElement('i'); a2.style.background = L('var(--brand)', d + (d > 0 ? 0.06 : 0)); cell.append(a2);
+      a2.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)' }], { duration: 300, delay: T_PICK + 120 + k * 45, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+    });
+    { const d0 = document.createElement('i'); d0.style.background = CUBE[0]; dots.append(d0);
+      const d1 = document.createElement('i'); d1.style.background = 'var(--accent)'; dots.append(d1);
+      d1.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: T_PICK, fill: 'both' }); }
+    // the name of the colour in use: the first, then yours
+    [[names[0], -1, T_PICK], [names[last], T_PICK, 1e5]].forEach(([nm, a, b]) => {
+      const s = document.createElement('span'); s.textContent = nm; namesEl.append(s);
+      const k = [{ offset: 0, opacity: a < 0 ? 1 : 0 }];
+      if (a >= 0) k.push({ offset: (a + 60) / D, opacity: 0 }, { offset: (a + 280) / D, opacity: 1 });
+      if (b < D) k.push({ offset: (b - 80) / D, opacity: 1 }, { offset: (b + 60) / D, opacity: 0 });
+      k.push({ offset: 1, opacity: k[k.length - 1].opacity });
+      s.animate(k, { duration: D, fill: 'both' });
+    });
+
+    // ——— scenes: a title on the colour, a stat on a dark page, a quote on a light page, an end card ———
+    const KIND = (i) => (i === 0 ? 'title' : i === m - 1 && m > 1 ? 'end' : ['stat', 'quote'][(i - 1) % 2]);
+    const CHART = [[0, 29], [12, 26.5], [22, 27.5], [34, 20.5], [45, 22], [57, 14.5], [68, 16], [80, 8.5], [90, 9.5], [97, 4.5]];
+    let gid = 0;
+    const drawScene = (i, lk) => {
+      const kind = KIND(i);
+      const s = document.createElement('div'); s.className = 'sc ' + kind;
+      s.style.cssText = ['c', 'ink', 'bright', 'deep', 'sun', 'band'].map((k) => `--${k}: ${lk[k]}`).join('; ');
+      const w = document.createElement('h2'); w.className = 'w'; w.textContent = words[i];
+      if (kind === 'title') s.innerHTML = '<i class="glow"></i><i class="sun"></i><i class="band"></i>';
+      else if (kind === 'stat') {
+        const id = 'ch' + (gid++);
+        const pts = CHART.map((p) => p.join(' ')).join(' L');
+        const [ex, ey] = CHART[CHART.length - 1];
+        s.innerHTML = `<svg viewBox="0 0 100 33" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color: ${lk.bright}; stop-opacity: 0.45"/><stop offset="1" style="stop-color: ${lk.bright}; stop-opacity: 0"/></linearGradient></defs>`
+          + `<path class="gl" d="M0 12 H100 M0 22.5 H100"/><path class="ar" d="M${pts} L${ex} 33 L0 33 Z" fill="url(#${id})"/><path class="ln" d="M${pts}" pathLength="1"/>`
+          + `<ellipse class="dt" cx="${ex}" cy="${ey}" rx="1.25" ry="2.2"/></svg>`;
+      } else if (kind === 'quote') s.innerHTML = '<span class="q">“</span><i class="rule"></i>';
+      else s.innerHTML = '<i class="glow"></i><i class="mark"><i></i></i>';
+      s.append(w);
+      return s;
+    };
+    // the scene's own small motions, the same in both looks, so the colour passes through without a seam
+    const build = (S, t0) => {
+      const sun = S.querySelector('.sun'); if (sun) sun.animate([{ transform: 'translateY(40%)' }, { transform: 'none' }], { duration: 1100, delay: t0, easing: 'cubic-bezier(.25,.7,.3,1)', fill: 'both' });
+      const ln = S.querySelector('.ln'); if (ln) { ln.style.strokeDasharray = '1 1'; ln.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 900, delay: t0, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' }); }
+      const ar = S.querySelector('.ar'); if (ar) ar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: t0 + 250, fill: 'both' });
+      const dt = S.querySelector('.dt'); if (dt) dt.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: t0 + 820, fill: 'both' });
+      const q = S.querySelector('.q'); if (q) q.animate([{ transform: 'translateY(-14%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 600, delay: t0, easing: E_IN, fill: 'both' });
+      const ru = S.querySelector('.rule'); if (ru) ru.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 700, delay: t0 + 200, easing: E_IN, fill: 'both' });
+      const mk = S.querySelector('.mark'); if (mk) mk.animate([{ transform: 'scale(0.7) rotate(-10deg)' }, { transform: 'none' }], { duration: 760, delay: t0 + 60, easing: E_SPRING, fill: 'both' });
+    };
+    // and as your colour arrives, the scene answers, again the same in both looks
+    const answer = (S, t0) => {
+      const sun = S.querySelector('.sun'); if (sun) sun.animate([{ transform: 'none' }, { transform: 'translateY(-6%) scale(1.06)', offset: 0.4 }, { transform: 'none' }], { duration: 900, delay: t0, easing: 'cubic-bezier(.3,0,.3,1)' });
+      const g = S.querySelector('.glow'); if (g) g.animate([{ opacity: 1 }, { opacity: 0.55, offset: 0.25 }, { opacity: 1 }], { duration: 900, delay: t0, easing: 'cubic-bezier(.3,0,.3,1)' });
+      const ln = S.querySelector('svg'); if (ln) ln.animate([{ transform: 'none' }, { transform: 'translateY(-5%)', offset: 0.35 }, { transform: 'none' }], { duration: 700, delay: t0, easing: 'cubic-bezier(.3,0,.3,1)' });
+      const q = S.querySelector('.q'); if (q) q.animate([{ transform: 'none' }, { transform: 'translateY(-10%)', offset: 0.35 }, { transform: 'none' }], { duration: 600, delay: t0, easing: 'cubic-bezier(.3,0,.3,1)' });
+      const ru = S.querySelector('.rule'); if (ru) ru.animate([{ transform: 'none' }, { transform: 'scaleX(1.6)', offset: 0.4 }, { transform: 'none' }], { duration: 700, delay: t0 + 60, easing: 'cubic-bezier(.3,0,.3,1)' });
+      const mk = S.querySelector('.mark'); if (mk) mk.animate([{ transform: 'none' }, { transform: 'scale(1.1) rotate(4deg)', offset: 0.35 }, { transform: 'none' }], { duration: 700, delay: t0, easing: 'cubic-bezier(.3,0,.3,1)' });
+    };
+    const scenes = words.map((_, i) => {
+      const nd = document.createElement('div'); nd.className = 'node scene';
+      nd.innerHTML = `<div class="nt"><span class="dots"></span><span>Scene ${i + 1}</span></div><div class="frame"></div><i class="port l"></i><i class="port r"></i><i class="hl"></i>`;
+      cam.insertBefore(nd, document.querySelector('.cursor'));
+      const frame = nd.querySelector('.frame'), sd = nd.querySelector('.dots');
+      const B = drawScene(i, first); frame.append(B);
+      const Lr = drawScene(i, own); frame.append(Lr);
+      [B, Lr].forEach((S) => build(S, -320 + i * 80));
+      const d0 = document.createElement('i'); d0.style.background = CUBE[0]; sd.append(d0);
+      const d1 = document.createElement('i'); d1.style.background = 'var(--accent)'; sd.append(d1);
+      return {
+        nd, frame, B, L: Lr, i,
+        clip: Lr.animate([{ clipPath: 'circle(0px at 0% 50%)' }], { duration: 1, fill: 'both' }),
+        dot: d1.animate([{ opacity: 0 }], { duration: 1, fill: 'both' }),
+      };
+    });
+    const per = m <= 2 ? m : m <= 4 ? 2 : 3;
+
+    // ——— the line: two halves, the cause, then the effect ———
+    const full = h.textContent.trim().replace(/\s+/g, ' ');
+    let A = full, Bt = '';
+    { const s = /^(.+?[.!?;:])\s+(.+)$/.exec(full) || /^(.+?,)\s+(.+)$/.exec(full);
+      if (s) { A = s[1]; Bt = s[2]; } else { const ws = full.split(' '); const k = Math.ceil(ws.length / 2); A = ws.slice(0, k).join(' '); Bt = ws.slice(k).join(' '); } }
+    h.textContent = '';
+    const half = (txt, tint, byWord) => {
+      const o = document.createElement('span'); o.className = 'half';
+      const rs = (byWord ? txt.split(' ') : [txt]).map((wd, k, all) => {
+        const r = document.createElement('span'); r.className = 'rise'; r.textContent = wd; o.append(r);
+        if (k < all.length - 1) o.append(' ');
+        return r;
+      });
+      let tn = null;
+      if (tint) { tn = document.createElement('span'); tn.className = 'tint'; tn.textContent = txt; rs[0].append(tn); }
+      h.append(o);
+      return { o, r: rs[0], rs, tn };
+    };
+    const hA = half(A, true, false), hB = Bt ? half(Bt, false, true) : null;
+    // the first half rises as the shot opens; the second as the last scene takes your colour
+    hA.r.animate([{ transform: 'translateY(135%)' }, { transform: 'none' }], { duration: 760, delay: -240, easing: E_IN, fill: 'both' });
+    const riseB = hB ? hB.rs.map((r) => r.animate([{ transform: 'translateY(135%)' }], { duration: 1, fill: 'both' })) : null;
+    // your colour passes through the first half as the pulse leaves the swatch, and settles back to ink
+    {
+      const BAND = 34, t0 = T_LEAVE + 20, t1 = t0 + 700;
+      hA.tn.animate(kf((t) => {
+        const f = ease(clamp((t - t0) / (t1 - t0)));
+        const c = lerp(-BAND, 100 + BAND, f), Lf = Math.max(0, c - BAND / 2), R = Math.max(0, 100 - (c + BAND / 2));
+        return { clipPath: (t < t0 || t > t1 || Lf >= 100 || R >= 100) ? 'inset(0 100% 0 0)' : `inset(-30% ${R.toFixed(2)}% -30% ${Lf.toFixed(2)}%)` };
+      }), { duration: D, fill: 'both' });
+    }
+
+    const fitText = (e, max, lines, minF = 0.5) => {
+      let f = max;
+      for (let k = 0; k < 40; k++) {
+        e.style.fontSize = f + 'cqw';
+        const lh = parseFloat(getComputedStyle(e).lineHeight) || 1;
+        if (e.scrollHeight <= lh * (lines + 0.45) && e.scrollWidth <= e.clientWidth + 1) break;
+        if (f <= minF) break;
+        f *= 0.95;
+      }
+    };
+    const selAnim = sel.animate([{ opacity: 1 }], { duration: 1, fill: 'both' });
+    const cursor = document.querySelector('.cursor');
+    const curAnim = cursor.animate([{ opacity: 0 }], { duration: 1, fill: 'both' });
+    // the canvas settles in as the shot opens: everything is there, in the first colour
+    [brand, ...scenes.map((sc) => sc.nd)].forEach((nd, i) => nd.animate([{ translate: '0 0.8cqw' }, { translate: '0 0' }], { duration: 700, delay: -120 + i * 50, easing: E_IN, fill: 'backwards' }));
+    const ripAnim = ripple.animate([{ opacity: 0 }], { duration: 1, fill: 'both' });
+    const camAnim = cam.animate([{ transform: 'none' }], { duration: 1, fill: 'both' });
+    const groundAnim = ground.animate([{ transform: 'none' }], { duration: 1, fill: 'both' });
+
+    const fit = () => {
+      const S = stage.getBoundingClientRect();
+      const u = S.width / 100;
+      if (!(u > 0)) return;
+      // the canvas: the brand node on the left, the scenes in film order on the right, the line over both
+      const X0 = 8.5, X1 = 89.8, GX = 3.2, GY = 3.4, TOPH = 2.6, CT = 5.0, CB = 51.8, HG = 3.4, BGAP = 4.4;
+      const rows = Math.ceil(m / per);
+      // the line in two: the cause, and under it the effect; one size for both
+      const lines = hB ? 2 : 1;
+      let fs = 4.6;
+      const wA = () => hA.o.offsetWidth / u, wB = () => (hB ? hB.o.offsetWidth / u : 0);
+      for (let k = 0; k < 40; k++) { h.style.fontSize = fs + 'cqw'; if (Math.max(wA(), wB()) <= X1 - X0) break; fs *= 0.97; }
+      const HH = lines * fs * 1.04;
+      const nh = (w) => TOPH + (w - 1) * 9 / 16 + 0.5;
+      let cw = (54 - GX * (per - 1)) / per;
+      const maxGH = CB - CT - HH - HG;
+      if (rows * nh(cw) + (rows - 1) * GY > maxGH) cw = ((maxGH - (rows - 1) * GY) / rows - TOPH - 0.5) * 16 / 9 + 1;
+      const gw = per * cw + (per - 1) * GX, gh = rows * nh(cw) + (rows - 1) * GY;
+      const total = HH + HG + gh, top = 28.125 - total / 2;
+      const HY = top, gy = top + HH + HG, gx = X1 - gw;
+      hA.o.style.left = X0 + 'cqw'; hA.o.style.top = HY + 'cqw';
+      if (hB) { hB.o.style.left = X0 + 'cqw'; hB.o.style.top = (HY + fs * 1.04) + 'cqw'; }
+      const pos = scenes.map((sc, i) => {
+        const r = Math.floor(i / per), c = i % per;
+        const x = gx + c * (cw + GX), y = gy + r * (nh(cw) + GY);
+        Object.assign(sc.nd.style, { left: x + 'cqw', top: y + 'cqw', width: cw + 'cqw', height: nh(cw) + 'cqw' });
+        return { x, y, w: cw, h: nh(cw), r, c };
+      });
+      const fw = cw - 1;
+      scenes.forEach((sc) => sc.frame.querySelectorAll('.sc').forEach((s) => {
+        const w = s.querySelector('.w'), kind = s.classList[1];
+        const max = kind === 'title' ? fw * 0.13 : kind === 'stat' ? fw * 0.15 : kind === 'quote' ? fw * 0.125 : fw * 0.12;
+        // short words stay on one line, as big as fits; longer ones take two
+        if (kind === 'quote') fitText(w, max, 2);
+        else { fitText(w, max, 1); if ((kind === 'stat' || kind === 'title') && parseFloat(w.style.fontSize) < max * 0.74) { w.style.whiteSpace = 'normal'; fitText(w, max, 2); } }
+        // the title's band is as tall as its words need
+        const band = s.querySelector('.band'); if (band && s.offsetHeight) band.style.height = Math.max(36, (w.offsetHeight / s.offsetHeight) * 100 + 17) + '%';
+        const q = s.querySelector('.q'); if (q) q.style.fontSize = fw * 0.24 + 'cqw';
+      }));
+      // the brand node: as tall as the scenes, its colours on top, its type in the colour in use below
+      const BW = Math.max(16, gx - BGAP - X0), BH = gh;
+      Object.assign(brand.style, { left: X0 + 'cqw', top: gy + 'cqw', width: BW + 'cqw', height: BH + 'cqw' });
+      const nC = names.length, cols = nC <= 2 ? nC : nC <= 4 ? 2 : 3, rws = Math.ceil(nC / cols), CG = 0.7;
+      const inner = BW - 1.9, swW = (inner - CG * (cols - 1)) / cols, swH = Math.min(5.2, swW * 0.42, (BH * 0.42 - CG * (rws - 1)) / rws);
+      Object.assign(chipsEl.style, { gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: CG + 'cqw' });
+      chips.forEach((c) => { c.style.height = swH + 'cqw'; c.firstChild.style.fontSize = Math.min(1.2, swH * 0.3) + 'cqw'; });
+      const rowT = 2.6 + 0.35, gridH = rws * swH + (rws - 1) * CG;
+      chipsEl.style.top = rowT + 'cqw';
+      const at_ = (i) => ({ x: (i % cols) * (swW + CG), y: Math.floor(i / cols) * (swH + CG) });
+      const aaT = rowT + gridH + 0.8, rampH = Math.min(2.8, BH * 0.08), aaB = 0.95 + rampH + 0.6;
+      Object.assign(aa.style, { top: aaT + 'cqw', bottom: aaB + 'cqw' });
+      rampEl.style.height = rampH + 'cqw';
+      const aaW = BW - 1.9, aaH = BH - aaT - aaB;
+      aa.querySelectorAll('b').forEach((e) => (e.style.fontSize = Math.min(aaH * 0.62, aaW * 0.3) + 'cqw'));
+      const RG = 0.35;
+      Object.assign(sel.style, { width: (swW + RG * 2) + 'cqw', height: (swH + RG * 2) + 'cqw' });
+      Object.assign(ripple.style, { width: swW + 'cqw', height: swH + 'cqw' });
+      const pO = at_(last), p0 = at_(0);
+      const rowY = gy + rowT + pO.y + swH / 2;
+      bPortEl.style.top = (rowT + pO.y + swH / 2) + 'cqw';
+      const T = (p) => `translate(${p.x - RG}cqw, ${p.y - RG}cqw)`;
+      selAnim.effect.setKeyframes([
+        { offset: 0, transform: T(p0) },
+        { offset: (T_PRESS + 20) / D, transform: T(p0), easing: E_MOVE },
+        { offset: T_PICK / D, transform: T(pO) },
+        { offset: 1, transform: T(pO) },
+      ]);
+      selAnim.effect.updateTiming({ duration: D, fill: 'both' });
+      // a cursor comes to your colour and clicks it; the selection follows
+      { const px = X0 + 0.95 + pO.x + swW * 0.62, py = rowY + swH * 0.05, ms = (t) => t / D;
+        curAnim.effect.setKeyframes([
+          { offset: 0, transform: `translate(${px + 7}cqw, ${py + 11}cqw) scale(1)`, opacity: 1, easing: 'cubic-bezier(.4,0,.2,1)' },
+          { offset: ms(T_PRESS - 70), transform: `translate(${px}cqw, ${py}cqw) scale(1)`, opacity: 1 },
+          { offset: ms(T_PRESS), transform: `translate(${px}cqw, ${py}cqw) scale(0.82)`, opacity: 1 },
+          { offset: ms(T_PRESS + 150), transform: `translate(${px}cqw, ${py}cqw) scale(1)`, opacity: 1, easing: 'cubic-bezier(.4,0,.6,1)' },
+          { offset: ms(T_PRESS + 650), transform: `translate(${px + 2.5}cqw, ${py + 5}cqw) scale(1)`, opacity: 0 },
+          { offset: 1, transform: `translate(${px + 2.5}cqw, ${py + 5}cqw) scale(1)`, opacity: 0 },
+        ]);
+        curAnim.effect.updateTiming({ duration: D, fill: 'both' }); }
+      { const X = `translate(${pO.x}cqw, ${pO.y}cqw)`;
+        ripAnim.effect.setKeyframes([{ offset: 0, transform: X + ' scale(1)', opacity: 0 }, { offset: (T_PRESS - 10) / D, transform: X + ' scale(1)', opacity: 0 }, { offset: T_PRESS / D, transform: X + ' scale(1)', opacity: 0.9, easing: 'cubic-bezier(.2,.7,.3,1)' }, { offset: (T_PRESS + 600) / D, transform: X + ' scale(1.35, 1.7)', opacity: 0 }, { offset: 1, transform: X + ' scale(1.35, 1.7)', opacity: 0 }]);
+        ripAnim.effect.updateTiming({ duration: D, fill: 'both' }); }
+
+      // the thread: brand → the scenes in film order (to the next row through the gap between the rows)
+      svg.innerHTML = '';
+      const curve = (x0, y0, x1, y1) => { const d = Math.max(1.6, Math.abs(x1 - x0) * 0.5); return `C ${x0 + d} ${y0}, ${x1 - d} ${y1}, ${x1} ${y1}`; };
+      const bPort = [X0 + BW, rowY];
+      const chipX = X0 + 0.95 + pO.x + swW + RG, chipY = rowY;
+      const links = pos.map((p, i) => {
+        const inP = [p.x, p.y + p.h / 2];
+        if (i === 0) return { from: bPort, to: inP, i, first: true };
+        const q = pos[i - 1];
+        const out = [q.x + q.w, q.y + q.h / 2];
+        if (p.r === q.r) return { from: out, to: inP, i, d: `M${out[0]} ${out[1]} ` + curve(out[0], out[1], inP[0], inP[1]) };
+        const R1 = 1.2, xr = out[0] + R1 * 1.3, xl = inP[0] - R1 * 1.3, yc = (q.y + q.h + p.y) / 2;
+        const d = `M${out[0]} ${out[1]} C ${out[0] + R1} ${out[1]}, ${xr} ${out[1] + 0.2}, ${xr} ${out[1] + R1} L ${xr} ${yc - R1} C ${xr} ${yc - 0.2}, ${xr - 0.4} ${yc}, ${xr - R1} ${yc}`
+          + ` L ${xl + R1} ${yc} C ${xl + 0.4} ${yc}, ${xl} ${yc + 0.2}, ${xl} ${yc + R1} L ${xl} ${inP[1] - R1} C ${xl} ${inP[1] - 0.2}, ${inP[0] - R1} ${inP[1]}, ${inP[0]} ${inP[1]}`;
+        return { from: out, to: inP, i, d };
+      });
+      const mk = (d, cls, style) => { const e = document.createElementNS(NS, 'path'); e.setAttribute('d', d); e.setAttribute('class', cls); if (style) e.setAttribute('style', style); svg.append(e); return e; };
+      const pulse = (d, start, dur, ease_) => [['g', 0.09], ['b', 0.004]].forEach(([cls, len]) => {
+        const p = mk(d, cls, `stroke: ${cls === 'b' ? 'var(--ink)' : 'var(--accent)'}`);
+        p.setAttribute('pathLength', '1'); p.style.strokeDasharray = `${len} 2`;
+        const o0 = len, o1 = -1 + (len - 0.004);
+        p.animate([{ strokeDashoffset: o0, opacity: 0 }, { strokeDashoffset: o0 + (o1 - o0) * 0.02, opacity: 1, offset: 0.02 }, { strokeDashoffset: o0 + (o1 - o0) * 0.97, opacity: 1, offset: 0.97 }, { strokeDashoffset: o1, opacity: 0 }], { duration: dur, delay: start, easing: ease_, fill: 'both' });
+      });
+      const arr = links.map((l) => arrAt(l.i));
+      links.forEach((l) => {
+        const dThread = l.first ? `M${l.from[0]} ${l.from[1]} ` + curve(l.from[0], l.from[1], l.to[0], l.to[1]) : l.d;
+        const tb = mk(dThread, 't'); tb.setAttribute('pathLength', '1'); tb.style.strokeDasharray = '1 1';
+        tb.animate([{ strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0.99, opacity: 1, offset: 0.01 }, { strokeDashoffset: 0, opacity: 1 }], { duration: 420, delay: 120 + l.i * 70, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+        let start, dur, dRun = dThread;
+        if (l.first) { dur = HOP0; start = arr[0] - HOP0; dRun = `M${chipX} ${chipY} L${bPort[0]} ${bPort[1]} ` + curve(l.from[0], l.from[1], l.to[0], l.to[1]); }
+        else { start = arr[l.i - 1]; dur = arr[l.i] - start; }
+        const ez = 'cubic-bezier(.45,0,.55,1)';
+        const lit = mk(dRun, 'lit'); lit.setAttribute('pathLength', '1'); lit.style.strokeDasharray = '1 1';
+        lit.animate([{ strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0.99, opacity: 1, offset: 0.01 }, { strokeDashoffset: 0, opacity: 1 }], { duration: dur, delay: start, easing: ez, fill: 'both' });
+        pulse(dRun, start, dur, ez);
+      });
+      scenes.forEach((sc, i) => { sc.nd.querySelector('.port.r').style.display = i < m - 1 ? 'block' : 'none'; });
+      // each scene takes your colour from its left port as the pulse arrives: a crisp circle
+      let lastAt = 0;
+      scenes.forEach((sc, i) => {
+        const at = arr[i] - 30, WD = 330;
+        const Rr = Math.hypot(cw - 1, nh(cw) - 3.1) + 0.5;
+        sc.clip.effect.setKeyframes([{ clipPath: 'circle(0cqw at 0% 50%)' }, { clipPath: `circle(${Rr}cqw at 0% 50%)` }]);
+        sc.clip.effect.updateTiming({ duration: WD, delay: at, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+        // the scene answers as the colour lands: a small lift past full size, and a ring that settles
+        if (sc.lift) sc.lift.cancel();
+        sc.lift = sc.nd.animate([{ transform: 'none' }, { transform: 'scale(1.045)', offset: 0.3 }, { transform: 'scale(0.997)', offset: 0.7 }, { transform: 'none' }], { duration: 700, delay: at + 120, easing: 'cubic-bezier(.3,0,.3,1)' });
+        if (sc.glow) sc.glow.cancel();
+        sc.glow = sc.nd.querySelector('.hl').animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { opacity: 0 }], { duration: 900, delay: at + 60, easing: 'cubic-bezier(.3,0,.3,1)', fill: 'both' });
+        sc.dot.effect.setKeyframes([{ opacity: 0 }, { opacity: 1 }]);
+        sc.dot.effect.updateTiming({ duration: 160, delay: at, fill: 'both' });
+        if (!sc.answered) { sc.answered = true; [sc.B, sc.L].forEach((Sx) => answer(Sx, at + 80)); }
+        lastAt = Math.max(lastAt, at + WD);
+      });
+      // the effect lands word by word as the last scene takes your colour
+      if (riseB) riseB.forEach((a, k) => {
+        a.effect.setKeyframes([{ transform: 'translateY(135%)' }, { transform: 'none' }]);
+        a.effect.updateTiming({ duration: 620, delay: lastAt - 420 + k * 110, easing: E_IN, fill: 'both' });
+      });
+
+      // the camera: a little in on the brand node and the first scenes, widening the whole shot as the colour spreads
+      const s0 = 0.93, cxF = (X0 + X1) / 2;
+      const camAt = (t) => { const f = Math.sin(Math.PI / 2 * clamp(t / 4900)); return [lerp(s0, 1, f), cxF, 28.125]; };
+      camAnim.effect.setKeyframes(kf((t) => { const [s, cxx, cyy] = camAt(t); return { transform: `translate(${(cxx - cxx * s).toFixed(3)}cqw, ${(28.125 - cyy * s).toFixed(3)}cqw) scale(${s.toFixed(4)})` }; }));
+      camAnim.effect.updateTiming({ duration: D, fill: 'both' });
+      groundAnim.effect.setKeyframes(kf((t) => ({ transform: `scale(${(1 + (camAt(t)[0] - 1) * 0.4).toFixed(4)})` })));
+      groundAnim.effect.updateTiming({ duration: D, fill: 'both' });
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

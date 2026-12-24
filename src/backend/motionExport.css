@@ -1,0 +1,823 @@
+/* Export video (MotionExport.jsx): a file's full view's button, its
+   panel, and how far it's got while it's made. */
+/* The panel (a .menu.lv-panel, as tall as there's room for): its title
+   with its shape and format, the preview and tabs, a body that scrolls,
+   and a foot with its buttons that stays. */
+.mx-panel {
+  width: 300px;
+}
+.mx-b {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.mx-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 10px 14px;
+}
+.mx-h {
+  margin-right: auto;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mx-top {
+  display: grid;
+  flex: none;
+  gap: 4px;
+  padding: 0 14px;
+}
+.mx-body {
+  display: grid;
+  flex: 0 1 auto;
+  align-content: start;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.mx-foot {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  padding: 10px 14px 14px;
+  border-top: var(--hair) solid var(--line);
+}
+.mx-foot-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mx-sum {
+  overflow: hidden;
+  margin-left: auto;
+  padding-left: 4px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+/* A section's name with a small control at its far right. */
+.mx-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+}
+/* The tabs: Background, Frame, Motion. */
+.mx-tabs {
+  margin: 0 -14px;
+  padding: 0 8px;
+}
+.menu .mx-b .mx-tabs button,
+.menu .mx-b .mx-tabs button:hover {
+  display: block;
+  width: auto;
+  min-height: 0;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 0;
+  font-size: 12.5px;
+  background: none;
+}
+.menu .mx-b .mx-tabs button {
+  color: var(--fg-3);
+}
+.menu .mx-b .mx-tabs button:hover,
+.menu .mx-b .mx-tabs button[aria-selected='true'] {
+  color: var(--fg);
+}
+.mx-tabs button[aria-selected='true']::after {
+  left: 8px;
+  right: 8px;
+}
+/* A small dropdown (Pick): its icon, what's picked and a chevron. */
+.menu .mx-b button.mx-dd {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  min-height: 0;
+  height: 26px;
+  padding: 0 5px 0 7px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--fg-2);
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.menu .mx-b button.mx-dd:hover,
+.menu .mx-b button.mx-dd[aria-expanded='true'] {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.menu .mx-b button.mx-dd .i {
+  width: 14px;
+  height: 14px;
+  color: var(--fg-3);
+}
+.menu .mx-b button.mx-dd .mx-dd-chev {
+  width: 12px;
+  height: 12px;
+  color: var(--fg-4);
+}
+.menu .mx-b button.mx-dd-full {
+  display: flex;
+  width: 100%;
+  height: 32px;
+  gap: 8px;
+  padding: 0 8px 0 9px;
+  font-size: 12.5px;
+  color: var(--fg);
+}
+.mx-dd-full .mx-dd-l {
+  flex: 1;
+  text-align: left;
+}
+/* Its list, over the panel. */
+.mx-list {
+  position: fixed;
+  z-index: 5;
+  padding: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 11px;
+  background: var(--surface);
+  outline: var(--hair) solid var(--line-3);
+  outline-offset: calc(var(--hair) * -1);
+  box-shadow: var(--pop-shadow);
+  animation: pop 0.12s var(--ease);
+}
+.menu .mx-list button {
+  gap: 8px;
+  min-height: 30px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+}
+.mx-list-l {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.menu .mx-list button .mk {
+  margin-left: 0;
+  padding-left: 10px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.menu .mx-list button .ck {
+  margin-left: 2px;
+}
+.mx-list-ck {
+  flex: none;
+  width: 14px;
+  margin-left: 2px;
+}
+/* Icons: a shape's box, a frame's device (a phone beside it, or turned). */
+.mx-ratio,
+.mx-ic {
+  color: var(--fg-3);
+}
+.mx-ic {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  width: 22px;
+}
+.mx-ic .i {
+  width: 16px;
+  height: 16px;
+}
+.mx-ic.mx-ic-two .i {
+  width: 14px;
+  height: 14px;
+}
+.mx-ic.mx-ic-two .i.mx-ic-sub,
+.menu .mx-b button.mx-dd .mx-ic .i.mx-ic-sub {
+  width: 9px;
+  height: 9px;
+}
+.mx-ic-side .i {
+  transform: rotate(90deg);
+}
+.menu .mx-b button.mx-dd-full .mx-ic .i {
+  width: 15px;
+  height: 15px;
+}
+/* The browser's Light and Dark, small, beside the frame's name. */
+.mx-mini {
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+}
+.menu .mx-b .mx-mini button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  min-height: 0;
+  height: 20px;
+  padding: 0;
+  border-radius: 6px;
+}
+.menu .mx-b .mx-mini button .i {
+  width: 13px;
+  height: 13px;
+  color: currentColor;
+}
+.mx-row {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.mx-k {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.mx-v {
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+.mx-seg {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+}
+.mx-seg button {
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+.mx-pick {
+  width: 100%;
+  height: 30px;
+}
+.mx-speed {
+  margin: 2px 0 0;
+}
+.mx-b .btn {
+  justify-content: center;
+}
+/* Its buttons are buttons, not a menu's rows. */
+.mx-b .btn-primary,
+.mx-b .btn-primary:hover {
+  color: var(--btn-ink);
+  background: var(--btn);
+}
+.mx-b .btn-primary:hover {
+  background: var(--btn-hover);
+}
+.mx-b .btn:not(.btn-primary) {
+  color: var(--fg);
+}
+.mx-note {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+.mx-note .i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+}
+.mx-bad {
+  color: var(--warn, var(--fg-2));
+}
+/* While it's made: how far, and Stop. */
+.mx-busy {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  min-width: 220px;
+  padding: 0 2px 0 12px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-2);
+}
+.mx-busy-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--p);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  transition: width 0.2s linear;
+}
+.mx-busy-text {
+  position: relative;
+  flex: 1;
+  white-space: nowrap;
+}
+.mx-busy .icon-btn {
+  position: relative;
+}
+/* A page's panel: more to set, in tabs, one height whichever is open (as
+   tall as the window lets it be, to 880), so its foot never moves. */
+.mx-panel-page {
+  width: 348px;
+  height: min(880px, calc(100dvh - 16px));
+}
+.mx-panel-page .mx-b,
+.mx-panel-page .mx-body {
+  flex: 1 1 auto;
+}
+.mx-group {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: var(--hair) solid var(--line);
+}
+.mx-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.mx-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--fg);
+  cursor: pointer;
+}
+.mx-toggle > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.mx-toggle small {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--fg-3);
+}
+.mx-toggle .switch {
+  flex: none;
+}
+.mx-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.mx-two .btn {
+  min-width: 0;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+/* How it'll look: the frame as picked, with the page's picture. */
+.mx-preview {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.mx-preview canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.mx-preview {
+  cursor: zoom-in;
+}
+/* Hovered, the preview drawn large to the left of the panel (it's fixed in
+   the panel's own DOM, as its dropdowns are, so the panel stays open). */
+.mx-preview .mx-zoom {
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0c0c0e;
+  box-shadow:
+    0 0 0 var(--hair) rgba(255, 255, 255, 0.08),
+    0 24px 70px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  animation: mx-zoom-in 0.16s var(--ease, ease-out);
+}
+.mx-preview .mx-zoom canvas {
+  max-width: none;
+  border-radius: 0;
+}
+@keyframes mx-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mx-preview .mx-zoom {
+    animation: none;
+  }
+}
+/* Dim, beside the background's blur: its colour's swatch and how much. */
+.mx-dim {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.mx-dim .mx-fx-sw {
+  height: 20px;
+  border-radius: 5px;
+}
+/* The Window background's tile: the page blurred, its window sharp in
+   front; beside it, what it is. */
+.mx-window {
+  display: grid;
+  grid-template-columns: calc((100% - 16px) / 3) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.mx-window .mx-note {
+  margin: 0 0 18px;
+}
+.mx-win-pic {
+  position: relative;
+  overflow: hidden;
+  background: #1b1b1f;
+}
+.mx-win-blur {
+  position: absolute;
+  inset: -12%;
+  background-size: cover;
+  background-position: top center;
+  filter: blur(7px) saturate(1.2);
+}
+.mx-win-frame {
+  position: absolute;
+  inset: 22% 18% 16%;
+  border-radius: 3px;
+  background-color: #fff;
+  background-size: cover;
+  background-position: top center;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.25),
+    0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.mx-b {
+  min-width: 0;
+}
+.mx-panel-page .mx-b > * {
+  min-width: 0;
+}
+/* Backgrounds: the screen look's, a plain one, the page blurred, a colour. */
+.mx-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mx-sw {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 var(--hair) rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+.mx-sw[aria-pressed='true'],
+.mx-sw-pick.on {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+.mx-sw-none {
+  background: linear-gradient(135deg, #f3f3f5 50%, #e4e4e8 50%);
+}
+.mx-sw-blur {
+  background: radial-gradient(circle at 35% 35%, #c9d6ff, #f6d7e6 60%, #e8eaf0);
+  filter: saturate(0.9);
+}
+.mx-sw-pick {
+  overflow: hidden;
+  background: conic-gradient(
+    #ff6b6b,
+    #ffd93d,
+    #6bcb77,
+    #4d96ff,
+    #b06bff,
+    #ff6b6b
+  );
+}
+.mx-sw-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+/* (Not a menu's rows, as its other buttons are: .menu button.) */
+.menu .mx-b button.mx-sw,
+.menu .mx-b label.mx-sw {
+  display: block;
+  flex: none;
+  width: 24px;
+  min-height: 0;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  gap: 0;
+}
+.menu .mx-b .mx-sw-none,
+.menu .mx-b .mx-sw-none:hover {
+  background: linear-gradient(135deg, #f3f3f5 50%, #e4e4e8 50%);
+}
+.menu .mx-b .mx-sw-blur,
+.menu .mx-b .mx-sw-blur:hover {
+  background: radial-gradient(circle at 35% 35%, #c9d6ff, #f6d7e6 60%, #e8eaf0);
+}
+.menu .mx-b button.switch {
+  display: block;
+  flex: none;
+  width: 30px;
+  min-height: 0;
+  height: 18px;
+  padding: 0;
+  border-radius: 9px;
+  background: var(--surface-3);
+}
+.menu .mx-b button.switch[aria-checked='true'],
+.menu .mx-b button.switch[aria-checked='true']:hover {
+  background: var(--accent);
+}
+/* Wallpapers: a tile and its name, three a row
+   (room round each for the picked one's ring). */
+/* A row of pictures (Strip): three showing, the rest scrolled to, its
+   arrows at the right of its name. Padded so the picked one's ring isn't
+   cut off by the scroll. */
+.mx-walls {
+  --gap: 8px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 2 * var(--gap)) / 3);
+  gap: var(--gap);
+  margin: -3px;
+  padding: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 3px;
+  scrollbar-width: none;
+}
+.mx-walls::-webkit-scrollbar {
+  display: none;
+}
+.mx-walls > .mx-wall {
+  scroll-snap-align: start;
+}
+.mx-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.mx-strip-head > .mx-k {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mx-strip-go {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.menu .mx-b button.mx-arrow {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  min-width: 0;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg-2);
+}
+.menu .mx-b button.mx-arrow:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+.menu .mx-b button.mx-arrow:disabled {
+  opacity: 0.35;
+}
+.mx-arrow .icon {
+  width: 14px;
+  height: 14px;
+}
+.menu .mx-b button.mx-wall,
+.menu .mx-b button.mx-wall:hover {
+  display: grid;
+  gap: 5px;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  color: var(--fg-2);
+}
+.mx-wall-pic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 7px;
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 var(--hair) rgba(0, 0, 0, 0.12);
+}
+.mx-wall[aria-pressed='true'] .mx-wall-pic {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+.mx-wall-name {
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mx-wall[aria-pressed='true'] .mx-wall-name {
+  color: var(--fg);
+}
+/* A picture or video of the person's as the background; the library. */
+.mx-wall-own {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+}
+.mx-wall-own video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mx-wall-own .icon {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
+.mx-wall-more {
+  display: grid;
+  place-items: center;
+  color: var(--fg-2);
+}
+/* Padding and Inset side by side. */
+.mx-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+/* A GIF's buttons: Save to canvas alone (a GIF is a picture, not a video
+   to edit). */
+.mx-two.mx-one {
+  grid-template-columns: 1fr;
+}
+/* A drop shadow, as Figma's Effects panel sets one: X and Y, blur and
+   spread (each dragged sideways on its name), then its colour and how much. */
+.mx-fx-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.mx-num {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  outline: var(--hair) solid transparent;
+  outline-offset: calc(var(--hair) * -1);
+  font-size: 12px;
+}
+.mx-num:hover {
+  outline-color: var(--line-2);
+}
+/* (Its edge while its field is typed in, never for a pointer's click.) */
+.mx-num:has(input:focus) {
+  outline: 1px solid var(--accent);
+}
+.mx-num-k {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 26px;
+  height: 100%;
+  font-size: 11.5px;
+  color: var(--fg-3);
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+}
+.mx-num-k:empty {
+  min-width: 8px;
+  cursor: text;
+}
+.mx-num-k .i {
+  width: 14px;
+  height: 14px;
+}
+.mx-num input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.mx-num-u {
+  padding-right: 8px;
+  color: var(--fg-3);
+}
+.mx-fx-color {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 78px;
+  align-items: center;
+  gap: 6px;
+}
+.mx-fx-sw {
+  position: relative;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 6px;
+  background:
+    linear-gradient(
+      90deg,
+      var(--c) 50%,
+      color-mix(in srgb, var(--c) calc(var(--a) * 100%), transparent) 50%
+    ),
+    repeating-conic-gradient(#d9d9de 0 25%, #fff 0 50%) 0 0 / 8px 8px;
+  box-shadow: inset 0 0 0 var(--hair) rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+}
+.mx-fx-sw input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.mx-fx-hex {
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font: inherit;
+  font-size: 12px;
+  color: var(--fg);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.mx-fx-hex:hover {
+  box-shadow: inset 0 0 0 var(--hair) var(--line-2);
+}
+.mx-fx-hex:focus {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}

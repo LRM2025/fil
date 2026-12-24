@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.50 click · 2.06 ting · 2.62 pop-soft · 3.66 sparkle">
+<title>Publish</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --live: #5fd38d;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+    --live: #1fa45a;
+  }
+  .stage {
+    --shade: color-mix(in srgb, var(--bg) 75%, transparent);
+    --dots: color-mix(in srgb, var(--ink) 12%, transparent);
+    --on-mark: var(--bg);
+  }
+  :root[data-mode="light"] .stage {
+    --shade: color-mix(in srgb, var(--ink) 9%, transparent);
+    --dots: color-mix(in srgb, var(--ink) 16%, transparent);
+    --on-mark: var(--card);
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .src { display: none; }
+  .cam { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; transform-origin: 0 0; }
+  .grid {
+    position: absolute; inset: -40cqw;
+    background-image: radial-gradient(circle at center, var(--dots) 0.09cqw, transparent 0.11cqw);
+    background-size: 2.4cqw 2.4cqw; background-position: 1.2cqw 1.2cqw;
+  }
+  svg.wires { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; z-index: 3; pointer-events: none; }
+  .thread { fill: none; stroke: var(--accent); stroke-width: 0.2; stroke-linecap: round; }
+  .spoke { fill: none; stroke-width: 0.18; stroke-linecap: round; }
+
+  /* the page node */
+  .node {
+    position: absolute; box-sizing: border-box; z-index: 2;
+    background: var(--card); border: 0.08cqw solid var(--line); border-radius: 1.1cqw;
+    box-shadow: 0 0.8cqw 2cqw var(--shade);
+  }
+  .nt {
+    position: relative; display: flex; align-items: center; gap: 0.75cqw; height: 3.8cqw; padding: 0 0.7cqw 0 1.3cqw;
+    font-family: var(--font-mono); font-size: 1.2cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); white-space: nowrap;
+  }
+  .nt .dot { width: 0.8cqw; height: 0.8cqw; border-radius: 50%; background: var(--c3); flex: none; }
+  .nt .nm { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .btn {
+    position: absolute; right: 0.7cqw; top: 0.6cqw; height: 2.6cqw; border-radius: 1.3cqw;
+    background: var(--accent); color: var(--accent-ink);
+    font-family: var(--font-text); font-size: 1.2cqw; font-weight: 600; letter-spacing: -0.005em; text-transform: none;
+  }
+  .btn .lab { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0.5cqw; white-space: nowrap; }
+  .btn .ic { position: relative; width: 1.1cqw; height: 1.1cqw; flex: none; }
+  .btn .ic svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .btn .ic path { fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+  .btn .clipw { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+  .btn .rip { position: absolute; left: 0; top: 0; width: 6cqw; height: 6cqw; margin: -3cqw 0 0 -3cqw; border-radius: 50%; background: color-mix(in srgb, var(--accent-ink) 22%, transparent); opacity: 0; }
+  .halo { position: absolute; z-index: 1; border-radius: 1.6cqw; box-shadow: 0 0 0 0.16cqw var(--accent), 0 0 1.4cqw 0.2cqw color-mix(in srgb, var(--accent) 45%, transparent); opacity: 0; pointer-events: none; }
+  .btn .probe { position: absolute; visibility: hidden; white-space: nowrap; }
+  .preview { position: relative; margin: 0 0.7cqw 0.7cqw; border-radius: 0.65cqw; overflow: hidden; background: color-mix(in srgb, var(--ink) 3%, var(--card)); box-shadow: inset 0 0 0 0.08cqw var(--line); }
+  .port { position: absolute; width: 1.1cqw; height: 1.1cqw; margin: -0.55cqw 0 0 -0.55cqw; box-sizing: border-box; border-radius: 50%;
+    background: var(--card); border: 0.12cqw solid color-mix(in srgb, var(--ink) 34%, transparent); z-index: 4; }
+  .port i { position: absolute; inset: -0.12cqw; border-radius: 50%; background: var(--accent); opacity: 0; }
+
+  /* the page itself, drawn at its own size and set into the node */
+  .site { position: absolute; left: 0; top: 0; width: 31.6cqw; height: 19.4cqw; transform-origin: 0 0; color: var(--ink); }
+  .site .nav { position: absolute; left: 1.4cqw; right: 1.4cqw; top: 0.9cqw; display: flex; align-items: center; gap: 1.3cqw; font-size: 0.92cqw; color: color-mix(in srgb, var(--ink) 55%, transparent); white-space: nowrap; }
+  .site .nav { gap: 1.2cqw; }
+  .site .logo { display: flex; align-items: center; gap: 0.6cqw; margin-right: auto; font-weight: 600; font-size: 1.6cqw; letter-spacing: -0.01em; color: var(--ink); }
+  .site .logo i { width: 1.4cqw; height: 1.4cqw; border-radius: 50%; box-shadow: inset 0 0 0 0.24cqw var(--ink); position: relative; }
+  .site .logo i::after { content: ''; position: absolute; left: 0.45cqw; top: 0.45cqw; width: 0.5cqw; height: 0.5cqw; border-radius: 50%; background: var(--c1); }
+  .site .nav .cta { position: static; height: 2.3cqw; padding: 0 1.1cqw; border-radius: 1.15cqw; font-size: 1.05cqw; }
+  .site .copy .hh { position: static; width: 100%; font-size: 1.75cqw; margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); line-height: 1.04; text-wrap: balance; color: color-mix(in srgb, var(--ink) 72%, transparent); }
+  .site .cta { position: absolute; left: 1.4cqw; display: inline-flex; align-items: center; height: 1.7cqw; padding: 0 0.85cqw; border-radius: 0.85cqw; background: var(--accent); color: var(--accent-ink); font-size: 0.9cqw; font-weight: 600; white-space: nowrap; }
+  .site .nav .nl { width: 2.4cqw; height: 0.5cqw; border-radius: 0.25cqw; background: color-mix(in srgb, var(--ink) 26%, transparent); }
+  .site .copy { position: absolute; left: 1.4cqw; top: 6cqw; width: 40%; display: flex; flex-direction: column; gap: 0.75cqw; }
+  .site .copy .tl { height: 1.7cqw; width: 100%; border-radius: 0.4cqw; background: color-mix(in srgb, var(--ink) 78%, transparent); }
+  .site .copy .tl.s { width: 72%; }
+  .site .copy .sl { height: 0.7cqw; width: 86%; margin-top: 0.5cqw; border-radius: 0.35cqw; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  .site .sched { position: absolute; left: 46%; right: 1.4cqw; top: 4.8cqw; bottom: 1.4cqw; background: color-mix(in srgb, var(--accent) 10%, var(--card)); border-radius: 0.55cqw; background: var(--card); box-shadow: 0 0 0 0.08cqw var(--line), 0 0.5cqw 1.2cqw var(--shade); overflow: hidden; }
+  .site .sched .days { position: absolute; left: 4.6cqw; right: 0.8cqw; top: 0.7cqw; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.62cqw; color: var(--muted); }
+  .site .sched .row { position: absolute; left: 0.8cqw; right: 0.8cqw; height: 1.5cqw; display: flex; align-items: center; }
+  .site .sched .row span { width: 3.8cqw; font-size: 1.05cqw; font-weight: 500; color: color-mix(in srgb, var(--ink) 75%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .site .sched .row b { position: absolute; height: 1.7cqw; border-radius: 0.85cqw; }
+  .site .sched .today { position: absolute; top: 1.1cqw; bottom: 0.6cqw; width: 0.1cqw; background: var(--accent); }
+  .site .sched .today::before { content: ''; position: absolute; left: -0.22cqw; top: -0.2cqw; width: 0.54cqw; height: 0.54cqw; border-radius: 50%; background: var(--accent); }
+
+  /* the link */
+  .pill { position: absolute; left: 0; top: 0; z-index: 2; box-sizing: border-box; display: flex; align-items: center; gap: 1.2cqw; padding: 0 2.3cqw; white-space: nowrap; background: var(--card); }
+  .pshade { position: absolute; z-index: 1; box-shadow: 0 0.8cqw 2.2cqw var(--shade); }
+  .pill .live { position: relative; width: 1.3cqw; height: 1.3cqw; flex: none; }
+  .pill .live i { position: absolute; inset: 0; border-radius: 50%; background: var(--live); }
+  .pill .live s { position: absolute; inset: 0; border-radius: 50%; background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .pill .live b { position: absolute; inset: 0; border-radius: 50%; border: 0.14cqw solid var(--live); opacity: 0; }
+  .pill .status { font-family: var(--font-mono); font-size: 1.3cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--live); }
+  .pill .sep { width: 0.09cqw; height: 2.8cqw; background: color-mix(in srgb, var(--ink) 18%, transparent); flex: none; }
+  .pill .addr { display: inline-block; font-family: var(--font-text); font-weight: 500; letter-spacing: -0.012em; color: var(--ink); }
+  .pill .addr em { font-style: normal; color: var(--muted); }
+  .pill .go { width: 1.9cqw; height: 1.9cqw; flex: none; overflow: visible; }
+  .pill .go path { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* the people it reaches */
+  .who { position: absolute; left: 0; top: 0; z-index: 5; height: 4.6cqw; margin-top: -2.3cqw; box-sizing: border-box; border-radius: 2.3cqw;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 0.2cqw var(--bg);
+    font-family: var(--font-text); font-weight: 650; font-size: 1.9cqw; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; font-style: normal; }
+  .who.c, .who.n { gap: 0.85cqw; padding: 0 1.5cqw 0 1.3cqw; background: var(--card); color: var(--ink); font-weight: 550; letter-spacing: -0.005em;
+    box-shadow: 0 0 0 0.2cqw var(--bg), inset 0 0 0 0.09cqw color-mix(in srgb, var(--ink) 22%, transparent), 0 0.6cqw 1.4cqw var(--shade); }
+  .who.n { padding: 0 1.2cqw; color: var(--muted); }
+  .who .pt { position: absolute; left: -0.75cqw; top: 50%; width: 1cqw; height: 1cqw; margin: -0.5cqw 0 0 -0.5cqw; box-sizing: border-box; border-radius: 50%; background: var(--card); border: 0.12cqw solid color-mix(in srgb, var(--accent) 80%, transparent); }
+  .who .ld { position: relative; width: 1.15cqw; height: 1.15cqw; border-radius: 50%; flex: none; background: color-mix(in srgb, var(--ink) 28%, transparent); }
+  .who .ld i { position: absolute; inset: 0; border-radius: 50%; background: var(--live); }
+  .who .ol { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 0.16cqw var(--live); opacity: 0; }
+  .who b { position: absolute; inset: -0.2cqw; border-radius: inherit; border: 0.14cqw solid var(--live); opacity: 0; }
+
+  .cursor { position: absolute; left: 0; top: 0; z-index: 9; }
+  .cursor svg { position: absolute; left: -0.3cqw; top: -0.26cqw; width: 2.4cqw; height: 2.4cqw; overflow: visible; filter: drop-shadow(0 0.25cqw 0.45cqw var(--shade)); }
+  .cursor path { fill: var(--ink); stroke: var(--bg); stroke-width: 1.4; stroke-linejoin: round; }
+
+  .headline {
+    position: absolute; margin: 0; text-align: left; text-wrap: balance; z-index: 6;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); line-height: 1.02;
+  }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.2em -0.3em -0.28em -0.2em); }
+  .headline .wi { display: inline-block; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam">
+    <div class="grid"></div>
+    <div class="node">
+      <div class="nt"><i class="dot"></i><span class="nm" data-fil-text="node" data-fil-label="Page node">Page</span>
+        <span class="btn"><span class="clipw"><span class="lab l1"><span class="ic"><svg class="up" viewBox="0 0 20 20"><path d="M10 15.5V4.5M5.2 9.2 10 4.4l4.8 4.8"/></svg><svg class="spin" viewBox="0 0 20 20"><path d="M10 3.2a6.8 6.8 0 1 1-6.8 6.8"/></svg></span><span data-fil-text="button" data-fil-label="Button">Publish</span></span><span class="lab l2"><span class="ic"><svg viewBox="0 0 20 20"><path d="M4.4 10.6 8.4 14.4 15.8 5.8"/></svg></span><span data-fil-text="done" data-fil-label="Button once published">Published</span></span><i class="rip"></i></span></span>
+      </div>
+      <div class="preview"><div class="site"></div></div>
+      <i class="port out"><i></i></i>
+    </div>
+    <i class="halo"></i>
+    <div class="pshade"></div>
+    <div class="pill"><span class="live"><s></s><i></i><b></b></span><span class="status" data-fil-text="status" data-fil-label="Status">Live</span><i class="sep"></i><span class="addr" data-fil-text="address" data-fil-label="Address">orbit.example</span><svg class="go" viewBox="0 0 20 20"><path d="M6.5 13.5 13.5 6.5M7.8 6.5h5.7v5.7"/></svg></div>
+    <svg class="wires" viewBox="0 0 100 56.25" preserveAspectRatio="none"></svg>
+    <i class="port pl"><i></i></i><i class="port pr"><i></i></i>
+    <div class="cursor"><svg viewBox="0 0 20 20"><path d="M1.5 1.3 L18.4 7.6 L10.9 10.4 L7.9 18.2 Z"/></svg></div>
+  </div>
+  <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">It’s live the moment you publish.</h1>
+  <p class="src" data-fil-text="visitors" data-fil-label="Visitors">Lisbon · Osaka · Austin</p>
+  <p class="src" data-fil-text="more" data-fil-label="More visitors">+24</p>
+  <p class="src" data-fil-text="tagline" data-fil-label="Site line">Every launch, on schedule.</p>
+  <p class="src" data-fil-text="cta" data-fil-label="Site button">Start free</p>
+</main>
+<script>
+(() => {
+  const D = 5000;
+  const $ = (s, r = document) => r.querySelector(s);
+  const stage = $('.stage'), cam = $('.cam'), svg = $('svg.wires');
+  const NS = 'http://www.w3.org/2000/svg';
+
+  // ——— easing, curves, sampling ———
+  const bez = (x1, y1, x2, y2) => {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+    const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const fx = (t) => ((ax * t + bx) * t + cx) * t, fy = (t) => ((ay * t + by) * t + cy) * t;
+    const dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+    return (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let t = x;
+      for (let i = 0; i < 10; i++) { const e = fx(t) - x, d = dx(t); if (Math.abs(e) < 1e-7 || !d) break; t -= e / d; }
+      return fy(Math.min(1, Math.max(0, t)));
+    };
+  };
+  const MOVE = bez(.65, 0, .35, 1), OUT = bez(.2, .8, .2, 1), CAMB = bez(.42, 0, .22, 1), WRITE = bez(.4, 0, .3, 1), SPOKE = bez(.3, 0, .2, 1);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const prog = (t, a, b) => clamp((t - a) / (b - a));
+  const cub = (p, t) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]); };
+  const measured = (P) => {
+    const N = 160, pts = [], acc = [0];
+    for (let i = 0; i <= N; i++) pts.push(cub(P, i / N));
+    for (let i = 1; i <= N; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = acc[N];
+    return (s) => { const l = clamp(s) * L; let i = 1; while (i < N && acc[i] < l) i++; const k = (l - acc[i - 1]) / ((acc[i] - acc[i - 1]) || 1); return mix(pts[i - 1], pts[i], k); };
+  };
+  const STEP = 1000 / 60, times = [];
+  for (let t = 0; t < D; t += STEP) times.push(t);
+  times.push(D);
+  const kf = (fn) => times.map((t) => Object.assign({ offset: t / D }, fn(t)));
+  const anim = (el, frames, o = {}) => el.animate(frames, Object.assign({ duration: D, fill: 'both', easing: 'linear' }, o));
+  const strip = (k) => { const o = Object.assign({}, k); delete o.t; delete o.e; return o; };
+  const at = (el, keys) => anim(el, [
+    Object.assign({ offset: 0 }, strip(keys[0])),
+    ...keys.map((k) => Object.assign({ offset: clamp(k.t / D) }, strip(k), k.e ? { easing: k.e } : {})),
+    Object.assign({ offset: 1 }, strip(keys[keys.length - 1])),
+  ]);
+  const OUTE = 'cubic-bezier(.2,.8,.2,1)', SPR = 'cubic-bezier(.3,1.4,.5,1)';
+  const d3 = (P) => `M${P[0].join(' ')} C${P[1].join(' ')} ${P[2].join(' ')} ${P[3].join(' ')}`;
+  const pathEl = (cls) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('class', cls); p.setAttribute('pathLength', '1'); p.style.strokeDasharray = '1 2'; svg.append(p); return p; };
+  const dash = (f) => ({ strokeDashoffset: (1 - f).toFixed(4), opacity: f > 0.0005 ? 1 : 0 });
+  const ring = (el, ts, peak = 0.9, grow = 2.2) => {
+    const keys = [{ t: 0, opacity: 0, transform: 'scale(1)' }];
+    ts.forEach((t, i) => { const d = Math.min(640, (ts[i + 1] ?? 1e9) - t - 20, D - t); keys.push({ t: t - 1, opacity: 0, transform: 'scale(1)' }, { t, opacity: peak, transform: 'scale(1)', e: OUTE }, { t: t + d, opacity: 0, transform: `scale(${(1 + (grow - 1) * d / 640).toFixed(2)})` }); });
+    at(el, keys);
+  };
+
+  // ——— words ———
+  const txt = (k) => ($(`[data-fil-text="${k}"]`).textContent || '').trim();
+  const items = (k) => txt(k).split(' · ').map((s) => s.trim()).filter(Boolean);
+  const addr = $('.pill .addr');
+  const address = addr.textContent.trim();
+  const cut = address.search(/[./]/);
+  addr.textContent = '';
+  const a1 = document.createElement('span'); a1.textContent = cut > 0 ? address.slice(0, cut) : address;
+  const a2 = document.createElement('em'); a2.textContent = cut > 0 ? address.slice(cut) : '';
+  addr.append(a1, a2);
+  const label = (cut > 0 ? address.slice(0, cut) : address).replace(/^\w/, (c) => c.toUpperCase());
+
+  // ——— the page, drawn small ———
+  const site = $('.site');
+  site.innerHTML = `<div class="nav"><span class="logo"><i></i><span></span></span><i class="nl"></i><i class="nl"></i><span class="cta"></span></div>
+    <div class="copy"><h2 class="hh"></h2></div>
+    <div class="sched"><i class="today"></i></div>`;
+  $('.logo span', site).textContent = label;
+  $('.hh', site).textContent = txt('tagline');
+
+  $('.cta', site).textContent = txt('cta');
+  const rows = ['', '', ''];
+  const RC = ['color-mix(in srgb, var(--accent) 85%, transparent)', 'color-mix(in srgb, var(--accent) 55%, transparent)', 'color-mix(in srgb, var(--accent) 35%, transparent)', 'color-mix(in srgb, var(--accent) 70%, transparent)'];
+  const BARS = [[0.02, 0.38], [0.3, 0.64], [0.58, 0.96], [0.12, 0.5]];
+  const rowEls = rows.map((t, i) => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<span></span><b></b>'; r.querySelector('span').textContent = t; r.querySelector('b').style.background = RC[i]; $('.sched', site).append(r); return r; });
+
+  // ——— the people it reaches: three by name, then the rest as a count ———
+  const people = items('visitors').slice(0, 3);
+  const more = txt('more');
+  // where people are opening it from: a chip each, its dot going live when Live reaches it
+  const whoEls = people.map((nm) => { const e = document.createElement('i'); e.className = 'who c'; e.innerHTML = '<b></b><i class="pt"></i><span class="ld"><i></i></span><span></span><i class="ol"></i>'; e.querySelector('span:not(.ld)').textContent = nm; cam.append(e); return e; });
+  if (more) { const e = document.createElement('i'); e.className = 'who n'; e.innerHTML = '<b></b><i class="pt"></i><span></span><i class="ol"></i>'; e.querySelector('span').textContent = more; cam.append(e); whoEls.push(e); }
+  const NW = whoEls.length;
+
+  // ——— the layout (cqw, the canvas at rest: the final frame) ———
+  const NODE = { x: 8, w: 28 }, SW = 31.6, SH = 19.4;
+  const PVW = NODE.w - 1.4, PVH = PVW * SH / SW;
+  const node = $('.node'), preview = $('.preview');
+  Object.assign(node.style, { left: NODE.x + 'cqw', width: NODE.w + 'cqw' });
+  preview.style.height = PVH + 'cqw';
+  site.style.transform = `scale(${(PVW / SW).toFixed(4)})`;
+  const h = $('.headline');
+  const words = h.textContent.trim().split(/\s+/).filter(Boolean);
+  h.textContent = '';
+  const inner = words.map((w, i) => {
+    const o = document.createElement('span'), x = document.createElement('span');
+    o.className = 'w'; x.className = 'wi'; x.textContent = w; o.append(x); h.append(o);
+    if (i < words.length - 1) h.append(' ');
+    return x;
+  });
+
+  // ——— timing ———
+  const T_PRESS = 500;                // pressed close up, at full size
+  const T_DONE = 880;                 // the button says it's published
+  const T_CAM0 = 860, T_CAM = 2160;   // then one move back to the whole canvas, following the thread
+  const T_T0 = 640, T_T1 = 1400;      // the light leaves the port and the thread runs to the link
+  const T_C0 = 1380, T_C1 = 1760;     // which it draws around itself, opening behind it, as the camera draws back
+  const T_LIVE = 2060;
+  const T_HEAD = 1700;                // the line rises, a line at a time, as the camera draws back beneath it
+  const T_S0 = 2200, T_SG = 150, T_SD = 420;   // the link reaches out to each, one thread at a time, and each place appears as its thread lands
+  const T_P0 = 2760, T_P1 = 3040;   // then Live runs from the page, turning the way green,
+  const T_PW = 3320;                  // around the link,
+  const T_W0 = 3320, T_WG = 150, T_WD = 340;   // then out to each of them in turn, each lighting up as it lands
+  const T_W1 = T_W0 + T_WD;
+  const T_BREATH = 4420;              // Live answers once more
+  const T_PUSH = 3800;                // and the camera settles in
+
+  // ——— the node: pressed, publishing, published ———
+  const btn = $('.btn');
+  at(btn, [{ t: 0, transform: 'scale(1)' }, { t: T_PRESS - 60, transform: 'scale(1)', e: OUTE }, { t: T_PRESS + 30, transform: 'scale(0.92)' }, { t: T_PRESS + 30, transform: 'scale(0.92)', e: SPR }, { t: T_PRESS + 420, transform: 'scale(1)' }]);
+  at($('.btn .rip'), [{ t: 0, opacity: 0, transform: 'scale(0)' }, { t: T_PRESS, opacity: 0, transform: 'scale(0)' }, { t: T_PRESS + 20, opacity: 1, transform: 'scale(0.1)', e: 'cubic-bezier(.2,.7,.3,1)' }, { t: T_PRESS + 620, opacity: 0, transform: 'scale(2.2)' }]);
+  at($('.halo'), [{ t: 0, opacity: 0, transform: 'scale(1)' }, { t: T_PRESS + 40, opacity: 0, transform: 'scale(1)', e: OUTE }, { t: T_PRESS + 200, opacity: 1, transform: 'scale(1)' }, { t: T_PRESS + 760, opacity: 0, transform: 'scale(1.18, 1.5)' }]);
+  at($('.btn .up'), [{ t: 0, opacity: 1 }, { t: T_PRESS + 60, opacity: 1 }, { t: T_PRESS + 140, opacity: 0 }]);
+  $('.btn .spin').style.transformOrigin = '50% 50%';
+  at($('.btn .spin'), [{ t: 0, opacity: 0, transform: 'rotate(0deg)' }, { t: T_PRESS + 100, opacity: 0, transform: 'rotate(0deg)' }, { t: T_PRESS + 180, opacity: 1, transform: 'rotate(140deg)' }, { t: T_DONE, opacity: 1, transform: 'rotate(520deg)' }]);
+  at($('.btn .l1'), [{ t: 0, opacity: 1, transform: 'none' }, { t: T_DONE - 20, opacity: 1, transform: 'none', e: 'cubic-bezier(.5,0,.75,0)' }, { t: T_DONE + 70, opacity: 0, transform: 'translateY(-40%)' }]);
+  at($('.btn .l2'), [{ t: 0, opacity: 0, transform: 'translateY(40%)' }, { t: T_DONE + 50, opacity: 0, transform: 'translateY(40%)', e: OUTE }, { t: T_DONE + 260, opacity: 1, transform: 'none' }]);
+  const lit = (port, t) => at(port.querySelector('i'), [{ t: 0, opacity: 0 }, { t, opacity: 0, e: OUTE }, { t: t + 160, opacity: 1 }]);
+  // each port the light passes turns green after it
+  const goGreen = (port, t) => at(port.querySelector('i'), [{ t: 0, background: 'var(--accent)' }, { t, background: 'var(--accent)' }, { t: t + 140, background: 'var(--live)' }]);
+  lit($('.port.out'), T_T0); goGreen($('.port.out'), T_P0 + 40);
+  lit($('.port.pl'), T_T1 - 40); goGreen($('.port.pl'), T_P1 - 30);
+  at($('.port.pl'), [{ t: 0, opacity: 0 }, { t: T_T1 - 60, opacity: 0 }, { t: T_T1, opacity: 1 }]);
+  at($('.port.pr'), [{ t: 0, opacity: 0, transform: 'scale(0.4)' }, { t: T_C1 - 40, opacity: 0, transform: 'scale(0.4)', e: SPR }, { t: T_C1 + 260, opacity: 1, transform: 'none' }]);
+  lit($('.port.pr'), T_PW - 80); goGreen($('.port.pr'), T_PW - 80);
+
+  // ——— the threads ———
+  const main = pathEl('thread');
+  const capT = pathEl('thread'), capB = pathEl('thread');
+  const spokes = whoEls.map(() => { const p = pathEl('spoke'); p.style.stroke = 'color-mix(in srgb, var(--accent) 80%, transparent)'; return p; });
+  const stem = pathEl('spoke'); stem.style.stroke = 'color-mix(in srgb, var(--ink) 42%, transparent)';
+  // the way Live takes, drawn over each thread in green as it passes
+  const green = (w) => { const p = pathEl('spoke'); Object.assign(p.style, { stroke: 'var(--live)', strokeWidth: w }); return p; };
+  const gMain = green(0.24), gCapT = green(0.24), gCapB = green(0.24), gSp = whoEls.map(() => green(0.22));
+  anim(gMain, kf((t) => dash(MOVE(prog(t, T_P0, T_P1)))));
+  [gCapT, gCapB].forEach((p) => anim(p, kf((t) => dash(bez(.3, 0, .4, 1)(prog(t, T_P1 - 20, T_PW))))));
+  gSp.forEach((p, i) => anim(p, kf((t) => dash(MOVE(prog(t, T_W0 + i * T_WG, T_W0 + T_WD + i * T_WG))))));
+  const RUNE = bez(.3, 0, .35, 1);
+  anim(main, kf((t) => dash(RUNE(prog(t, T_T0, T_T1)))));
+  const head = document.createElementNS(NS, 'circle'); head.setAttribute('r', '0.6'); head.style.fill = 'var(--accent)'; svg.append(head);
+  const headA = anim(head, [{ transform: 'none' }]);
+  [capT, capB].forEach((p) => anim(p, kf((t) => dash(WRITE(prog(t, T_C0, T_C1))))));
+  // the count comes a beat after the faces
+  const spokeT = (i) => { const a = T_S0 + i * T_SG + (i >= people.length ? 80 : 0); return [a, a + T_SD]; };
+  anim(stem, kf(() => ({ opacity: 0 })));
+  spokes.forEach((p, i) => { const [a, b] = spokeT(i); anim(p, kf((t) => dash(SPOKE(prog(t, a, b))))); });
+  // each person arrives where their spoke lands
+  const chipA = whoEls.map((e) => { e.style.transformOrigin = '0 50%'; return anim(e, [{ transform: 'none' }]); });
+  // the payoff: Live pulses out along every spoke, and each person lights up as live
+  const sbeads = whoEls.map(() => { const b = document.createElementNS(NS, 'circle'); b.setAttribute('r', '0.55'); b.style.fill = 'var(--live)'; svg.append(b); return b; });
+  const pb = document.createElementNS(NS, 'circle'); pb.setAttribute('r', '0.6'); pb.style.fill = 'var(--live)'; svg.append(pb);
+  const pbA = anim(pb, [{ transform: 'none' }]);
+  const sbeadA = sbeads.map((b) => anim(b, [{ transform: 'none' }]));
+  whoEls.forEach((e, i) => {
+    const ta = T_W1 + i * T_WG;
+
+    const ld = e.querySelector('.ld i');
+    if (ld) at(ld, [{ t: 0, transform: 'scale(0)' }, { t: ta, transform: 'scale(0)', e: SPR }, { t: ta + 380, transform: 'scale(1)' }]);
+    const pt = e.querySelector('.pt');
+    if (pt) at(pt, [{ t: 0, borderColor: 'color-mix(in srgb, var(--accent) 80%, transparent)' }, { t: ta - 60, borderColor: 'color-mix(in srgb, var(--accent) 80%, transparent)' }, { t: ta + 40, borderColor: 'var(--live)' }]);
+
+  });
+
+  // ——— the link ———
+  const pill = $('.pill');
+  at(pill, [{ t: 0, background: 'transparent' }, { t: T_C1 - 160, background: 'transparent', e: OUTE }, { t: T_C1 + 160, background: 'var(--card)' }]);
+  [$('.pill .live'), $('.pill .status'), $('.pill .sep'), addr, $('.pill .go')].forEach((el, i) => at(el, [{ t: 0, opacity: 0, transform: 'translateY(0.7cqw)' }, { t: T_C1 - 60 + i * 55, opacity: 0, transform: 'translateY(0.7cqw)', e: OUTE }, { t: T_C1 + 360 + i * 55, opacity: 1, transform: 'none' }]));
+  at($('.pshade'), [{ t: 0, opacity: 0 }, { t: T_C1 - 200, opacity: 0, e: OUTE }, { t: T_C1 + 300, opacity: 1 }]);
+  at($('.pill .live s'), [{ t: 0, opacity: 1 }, { t: T_LIVE, opacity: 1 }, { t: T_LIVE + 200, opacity: 0 }]);
+  at($('.pill .live i'), [{ t: 0, transform: 'scale(0)' }, { t: T_LIVE, transform: 'scale(0)', e: SPR }, { t: T_LIVE + 480, transform: 'scale(1)' }]);
+  ring($('.pill .live b'), [T_LIVE + 40, T_P1, T_BREATH], 0.85, 2.4);
+  whoEls.forEach((e, i) => ring(e.querySelector('b'), [T_W1 + i * T_WG], 0.7, 1.15));
+  ring($('.port.out b') || document.createElement('b'), [T_P0], 0.9, 2);
+  at($('.pill .status'), [{ t: 0, color: 'var(--muted)' }, { t: T_LIVE, color: 'var(--muted)' }, { t: T_LIVE + 200, color: 'var(--live)' }]);
+
+  // ——— headline ———
+  const hAnims = inner.map((x) => anim(x, [{ transform: 'translateY(115%)' }]));
+
+  // ——— cursor: comes in with the camera, presses, leaves ———
+  const cur = $('.cursor');
+  const curA = anim(cur, [{ transform: 'none' }]);
+  at(cur.querySelector('svg'), [{ t: 0, transform: 'scale(1)', opacity: 1 }, { t: T_PRESS - 70, transform: 'scale(1)', e: OUTE }, { t: T_PRESS, transform: 'scale(0.8)' }, { t: T_PRESS + 110, transform: 'scale(0.8)', e: SPR }, { t: T_PRESS + 300, transform: 'scale(1)', opacity: 1 }, { t: T_PRESS + 330, opacity: 1, e: 'cubic-bezier(.4,0,.6,1)' }, { t: T_CAM0 + 40, opacity: 0, transform: 'scale(1)' }]);
+  cur.querySelector('svg').style.transformOrigin = '0.3cqw 0.26cqw';
+
+  // ——— camera ———
+  const camA = anim(cam, [{ transform: 'none' }]);
+
+  const fit = () => {
+    const u = stage.getBoundingClientRect().width / 100;
+    if (!(u > 0)) return;
+    const k0 = PVW / SW;
+    // the page's own line
+    const sched = $('.sched', site);
+    const sh = sched.offsetHeight / u, sw = sched.offsetWidth / u;
+    const n = rowEls.length, rowTop = 0.9, rowGap = (sh - rowTop - 0.9) / Math.max(1, n);
+    rowEls.forEach((r, i) => {
+      r.style.top = (rowTop + rowGap * i + (rowGap - 1.5) / 2) + 'cqw';
+      const tw = sw - 2.4, b = r.querySelector('b'), bb = BARS[i % 4];
+      Object.assign(b.style, { left: (0.4 + tw * bb[0]) + 'cqw', width: (tw * (bb[1] - bb[0])) + 'cqw', top: '-0.1cqw' });
+    });
+    $('.today', site).style.left = (1.2 + (sw - 2.4) * 0.47) + 'cqw';
+
+    // the button keeps one width for both its words
+    const l1 = $('.btn .l1'), l2 = $('.btn .l2');
+    const lw = (l) => [...l.children].reduce((a, c) => a + (c.classList.contains('ic') ? 1.1 * u : c.offsetWidth), 0) + 0.5 * u;
+    const bw = Math.max(lw(l1), lw(l2)) / u + 2.4;
+    btn.style.width = bw + 'cqw';
+    $('.nt .nm').style.maxWidth = Math.max(4, NODE.w - bw - 5.2) + 'cqw';
+
+    // the headline: two lines at most, as big as fits its column
+    const HW = 56;
+    h.style.width = HW + 'cqw';
+    const wl = [...h.querySelectorAll('.w')];
+    let fs = 5.8;
+    for (let k = 0; k < 40; k++) {
+      h.style.fontSize = fs + 'cqw';
+      const lines = new Set(wl.map((x) => Math.round(x.getClientRects()[0]?.top ?? 0))).size;
+      if (lines <= 2 && h.scrollWidth <= h.clientWidth + 1) break;
+      fs *= 0.95;
+    }
+    { const wmax = Math.max(...inner.map((x) => x.parentNode.offsetLeft + x.parentNode.offsetWidth)) / u; if (wmax < 47) { fs = Math.min(7, fs * 47 / wmax); h.style.fontSize = fs + 'cqw'; } }
+    const HH = h.offsetHeight / u;
+    // each line of the headline rises as one piece, the second a beat after the first
+    const tops = [...new Set(inner.map((x) => x.parentNode.offsetTop))].sort((a, b) => a - b);
+    inner.forEach((x, i) => { const L = tops.indexOf(x.parentNode.offsetTop); const t0 = T_HEAD + L * 110; hAnims[i].effect.setKeyframes([{ offset: 0, transform: 'translateY(115%)' }, { offset: t0 / D, transform: 'translateY(115%)', easing: 'cubic-bezier(.2,.8,.2,1)' }, { offset: (t0 + 620) / D, transform: 'none' }, { offset: 1, transform: 'none' }]); });
+    const top0 = 7.2;
+    Object.assign(h.style, { left: (NODE.x - 0.35) + 'cqw', top: top0 + 'cqw' });
+    // the node below it, in its place from the first frame
+    const nh = node.offsetHeight / u;
+    const ny = Math.min(Math.max(top0 + HH + 5.2, 24.5), 56.25 - 8.4 - nh);
+    node.style.top = ny + 'cqw';
+    const barH = 3.8;
+    const PY = ny + barH + PVH / 2;
+    const P0 = [NODE.x + NODE.w, PY];
+    $('.port.out').style.cssText = `left:${NODE.w}cqw; top:${barH + PVH / 2}cqw`;
+    // the press's halo, around the button
+    const bL = NODE.x + btn.offsetLeft / u, bT = ny + btn.offsetTop / u, bW = btn.offsetWidth / u, bH = btn.offsetHeight / u;
+    Object.assign($('.halo').style, { left: (bL - 0.25) + 'cqw', top: (bT - 0.25) + 'cqw', width: (bW + 0.5) + 'cqw', height: (bH + 0.5) + 'cqw', zIndex: 3 });
+    Object.assign($('.btn .rip').style, { left: (bW * 0.8) + 'cqw', top: (bH * 0.62) + 'cqw' });
+
+    // the link, and room to its right for the people it reaches
+    const af0 = 2.7; let af = af0; addr.style.fontSize = af + 'cqw';
+    const LX = 44, MAXR = 73;
+    while (pill.offsetWidth / u > MAXR - LX && af > 1.1) { af *= 0.95; addr.style.fontSize = af + 'cqw'; }
+    const PHH = 7.6, pw = pill.offsetWidth / u;
+    const QY = PY;
+    const L0 = [LX, QY], R1 = [LX + pw, QY];
+    Object.assign(pill.style, { left: LX + 'cqw', top: (QY - PHH / 2) + 'cqw', height: PHH + 'cqw', borderRadius: PHH / 2 + 'cqw' });
+    Object.assign($('.pshade').style, { left: LX + 'cqw', top: (QY - PHH / 2) + 'cqw', width: pw + 'cqw', height: PHH + 'cqw', borderRadius: PHH / 2 + 'cqw' });
+    $('.port.pl').style.cssText = `left:${LX}cqw; top:${QY}cqw`;
+    const MP = [P0, [P0[0] + 3.4, P0[1]], [LX - 3.4, QY], L0];
+    main.setAttribute('d', d3(MP)); gMain.setAttribute('d', d3(MP));
+    const r = PHH / 2;
+    capT.setAttribute('d', `M${LX} ${QY} A${r} ${r} 0 0 1 ${LX + r} ${QY - r} L${LX + pw - r} ${QY - r} A${r} ${r} 0 0 1 ${LX + pw} ${QY}`);
+    capB.setAttribute('d', `M${LX} ${QY} A${r} ${r} 0 0 0 ${LX + r} ${QY + r} L${LX + pw - r} ${QY + r} A${r} ${r} 0 0 0 ${LX + pw} ${QY}`);
+    gCapT.setAttribute('d', capT.getAttribute('d')); gCapB.setAttribute('d', capB.getAttribute('d'));
+    const capL = capT.getTotalLength();
+
+    // the light at the head of the thread as it runs
+    const mMain = measured(MP);
+    headA.effect.setKeyframes(kf((t) => { const ff = RUNE(prog(t, T_T0, T_T1)); const q = mMain(ff); return { transform: `translate(${q[0].toFixed(3)}px, ${q[1].toFixed(3)}px)`, opacity: t < T_T0 || ff >= 1 ? 0 : 1 }; }));
+    // the people: threads from the link's one output port, splaying to a column of chips centred on it
+    $('.port.pr').style.cssText = `left:${R1[0]}cqw; top:${QY}cqw`;
+    // the column sits centred on the link, as many above it as below
+    const STEPY = NW > 1 ? Math.min(8.2, (56.25 - 5.2 - 2.3 - QY) * 2 / (NW - 1), (QY - 14.4) * 2 / (NW - 1)) : 0;
+    const CX = R1[0] + 8.4, YT = QY - STEPY * (NW - 1) / 2;
+    const ends = [], spokeP = [];
+    whoEls.forEach((e, idx) => {
+      const E = [CX, NW > 1 ? YT + STEPY * idx : QY];
+      ends[idx] = E;
+      spokeP[idx] = [R1, [R1[0] + 3.4, R1[1] + (E[1] - R1[1]) * 0.28], [E[0] - 4.6, E[1]], [E[0] - 0.75, E[1]]];
+    });
+    whoEls.forEach((e, i) => {
+      Object.assign(e.style, { left: ends[i][0] + 'cqw', top: ends[i][1] + 'cqw' });
+      const m = measured(spokeP[i]), [a, b] = spokeT(i), E = ends[i];
+      chipA[i].effect.setKeyframes(kf((t) => {
+        const f = bez(.3, 1.4, .5, 1)(prog(t, b - 60, b + 300));
+        // and pops once as Live reaches it
+        const ta = T_W1 + i * T_WG, pp = prog(t, ta - 30, ta + 420), pop = pp <= 0 || pp >= 1 ? 0 : Math.sin(Math.PI * Math.pow(pp, 0.6));
+        return { transform: `translateX(${lerp(-0.8, 0, f).toFixed(3)}cqw) scale(${(lerp(0.7, 1, Math.min(1, f)) * (1 + 0.075 * pop)).toFixed(4)})`, opacity: Math.min(1, prog(t, b - 60, b + 80)).toFixed(3) };
+      }));
+      // a long place name gets smaller rather than running to the frame's edge
+      let cf = 1.9; e.style.fontSize = cf + 'cqw';
+      while (e.offsetWidth / u > 91.5 - ends[i][0] && cf > 0.9) { cf *= 0.94; e.style.fontSize = cf + 'cqw'; }
+      spokes[i].setAttribute('d', d3(spokeP[i])); gSp[i].setAttribute('d', d3(spokeP[i]));
+    });
+    const run = (m, a, b) => (t) => { const ff = (t - a) / (b - a); const q = m(MOVE(clamp(ff))); return { transform: `translate(${q[0].toFixed(3)}px, ${q[1].toFixed(3)}px)`, opacity: ff < 0 || ff > 1 ? 0 : (Math.sin(Math.PI * clamp(ff)) ** 0.3).toFixed(3) }; };
+    sbeadA.forEach((a, i) => a.effect.setKeyframes(kf(run(measured(spokeP[i]), T_W0 + i * T_WG, T_W1 + i * T_WG))));
+    pbA.effect.setKeyframes(kf(run(mMain, T_P0, T_P1)));
+
+    // the cursor comes to the button and presses it, close up
+    const bwc = btn.offsetWidth / u, bhh = btn.offsetHeight / u;
+    const tip = [NODE.x + btn.offsetLeft / u + bwc * 0.8, ny + btn.offsetTop / u + bhh * 0.62];
+    curA.effect.setKeyframes(kf((t) => {
+      let q;
+      if (t < T_PRESS) q = cub([[tip[0] + 9, tip[1] + 7], [tip[0] + 5.5, tip[1] + 5.5], [tip[0] + 0.8, tip[1] + 1.2], tip], bez(.35, 0, .15, 1)(prog(t, 0, T_PRESS - 40)));
+      else q = cub([tip, [tip[0] + 0.8, tip[1] + 0.5], [tip[0] + 2.4, tip[1] + 1.8], [tip[0] + 4, tip[1] + 3.2]], MOVE(prog(t, T_PRESS + 220, T_CAM0 + 120)));
+      return { transform: `translate(${q[0].toFixed(3)}cqw, ${q[1].toFixed(3)}cqw)` };
+    }));
+
+    // the camera: close on the node through the press, then one move back to the whole canvas
+    const nodeC = [NODE.x + NODE.w * 0.5, ny + nh * 0.5];
+    const K0 = 2.3, C = [50, 28.125];
+    camA.effect.setKeyframes(kf((t) => {
+      if (t >= T_CAM) { const k2 = 1 + 0.025 * bez(.45, 0, .25, 1)(prog(t, T_PUSH, D)); const F = [NODE.x, 30]; return { transform: `translate(${(F[0] - F[0] * k2).toFixed(3)}cqw, ${(F[1] - F[1] * k2).toFixed(3)}cqw) scale(${k2.toFixed(4)})` }; }
+      const p = CAMB(prog(t, T_CAM0, T_CAM));
+      const S = mix(C, nodeC, p), kk = Math.exp(lerp(Math.log(K0), 0, p));
+      return { transform: `translate(${(S[0] - nodeC[0] * kk).toFixed(3)}cqw, ${(S[1] - nodeC[1] * kk).toFixed(3)}cqw) scale(${kk.toFixed(4)})` };
+    }));
+  };
+  fit();
+  if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+})();
+</script>
+</body>
+</html>

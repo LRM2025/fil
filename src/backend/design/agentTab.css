@@ -1,0 +1,355 @@
+/* The Agent tab of the 3D and Slides editors (model3d/Model3dAgent.jsx,
+   deck/DeckAgent.jsx): the canvas's chat beside what's being edited, as
+   the video editor's (video.css .ve-ag-*). Its classes are m3ag-*, from
+   the 3D editor where it began. */
+.m3ag {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+/* Before a thread: Sonnet's ideas for this model, to put in the field. */
+.m3ag-ideas {
+  justify-self: stretch;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 6px;
+}
+.m3ag-ideas-h {
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+/* whose ideas they are, as Claude's replies are marked */
+.m3ag-ideas-h b {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-2);
+}
+.m3ag-ideas .dz-sugg.on {
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* While Sonnet looks: pills the size of an idea, a shimmer passing over. */
+.m3ag-idea-wait {
+  display: block;
+  width: 78%;
+  height: 30px;
+  background: linear-gradient(
+      105deg,
+      var(--surface-2) 30%,
+      color-mix(in srgb, var(--fg) 9%, var(--surface-2)) 50%,
+      var(--surface-2) 70%
+    )
+    0 0 / 260% 100%;
+  animation: fz-idea-wait 1.6s linear infinite;
+}
+.m3ag-idea-wait:nth-of-type(2) {
+  width: 64%;
+  animation-delay: 0.15s;
+}
+.m3ag-idea-wait:nth-of-type(3) {
+  width: 86%;
+  animation-delay: 0.3s;
+}
+.m3ag-idea-wait:nth-of-type(4) {
+  width: 56%;
+  animation-delay: 0.45s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .m3ag-idea-wait {
+    animation: none;
+  }
+}
+.m3ag-ideas-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.m3ag-list {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.m3ag-turn {
+  justify-items: end;
+}
+.m3ag-by {
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.m3ag-sent {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.m3ag-sent img {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.m3ag-sent .chip {
+  height: 22px;
+  font-size: 11.5px;
+}
+.m3ag-reply {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.m3ag-h {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.m3ag-h b {
+  font-weight: 600;
+  color: var(--fg);
+}
+.m3ag-h time {
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.m3ag-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  /* Claude's own orange, as in the canvas's chat */
+  color: #d97757;
+  background: var(--surface-3);
+}
+.m3ag-mark .i {
+  width: 12px;
+  height: 12px;
+}
+/* OpenAI's mark, in its own black or white. */
+.m3ag-mark.is-plan {
+  color: var(--fg);
+}
+.m3ag-md {
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+.m3ag-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+.m3ag-line > .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.m3ag-line .spin {
+  width: 12px;
+  height: 12px;
+}
+.m3ag-line.is-bad {
+  align-items: flex-start;
+  color: var(--bad);
+}
+.m3ag-line.is-bad > .i {
+  margin-top: 2px;
+}
+.m3ag-line.is-bad .btn {
+  flex: none;
+  margin-left: auto;
+}
+.m3ag-check {
+  font-size: 11.5px;
+  color: var(--fg-4);
+}
+.m3ag-notes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--fg-3);
+}
+.m3ag-notes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.m3ag-notes .i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.m3ag-att {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.m3ag-ctx {
+  max-width: 100%;
+}
+.m3ag-file {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--surface-3);
+}
+.m3ag-file img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.m3ag-file button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, #000 55%, transparent);
+  color: #fff;
+  opacity: 0;
+  cursor: pointer;
+}
+.m3ag-file:hover button,
+.m3ag-file button:focus-visible {
+  opacity: 1;
+}
+.m3ag-file button .i {
+  width: 10px;
+  height: 10px;
+}
+.m3ag-tag {
+  gap: 4px;
+  height: 24px;
+  font-size: 11.5px;
+}
+.m3ag-tag .i {
+  width: 11px;
+  height: 11px;
+}
+/* What a reply cost and took (its model, time, price), and under a
+   request's last reply what it came to with its checks. */
+.m3ag-spent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--fg-3);
+}
+.m3ag-spent span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.m3ag-spent .i {
+  width: 11px;
+  height: 11px;
+  color: var(--fg-4);
+}
+.m3ag-spent .is-settling {
+  color: var(--fg-4);
+}
+.m3ag-total {
+  margin: 0;
+  padding-top: 6px;
+  border-top: var(--hair) solid var(--line-2);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--fg-2);
+}
+.m3ag-why {
+  margin: 0;
+  padding: 12px 14px 14px;
+  border-top: var(--hair) solid var(--line-2);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+
+/* What a reply changed, and its Undo. */
+.m3ag-did {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.m3ag-did .i {
+  width: 13px;
+  height: 13px;
+  color: var(--ok);
+}
+.m3ag-undo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.m3ag-undo:hover {
+  text-decoration: underline;
+}
+
+/* Set a scene for a video (Model3dAgent.jsx ScenePrompt): ready scenes, or
+   a few picks written into a prompt. */
+.m3ag-scene {
+  margin-top: 14px;
+}
+.m3ag-scene-form {
+  justify-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+.m3ag-scene-f {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--fg-2);
+}
+.m3ag-scene-f .input {
+  min-width: 0;
+  width: 100%;
+}
+.m3ag-scene-go {
+  grid-column: 1 / -1;
+  justify-self: start;
+}

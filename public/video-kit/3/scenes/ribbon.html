@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<title>Ribbon</title>
+<meta name="fil:sounds" content="1.20 snap · 2.62 pop-soft · 3.24 ting">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+    --thread: color-mix(in srgb, var(--ink) 40%, var(--bg));
+  }
+  .cam { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; }
+  /* The canvas: a faint dot grid, moving with the camera. */
+  .grid {
+    position: absolute; inset: -4cqw;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 14%, transparent) 0.06cqw, transparent 0.09cqw);
+    background-size: 2.5cqw 2.5cqw; background-position: 0.75cqw 0.6cqw;
+    -webkit-mask-image: radial-gradient(ellipse 62% 70% at 50% 50%, var(--ink) 35%, transparent 100%);
+    mask-image: radial-gradient(ellipse 62% 70% at 50% 50%, var(--ink) 35%, transparent 100%);
+  }
+  :root[data-mode="light"] .grid { background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 18%, transparent) 0.06cqw, transparent 0.09cqw); }
+
+  /* The thread while it moves: short straight pieces placed by the script. */
+  .seg { position: absolute; left: 0; top: 0; width: 1cqw; height: 0.17cqw; margin-top: -0.085cqw; background: var(--thread); transform-origin: 0 50%; }
+  /* Once taut: one straight line the run lights from end to end. */
+  .taut { position: absolute; left: 0; top: 0; height: 0.17cqw; border-radius: 0.1cqw; background: var(--thread); opacity: 0; overflow: hidden; }
+  .taut s { position: absolute; inset: 0; background: var(--accent); clip-path: inset(0 100% 0 0); }
+  .spark { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; }
+  .spark::before {
+    content: ''; position: absolute; left: -2.4cqw; top: -2.4cqw; width: 4.8cqw; height: 4.8cqw; border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 50%, transparent) 0%, color-mix(in srgb, var(--accent) 14%, transparent) 36%, transparent 68%);
+  }
+  .spark.soft::before { transform: scale(0.7); }
+  .spark::after { content: ''; position: absolute; left: -0.3cqw; top: -0.3cqw; width: 0.6cqw; height: 0.6cqw; border-radius: 50%; background: color-mix(in srgb, var(--accent) 35%, var(--ink)); }
+
+  /* Node cards: a mono title row with a coloured dot. */
+  .node {
+    position: absolute; left: 0; top: 0; border-radius: 1cqw; background: var(--card);
+    box-shadow: 0 0 0 0.09cqw var(--line), 0 1.4cqw 3.6cqw color-mix(in srgb, var(--bg) 85%, transparent), 0 0.3cqw 0.8cqw color-mix(in srgb, var(--bg) 60%, transparent);
+  }
+  :root[data-mode="light"] .node { box-shadow: 0 0 0 0.09cqw var(--line), 0 1.2cqw 3cqw color-mix(in srgb, var(--ink) 9%, transparent), 0 0.2cqw 0.5cqw color-mix(in srgb, var(--ink) 6%, transparent); }
+  .node .bar { position: absolute; left: 0; right: 0; top: 0; height: 2.8cqw; display: flex; align-items: center; gap: 0.62cqw; padding: 0 1cqw 0 1.05cqw; }
+  .node .dot { width: 0.72cqw; height: 0.72cqw; border-radius: 50%; flex: none; }
+  .node.idea .dot { background: var(--c1); box-shadow: 0 0 0.8cqw color-mix(in srgb, var(--c1) 45%, transparent); }
+  .node.film .dot { background: var(--c2); box-shadow: 0 0 0.8cqw color-mix(in srgb, var(--c2) 45%, transparent); }
+  .node .name { font-family: var(--font-mono); font-size: 1.3cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .node .meta { margin-left: auto; flex: none; font-family: var(--font-mono); font-size: 1.25cqw; letter-spacing: 0.06em; color: color-mix(in srgb, var(--ink) 70%, transparent); }
+  .node .ok { flex: none; width: 1.25cqw; height: 1.25cqw; color: var(--accent); }
+  .node .ok svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .node .ok path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* The idea: a prompt, in words. */
+  .node.idea .prompt { position: absolute; left: 1.05cqw; right: 1.05cqw; top: 3.3cqw; margin: 0; font-family: var(--font-text); font-size: 1.6cqw; line-height: 1.3; color: color-mix(in srgb, var(--ink) 84%, transparent); }
+  /* The film: a lighthouse at dusk, standing tall, with its playhead. */
+  .node.film .pv { position: absolute; left: 0.8cqw; right: 0.8cqw; top: 2.8cqw; aspect-ratio: 4 / 5; border-radius: 0.55cqw; overflow: hidden; background: color-mix(in srgb, var(--ink) 4%, var(--card)); }
+  .film { --sky-top: color-mix(in srgb, var(--accent) 22%, var(--bg)); --sky-low: color-mix(in srgb, var(--c2) 32%, var(--bg));
+    --sea-top: color-mix(in srgb, var(--accent) 22%, var(--bg)); --sea: color-mix(in srgb, var(--accent) 8%, var(--bg));
+    --rock: color-mix(in srgb, var(--ink) 4%, var(--bg)); --tower: color-mix(in srgb, var(--ink) 90%, var(--bg)); --star: color-mix(in srgb, var(--ink) 70%, transparent);
+    --lamp: color-mix(in srgb, var(--c1) 90%, var(--ink)); --glow: var(--c1); }
+  :root[data-mode="light"] .film { --sky-top: color-mix(in srgb, var(--accent) 58%, var(--card)); --sky-low: color-mix(in srgb, var(--c1) 46%, var(--card));
+    --sea-top: color-mix(in srgb, var(--accent) 52%, var(--card)); --sea: color-mix(in srgb, var(--accent) 88%, var(--ink));
+    --rock: color-mix(in srgb, var(--ink) 88%, var(--accent)); --tower: var(--card); --star: transparent;
+    --lamp: color-mix(in srgb, var(--c1) 55%, var(--card)); --glow: color-mix(in srgb, var(--c1) 80%, var(--card)); }
+  .film .pic { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); }
+  .pic .sky { position: absolute; inset: 0; background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-low) 62%); }
+  .pic .stars { position: absolute; inset: 0 0 45% 0;
+    background:
+      radial-gradient(circle at 12% 18%, var(--star) 0.05cqw, transparent 0.09cqw),
+      radial-gradient(circle at 30% 30%, var(--star) 0.04cqw, transparent 0.08cqw),
+      radial-gradient(circle at 46% 12%, var(--star) 0.035cqw, transparent 0.07cqw),
+      radial-gradient(circle at 80% 20%, var(--star) 0.05cqw, transparent 0.09cqw),
+      radial-gradient(circle at 20% 52%, var(--star) 0.04cqw, transparent 0.08cqw); }
+  .pic .sea { position: absolute; left: 0; right: 0; top: 62%; bottom: 0; background: linear-gradient(180deg, var(--sea-top) 0%, var(--sea) 100%); }
+  .pic .haze { position: absolute; left: 0; right: 0; top: 58.5%; height: 7%; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--sky-low) 70%, transparent) 50%, transparent); }
+  .pic .glint { position: absolute; height: 0.9%; border-radius: 50%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--glow) 65%, transparent) 60%, transparent); }
+  .pic .beam { position: absolute; left: -8%; width: 76.75%; top: 24.7%; height: 26%; transform-origin: 100% 50%; }
+  .pic .beam i { position: absolute; inset: 0; }
+  .pic .beam .core { clip-path: polygon(100% 48.6%, 0 12%, 0 88%, 100% 51.4%);
+    background: linear-gradient(270deg, color-mix(in srgb, var(--glow) 78%, transparent) 0%, color-mix(in srgb, var(--glow) 34%, transparent) 40%, color-mix(in srgb, var(--glow) 8%, transparent) 80%, transparent 100%); }
+  .pic .beam .wide { top: -30%; bottom: -30%; clip-path: polygon(100% 46%, 0 0, 0 100%, 100% 54%);
+    background: linear-gradient(270deg, color-mix(in srgb, var(--glow) 22%, transparent) 0%, color-mix(in srgb, var(--glow) 6%, transparent) 60%, transparent 100%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, var(--ink) 35%, var(--ink) 65%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, var(--ink) 35%, var(--ink) 65%, transparent 100%); }
+  .pic .halo { position: absolute; left: 68.75%; top: 37.7%; width: 26%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(circle, var(--lamp) 0%, color-mix(in srgb, var(--glow) 60%, transparent) 14%, color-mix(in srgb, var(--glow) 14%, transparent) 40%, transparent 70%); }
+  .pic svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .pic .rock { fill: var(--rock); }
+  .pic .tower { fill: var(--tower); }
+  .pic .band { fill: var(--c2); }
+  .pic .cap { fill: color-mix(in srgb, var(--tower) 62%, var(--rock)); }
+  .pic .glass { fill: var(--lamp); }
+  .pic .mull { stroke: color-mix(in srgb, var(--tower) 45%, var(--rock)); stroke-width: 0.32; fill: none; }
+  .pic .rail { stroke: color-mix(in srgb, var(--tower) 62%, var(--rock)); stroke-width: 0.3; fill: none; }
+  .film .track { position: absolute; left: 6%; right: 6%; bottom: 4.5%; height: 0.22cqw; border-radius: 0.11cqw; background: color-mix(in srgb, var(--ink) 22%, transparent); overflow: hidden; opacity: 0; }
+  :root[data-mode="light"] .film .track { background: color-mix(in srgb, var(--card) 40%, transparent); }
+  .film .track i { position: absolute; inset: 0; background: color-mix(in srgb, var(--ink) 80%, transparent); clip-path: inset(0 100% 0 0); }
+  :root[data-mode="light"] .film .track i { background: var(--card); }
+  /* Waiting to run: the picture to come, out of focus and dim, as the node
+     holds it before its run (a copy made by the script). */
+  .film .pic.latent { clip-path: none; filter: blur(1.1cqw) saturate(0.75); opacity: 0.3; }
+  .film .pic.latent .track { display: none; }
+  .film .glowring { position: absolute; inset: -0.09cqw; border-radius: 1cqw; box-shadow: 0 0 0 0.12cqw color-mix(in srgb, var(--accent) 80%, transparent), 0 0 1.2cqw color-mix(in srgb, var(--accent) 16%, transparent); opacity: 0; }
+
+  .port {
+    position: absolute; left: 0; top: 0; width: 1.3cqw; height: 1.3cqw; margin: -0.65cqw 0 0 -0.65cqw; border-radius: 50%;
+    background: var(--card); box-shadow: inset 0 0 0 0.14cqw var(--thread);
+  }
+  .port u { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 0.14cqw var(--accent); opacity: 0; }
+  .port i { position: absolute; inset: 0.36cqw; border-radius: 50%; background: var(--accent); transform: scale(0); }
+  .port b {
+    position: absolute; inset: -1.6cqw; border-radius: 50%; opacity: 0;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 42%, transparent) 0%, color-mix(in srgb, var(--accent) 12%, transparent) 38%, transparent 68%);
+  }
+  .port.end { background: var(--accent); box-shadow: 0 0 0 0.3cqw color-mix(in srgb, var(--accent) 25%, transparent), 0 0 1.6cqw color-mix(in srgb, var(--accent) 55%, transparent); }
+  .port.end i { background: var(--accent-ink); transform: scale(1); }
+
+  .headline {
+    position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; margin: 0;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: max(var(--display-track), -0.035em);
+    font-size: 7cqw; line-height: 1.2; color: var(--ink);
+  }
+  .headline .meas { position: absolute; left: 0; top: 0; white-space: pre; visibility: hidden; }
+  .headline .meas i { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+  .headline .ch { position: absolute; left: 0; top: 0; white-space: pre; transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam">
+    <div class="grid"></div>
+    <div class="segs"></div>
+    <div class="taut"><s></s></div>
+    <div class="node idea">
+      <div class="bar"><span class="dot"></span><span class="name" data-fil-text="idea" data-fil-label="First node">Prompt</span></div>
+      <p class="prompt" data-fil-text="prompt" data-fil-label="The idea, as written">A lighthouse at dusk, its beam sweeping the sea.</p>
+    </div>
+    <div class="node film">
+      <div class="bar"><span class="dot"></span><span class="name" data-fil-text="node" data-fil-label="Last node">Film</span><span class="meta" data-fil-text="meta" data-fil-label="Film length">0:30</span><span class="ok"><svg viewBox="0 0 10 10"><path d="M1.6 5.3 L4 7.6 L8.6 2.6" pathLength="100" stroke-dasharray="100 100" stroke-dashoffset="100"/></svg></span></div>
+      <div class="pv">
+        <div class="pic">
+          <div class="sky"></div><div class="stars"></div><div class="sea"></div><div class="haze"></div>
+          <span class="glint" style="left:6%;width:52%;top:68%"></span><span class="glint" style="left:16%;width:34%;top:76%"></span><span class="glint" style="left:26%;width:20%;top:84%"></span>
+          <div class="beam"><i class="wide"></i><i class="core"></i></div>
+          <svg viewBox="0 0 80 100" preserveAspectRatio="xMidYMid slice">
+            <path class="rock" d="M34 100 L38 84 Q41 76 48 74 L62 72.5 Q69 72.5 72 77 L80 82 L80 100 Z"/>
+            <path class="tower" d="M50.6 73 L52.2 42 L57.8 42 L59.4 73 Z"/>
+            <path class="band" d="M51.58 54 L58.42 54 L58.66 58.6 L51.34 58.6 Z"/>
+            <path class="band" d="M51.99 46 L58.01 46 L58.19 49.5 L51.81 49.5 Z"/>
+            <path class="cap" d="M49.2 41 L60.8 41 L60.8 42.6 L49.2 42.6 Z"/>
+            <path class="rail" d="M49.6 38.4 L60.4 38.4 M49.9 38.4 L49.9 41 M52 38.4 L52 41 M58 38.4 L58 41 M60.1 38.4 L60.1 41"/>
+            <path class="glass" d="M52.5 34.6 L57.5 34.6 L57.5 41 L52.5 41 Z"/>
+            <path class="mull" d="M54.15 34.6 L54.15 41 M55.85 34.6 L55.85 41 M52.5 37.8 L57.5 37.8"/>
+            <path class="cap" d="M51.7 34.8 Q51.9 30.4 55 29.6 Q58.1 30.4 58.3 34.8 Z"/>
+            <path class="cap" d="M54.7 29.8 L55.3 29.8 L55.3 27.6 L54.7 27.6 Z"/>
+            <circle class="cap" cx="55" cy="27.3" r="0.6"/>
+          </svg>
+          <div class="halo"></div>
+          <span class="track"><i></i></span>
+        </div>
+      </div>
+      <span class="glowring"></span>
+    </div>
+    <div class="port l"><b></b><u></u><i></i></div>
+    <div class="port in"><b></b><u></u><i></i></div>
+    <div class="port end"><i></i></div>
+    <span class="spark"></span><span class="spark soft"></span>
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Pull it through.</h1>
+  </div>
+</main>
+<script>
+  // One line of type rides one thread out of a prompt node. The thread's
+  // loose end swings up into the film node's port, the slack is drawn in and
+  // the line comes level on the taut thread; a run then lights the thread
+  // from the prompt to the film, and the film renders, from its port across,
+  // and plays; a softer pass follows and the lamp answers with a full sweep.
+  // Words are read from their marked elements; every letter and every piece
+  // of the moving thread is placed by script at 60 keyframes a second from
+  // layout measured in the scene's own fonts (redone when fonts arrive or the
+  // stage resizes, on the same Animation objects, so the timing never moves).
+  (() => {
+    const D = 5, FPS = 60, NK = D * FPS;
+    const $ = (s) => document.querySelector(s);
+    const stage = $('.stage'), h = $('.headline'), cam = $('.cam');
+    const taut = $('.taut'), lit = $('.taut s');
+    const sparkEl = $('.spark:not(.soft)'), spark2El = $('.spark.soft');
+    const portL = $('.port.l'), portIn = $('.port.in'), portEnd = $('.port.end');
+    const idea = $('.node.idea'), film = $('.node.film');
+    // The latent: a soft, dim copy of the picture the node holds before its run.
+    const latent = film.querySelector('.pic').cloneNode(true);
+    latent.classList.add('latent');
+    film.querySelector('.pv').prepend(latent);
+
+    const text = h.textContent.trim().replace(/\s+/g, ' ');
+    h.textContent = '';
+    const meas = document.createElement('span');
+    meas.className = 'meas';
+    meas.textContent = text;
+    const probe = document.createElement('i');
+    meas.append(probe);
+    h.append(meas);
+    const L = [];
+    let wi = 0;
+    for (let ci = 0; ci < text.length; ci++) {
+      const c = text[ci];
+      if (c === ' ') { wi++; continue; }
+      const el = document.createElement('span');
+      el.className = 'ch';
+      el.textContent = c;
+      h.append(el);
+      L.push({ el, ci, w: wi });
+    }
+
+    // The moving thread, in short pieces.
+    const NS = 64;
+    const segsEl = $('.segs');
+    const segs = Array.from({ length: NS }, () => { const s = document.createElement('i'); s.className = 'seg'; segsEl.append(s); return s; });
+
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const bez = (x1, y1, x2, y2) => (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let lo = 0, hi = 1, t = x;
+      for (let k = 0; k < 28; k++) {
+        t = (lo + hi) / 2;
+        const xt = 3 * (1 - t) * (1 - t) * t * x1 + 3 * (1 - t) * t * t * x2 + t * t * t;
+        if (xt < x) lo = t; else hi = t;
+      }
+      return 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t;
+    };
+    const SPRING = 'cubic-bezier(.3,1.4,.5,1)';
+    const RUN = bez(0.42, 0, 0.45, 1);
+
+    // Timeline (s).
+    const T_SNAP = 1.2;                         // the loose end swings into the film's port (snap)
+    const T_FLAT = 1.68;                        // the slack drawn in: taut, a small shiver after
+    const T_SW = 1.97;                          // the pieces hand over to one straight line
+    const T_RUN = 1.98, T_ARR = 2.62;           // the run, prompt to film (pop-soft on arrival)
+    const T_REN = 2.66, T_REN_END = 3.18;       // the film renders, from its port across
+    const T_DONE = 3.22;                        // its tick (ting); it plays to the end
+    const T_LIVE = 3.6, T_LIVE_END = 4.15;      // a softer pass; the lamp answers with a full sweep
+    const LIFT = bez(0.55, 0, 0.3, 1);          // the loose end's swing into the port
+    const REEL = bez(0.5, 0, 0.85, 0.45);       // the slack drawn in, faster and faster
+
+    const opts = { duration: D * 1000, fill: 'both', easing: 'linear' };
+    const still = [{ transform: 'none' }, { transform: 'none' }];
+    const op0 = [{ opacity: 0 }, { opacity: 0 }];
+    const A = {
+      letters: L.map((l) => l.el.animate(still, opts)),
+      segs: segs.map((s) => s.animate(still, opts)),
+      taut: taut.animate(op0, opts),
+      lit: lit.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], opts),
+      spark: sparkEl.animate(still, opts), spark2: spark2El.animate(still, opts),
+      portEnd: portEnd.animate(still, opts),
+      ringL: portL.querySelector('u').animate(op0, opts), dotL: portL.querySelector('i').animate(still, opts), glowL: portL.querySelector('b').animate(op0, opts),
+      ringIn: portIn.querySelector('u').animate(op0, opts), dotIn: portIn.querySelector('i').animate(still, opts), glowIn: portIn.querySelector('b').animate(op0, opts),
+      pic: film.querySelector('.pic:not(.latent)').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], opts),
+      latent: latent.animate(still, opts),
+      litOp: lit.animate([{ opacity: 1 }, { opacity: 1 }], opts),
+      beam: film.querySelector('.pic:not(.latent) .beam').animate(still, opts),
+      halo: film.querySelector('.pic:not(.latent) .halo').animate(still, opts),
+      glints: [...film.querySelectorAll('.pic:not(.latent) .glint')].map((g) => g.animate(still, opts)),
+      track: film.querySelector('.pic:not(.latent) .track').animate(op0, opts),
+      trackFill: film.querySelector('.pic:not(.latent) .track i').animate(still, opts),
+      ring: film.querySelector('.glowring').animate(op0, opts),
+      ok: film.querySelector('.ok path').animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 100 }], opts),
+      cam: cam.animate(still, opts),
+    };
+    const set = (anim, frames) => anim.effect.setKeyframes(frames);
+    const f3 = (v) => (Math.abs(v) < 1e-4 ? 0 : +v.toFixed(3));
+    const at = (t) => clamp(t / D);
+    const keys = (list) => list.map(([t, k, e]) => Object.assign({ offset: at(t) }, k, e ? { easing: e } : {}));
+    const cv = document.createElement('canvas').getContext('2d');
+
+    const build = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      h.style.fontSize = '10cqw';
+      const fpx = 10 * u;
+      const mr = meas.getBoundingClientRect();
+      const tn = meas.firstChild;
+      const r = document.createRange();
+      for (const l of L) {
+        r.setStart(tn, l.ci); r.setEnd(tn, l.ci + 1);
+        const b = r.getBoundingClientRect();
+        l.x = (b.left - mr.left) / fpx; l.wd = b.width / fpx;
+      }
+      // Word spaces at least a quarter em, whatever the font's tracking.
+      const spEm = (() => { const ws = []; for (let ci = 0; ci < text.length; ci++) if (text[ci] === ' ') { r.setStart(tn, ci); r.setEnd(tn, ci + 1); ws.push(r.getBoundingClientRect().width / fpx); } return ws.length ? Math.min(...ws) : 0.25; })();
+      const extra = Math.max(0, 0.25 - spEm);
+      for (const l of L) l.x += extra * l.w;
+      // Letters never touch: measure each glyph's ink and open the tracking
+      // just enough that neighbours in a word keep a hairline apart.
+      {
+        const cs0 = getComputedStyle(h);
+        cv.font = `${cs0.fontWeight} 100px ${cs0.fontFamily}`;
+        for (const l of L) { const m = cv.measureText(text[l.ci]); l.iL = m.actualBoundingBoxLeft / 100; l.iR = m.actualBoundingBoxRight / 100; }
+        let gap = Infinity;
+        for (let i = 1; i < L.length; i++) if (L[i].w === L[i - 1].w) gap = Math.min(gap, (L[i].x - L[i].iL) - (L[i - 1].x + L[i - 1].iR));
+        const open = gap < 0.03 ? 0.03 - gap : 0;
+        L.forEach((l, i) => { l.x += open * i; });
+      }
+      const wEm = L.length ? (L[L.length - 1].x + L[L.length - 1].wd) : 1;
+      const ascEm = (probe.getBoundingClientRect().top - mr.top) / fpx;
+      const cs = getComputedStyle(h);
+      cv.font = `${cs.fontWeight} 100px ${cs.fontFamily}`;
+      const descEm = Math.max(0.18, cv.measureText('gjpqy,').actualBoundingBoxDescent / 100);
+
+      // The final frame first: the prompt, the line on its thread, the film
+      // standing tall; one group centred with 8% margins either side.
+      const nameW = (el) => { const sp = el.style.overflow; el.style.overflow = 'visible'; const w = el.scrollWidth / u; el.style.overflow = sp; return w; };
+      const NWi = Math.min(19, Math.max(15.5, nameW(idea.querySelector('.name')) + 3.7));
+      const NWf = Math.min(25, Math.max(21, nameW(film.querySelector('.name')) + 7.6));
+      idea.style.width = NWi + 'cqw'; film.style.width = NWf + 'cqw';
+      const NHi = 3.3 + idea.querySelector('.prompt').getBoundingClientRect().height / u + 1.3;
+      const NHf = 2.8 + (NWf - 1.6) * 5 / 4 + 0.8;
+      idea.style.height = NHi + 'cqw'; film.style.height = NHf + 'cqw';
+      let gp = 5.2;
+      let F = Math.min(7.4, (84 - NWi - NWf - 2 * gp) / wEm);
+      if (F < 4.2) { gp = 3.6; F = Math.max(F, Math.min(4.2, (88 - NWi - NWf - 2 * gp) / wEm)); }
+      F = Math.max(2.4, F);
+      h.style.fontSize = F + 'cqw';
+      const W = wEm * F;
+      const Lt = Math.max(W + 2 * gp, 26);
+      const left = 50 - (NWi + Lt + NWf) / 2;
+      const xL = left + NWi, xR = xL + Lt;
+      const d = descEm * F + 1.7;                // the thread runs well clear of the descenders
+      const cy = 28.4;
+      const midEm = 0.34;
+      const hOff = d + midEm * F;
+      idea.style.left = (xL - NWi) + 'cqw'; idea.style.top = (cy - NHi / 2) + 'cqw';
+      film.style.left = xR + 'cqw'; film.style.top = (cy - NHf / 2) + 'cqw';
+      portL.style.left = xL + 'cqw'; portL.style.top = cy + 'cqw';
+      portIn.style.left = xR + 'cqw'; portIn.style.top = cy + 'cqw';
+      cam.style.transformOrigin = `50cqw ${cy}cqw`;
+
+      // The thread: from the prompt's port to its end, hanging in one sag. Its
+      // end swings up on a circle into the film's port; then the slack is
+      // drawn in until it is straight.
+      const hD = Math.min(2.8, 0.06 * Lt);
+      const TH0 = 13 * Math.PI / 180;
+      const state = (t) => {
+        if (t < T_SNAP) { const th = TH0 * (1 - LIFT(t / T_SNAP)); return { ex: xL + Lt * Math.cos(th), ey: cy + Lt * Math.sin(th), h: hD }; }
+        if (t < T_FLAT) return { ex: xR, ey: cy, h: hD * (1 - REEL((t - T_SNAP) / (T_FLAT - T_SNAP))) };
+        const tau = t - T_FLAT;
+        return { ex: xR, ey: cy, h: tau > 0.42 ? 0 : -0.28 * hD * Math.sin(Math.PI * tau / 0.12) * Math.exp(-tau * 9) };
+      };
+      const pt = (st, q) => [xL + q * (st.ex - xL), cy + q * (st.ey - cy) + 4 * st.h * q * (1 - q)];
+      // Letters ride a line a fixed distance above the thread, each turned to it.
+      const N = 200;
+      const offTable = (st) => {
+        const Q = [], s = [0];
+        for (let i = 0; i <= N; i++) {
+          const q = i / N, [x, y] = pt(st, q);
+          const [x0, y0] = pt(st, Math.max(0, q - 0.004)), [x1, y1] = pt(st, Math.min(1, q + 0.004));
+          const th = Math.atan2(y1 - y0, x1 - x0);
+          Q.push([x + Math.sin(th) * hOff, y - Math.cos(th) * hOff, th]);
+          if (i) s.push(s[i - 1] + Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]));
+        }
+        return { Q, s };
+      };
+      const lookQ = (T, a) => {
+        const { Q, s } = T;
+        let i = 1; while (i < s.length - 1 && s[i] < a) i++;
+        const f = (a - s[i - 1]) / ((s[i] - s[i - 1]) || 1);
+        return { x: Q[i - 1][0] + (Q[i][0] - Q[i - 1][0]) * f, y: Q[i - 1][1] + (Q[i][1] - Q[i - 1][1]) * f, th: Q[i - 1][2] + (Q[i][2] - Q[i - 1][2]) * f };
+      };
+      const a0 = gp + (Lt - 2 * gp - W) / 2;     // where the words start along the thread
+      // The run under the words: each letter lifts and takes the light as the
+      // run passes beneath it, then settles; the softer pass does it again, less.
+      const runX = (t) => xL + Lt * RUN(clamp((t - T_RUN) / (T_ARR - T_RUN)));
+      const LIVE = bez(0.45, 0, 0.55, 1);
+      const liveX = (t) => xL + Lt * LIVE(clamp((t - T_LIVE) / (T_LIVE_END - T_LIVE)));
+      const when = (fn, x, t0, t1) => { let lo = t0, hi = t1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (fn(m) < x) lo = m; else hi = m; } return (lo + hi) / 2; };
+      const eo = bez(0.2, 0.7, 0.3, 1), eio = bez(0.45, 0, 0.55, 1);
+      const bump = (tau) => {
+        if (tau <= 0) return 0;
+        if (tau < 0.08) return eo(tau / 0.08);
+        if (tau < 0.34) return 1 - 1.1 * eio((tau - 0.08) / 0.26);
+        if (tau < 0.52) return -0.1 * (1 - eio((tau - 0.34) / 0.18));
+        return 0;
+      };
+      const flash = (tau) => (tau <= 0 ? 0 : tau < 0.05 ? tau / 0.05 : Math.exp(-(tau - 0.05) / 0.08));
+      L.forEach((l) => { const x = xL + a0 + (l.x + l.wd / 2) * F; l.t1 = when(runX, x, T_RUN, T_ARR) - 0.03; l.t2 = when(liveX, x, T_LIVE, T_LIVE_END) - 0.03; });
+      const LIFT_A = 0.12 * F;
+
+      const frames = L.map(() => []), sF = segs.map(() => []), eF = [];
+      for (let k = 0; k <= NK; k++) {
+        const t = k / FPS, off = k / NK;
+        const st = state(t);
+        const T = offTable(st);
+        L.forEach((l, li) => {
+          const p = lookQ(T, a0 + (l.x + l.wd / 2) * F);
+          const b1 = bump(t - l.t1), b2 = bump(t - l.t2);
+          const lift = LIFT_A * (b1 + 0.45 * b2);
+          const glow = Math.round(Math.min(70, 70 * flash(t - l.t1) + 34 * flash(t - l.t2)));
+          frames[li].push({ offset: off, transform: `translate(${f3(p.x)}cqw, ${f3(p.y)}cqw) rotate(${f3(p.th * 180 / Math.PI)}deg) translate(${f3(-l.wd * F / 2)}cqw, ${f3(-(ascEm - midEm) * F - lift)}cqw)`, color: `color-mix(in srgb, var(--accent) ${glow}%, var(--ink))` });
+        });
+        if (t <= T_SW + 0.02) {
+          for (let i = 0; i < NS; i++) {
+            const [x0, y0] = pt(st, i / NS), [x1, y1] = pt(st, (i + 1) / NS);
+            sF[i].push({ offset: off, transform: `translate(${f3(x0)}cqw, ${f3(y0)}cqw) rotate(${f3(Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI)}deg) scaleX(${f3(Math.hypot(x1 - x0, y1 - y0) + 0.06)})` });
+          }
+        }
+        eF.push({ offset: off, transform: `translate(${f3(st.ex)}cqw, ${f3(st.ey)}cqw) scale(${t < T_SNAP ? 1 : f3(Math.max(0, 1 - (t - T_SNAP) / 0.12))})` });
+      }
+      L.forEach((l, li) => set(A.letters[li], frames[li]));
+      segs.forEach((sg, i) => { const fr = sF[i]; const last = fr[fr.length - 1]; set(A.segs[i], [...fr.map((f) => Object.assign({ opacity: 1 }, f)), { offset: at(T_SW + 0.03), transform: last.transform, opacity: 0 }, { offset: 1, transform: last.transform, opacity: 0 }]); });
+      set(A.portEnd, eF);
+
+      // The taut thread as one straight line; the run lights it, prompt to film.
+      taut.style.left = (xL - 0.085) + 'cqw'; taut.style.width = (Lt + 0.17) + 'cqw'; taut.style.top = (cy - 0.085) + 'cqw';
+      set(A.taut, keys([[0, { opacity: 0 }], [T_SW, { opacity: 0 }], [T_SW + 0.002, { opacity: 1 }], [D, { opacity: 1 }]]));
+      const tw = Lt + 0.17;
+      const lf = [{ offset: 0, clipPath: 'inset(0 100% 0 0)' }], kf = [{ offset: 0, transform: `translate(${f3(xL)}cqw, ${f3(cy)}cqw)`, opacity: 0 }];
+      for (let k = 0; k <= 40; k++) {
+        const t = T_RUN + (T_ARR - T_RUN) * k / 40, x = runX(t);
+        lf.push({ offset: at(t), clipPath: `inset(0 ${f3(Math.max(0, (xR - x) / tw * 100))}% 0 0)` });
+        kf.push({ offset: at(t), transform: `translate(${f3(x)}cqw, ${f3(cy)}cqw)`, opacity: k === 0 ? 0 : 1 });
+      }
+      lf.push({ offset: 1, clipPath: 'inset(0 0% 0 0)' });
+      kf.push({ offset: at(T_ARR + 0.16), transform: kf[kf.length - 1].transform, opacity: 0 }, { offset: 1, transform: kf[kf.length - 1].transform, opacity: 0 });
+      set(A.lit, lf); set(A.spark, kf);
+      set(A.litOp, keys([[0, { opacity: 1 }], [T_REN_END, { opacity: 1 }, 'ease-in-out'], [T_REN_END + 0.6, { opacity: 0.22 }], [D, { opacity: 0.22 }]]));
+      const k2 = [{ offset: 0, transform: `translate(${f3(xL)}cqw, ${f3(cy)}cqw)`, opacity: 0 }];
+      for (let k = 0; k <= 30; k++) {
+        const t = T_LIVE + (T_LIVE_END - T_LIVE) * k / 30, x = liveX(t);
+        k2.push({ offset: at(t), transform: `translate(${f3(x)}cqw, ${f3(cy)}cqw)`, opacity: f3(0.85 * Math.sin(Math.PI * Math.min(1, k / 30 * 1.06))) });
+      }
+      k2.push({ offset: 1, transform: k2[k2.length - 1].transform, opacity: 0 });
+      set(A.spark2, k2);
+
+      // Ports: the prompt's lights to start the run; the film's takes the end
+      // at the snap, the run on arrival, the soft pass after.
+      set(A.ringL, keys([[0, { opacity: 0.5 }], [T_RUN - 0.14, { opacity: 0.5 }, 'ease-out'], [T_RUN, { opacity: 1 }], [D, { opacity: 1 }]]));
+      set(A.dotL, keys([[0, { transform: 'scale(0.7)' }], [T_RUN - 0.14, { transform: 'scale(0.7)' }, SPRING], [T_RUN + 0.16, { transform: 'scale(1)' }], [D, { transform: 'scale(1)' }]]));
+      set(A.glowL, keys([[0, { opacity: 0 }], [T_RUN - 0.1, { opacity: 0 }, 'ease-out'], [T_RUN + 0.06, { opacity: 1 }, 'ease-in-out'], [T_RUN + 0.6, { opacity: 0 }], [D, { opacity: 0 }]]));
+      set(A.ringIn, keys([[0, { opacity: 0 }], [T_SNAP - 0.04, { opacity: 0 }, 'ease-out'], [T_SNAP + 0.06, { opacity: 1 }], [D, { opacity: 1 }]]));
+      set(A.dotIn, keys([[0, { transform: 'scale(0)' }], [T_SNAP - 0.03, { transform: 'scale(0)' }, SPRING], [T_SNAP + 0.24, { transform: 'scale(0.75)' }], [T_ARR - 0.03, { transform: 'scale(0.75)' }, SPRING], [T_ARR + 0.25, { transform: 'scale(1)' }], [D, { transform: 'scale(1)' }]]));
+      set(A.glowIn, keys([[0, { opacity: 0 }], [T_SNAP - 0.04, { opacity: 0 }, 'ease-out'], [T_SNAP + 0.06, { opacity: 1 }, 'ease-in-out'], [T_SNAP + 0.5, { opacity: 0 }], [T_ARR - 0.04, { opacity: 0 }, 'ease-out'], [T_ARR + 0.06, { opacity: 1 }, 'ease-in-out'], [T_ARR + 0.6, { opacity: 0 }], [T_LIVE_END - 0.05, { opacity: 0 }, 'ease-out'], [T_LIVE_END + 0.08, { opacity: 0.85 }, 'ease-in-out'], [T_LIVE_END + 0.55, { opacity: 0 }], [D, { opacity: 0 }]]));
+
+      // The film: an empty frame until the run arrives; then it is made, from
+      // its port across, the light of the run at its leading edge; then it plays.
+      const REN = 'cubic-bezier(.45,0,.25,1)';
+      set(A.ring, keys([[0, { opacity: 0 }], [T_ARR - 0.02, { opacity: 0 }, 'ease-out'], [T_ARR + 0.1, { opacity: 0.7 }, 'ease-in-out'], [T_REN_END + 0.1, { opacity: 0 }], [D, { opacity: 0 }]]));
+      set(A.latent, keys([[0, { opacity: 0.22 }], [T_SNAP - 0.02, { opacity: 0.22 }, 'ease-out'], [T_SNAP + 0.3, { opacity: 0.5 }, 'ease-in-out'], [T_ARR, { opacity: 0.42 }, 'ease-in-out'], [T_REN_END, { opacity: 0.6 }], [D, { opacity: 0.6 }]]));
+      set(A.pic, keys([[0, { clipPath: 'inset(0 100% 0 0)' }], [T_REN, { clipPath: 'inset(0 100% 0 0)' }, REN], [T_REN_END, { clipPath: 'inset(0 0% 0 0)' }], [D, { clipPath: 'inset(0 0% 0 0)' }]]));
+      set(A.beam, keys([[0, { transform: 'rotate(-12deg)' }], [T_REN, { transform: 'rotate(-12deg)' }, 'cubic-bezier(.4,0,.6,1)'], [T_LIVE_END, { transform: 'rotate(-2deg)' }, 'cubic-bezier(.45,0,.3,1)'], [D, { transform: 'rotate(24deg)' }]]));
+      set(A.halo, keys([[0, { transform: 'translate(-50%, -50%) scale(0.9)' }], [T_REN_END, { transform: 'translate(-50%, -50%) scale(0.9)' }, 'ease-in-out'], [T_LIVE_END, { transform: 'translate(-50%, -50%) scale(1.2)' }, 'ease-in-out'], [D, { transform: 'translate(-50%, -50%) scale(1)' }]]));
+      A.glints.forEach((g, i) => set(g, keys([[0, { transform: 'translateX(0)', opacity: 0.5 }], [T_REN, { transform: 'translateX(0)', opacity: 0.5 }, 'ease-in-out'], [D, { transform: `translateX(${i % 2 ? -16 : 12}%)`, opacity: 1 }]])));
+      set(A.track, keys([[0, { opacity: 0 }], [T_DONE, { opacity: 0 }, 'ease-out'], [T_DONE + 0.3, { opacity: 1 }], [D, { opacity: 1 }]]));
+      set(A.trackFill, keys([[0, { clipPath: 'inset(0 100% 0 0)' }], [T_DONE, { clipPath: 'inset(0 100% 0 0)' }], [D, { clipPath: 'inset(0 50% 0 0)' }]]));
+      set(A.ok, keys([[0, { strokeDashoffset: 100 }], [T_DONE - 0.04, { strokeDashoffset: 100 }, 'cubic-bezier(.2,.8,.2,1)'], [T_DONE + 0.24, { strokeDashoffset: 0 }], [D, { strokeDashoffset: 0 }]]));
+      // A slow push-in over the whole shot.
+      set(A.cam, keys([[0, { transform: 'scale(0.96)' }, 'cubic-bezier(.3,.1,.5,1)'], [3.3, { transform: 'scale(1)' }, 'cubic-bezier(.4,0,.6,1)'], [D, { transform: 'scale(1.035)' }]]));
+    };
+    build();
+    if (document.fonts) { document.fonts.ready.then(build); document.fonts.addEventListener('loadingdone', build); }
+    addEventListener('resize', build);
+    if (window.ResizeObserver) new ResizeObserver(build).observe(stage);
+  })();
+</script>
+</body>
+</html>

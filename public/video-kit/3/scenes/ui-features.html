@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.60 pop-soft · 2.00 pop-soft · 3.15 pop-soft">
+<title>In step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .stage * { box-sizing: border-box; }
+  /* Tints the frames are drawn with, from the variables above: dark mode
+     lights the ground with the screen's own glow, light mode casts shadows. */
+  .stage {
+    --wbar: color-mix(in srgb, var(--card) 90%, var(--ink));
+    --wedge: color-mix(in srgb, var(--ink) 17%, transparent);
+    --whi: color-mix(in srgb, var(--ink) 16%, transparent);
+    --wshadow: 0 0 0 0.08cqw color-mix(in srgb, var(--bg) 60%, transparent), 0 0 6cqw color-mix(in srgb, var(--accent) 9%, transparent), 0 2.4cqw 6cqw color-mix(in srgb, var(--bg) 85%, transparent);
+    --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+    --lift: color-mix(in srgb, var(--card) 70%, var(--bg));
+    --hi: var(--ink);
+  }
+  [data-mode="light"] .stage {
+    --wbar: color-mix(in srgb, var(--card) 93%, var(--ink));
+    --wedge: color-mix(in srgb, var(--ink) 15%, transparent);
+    --whi: color-mix(in srgb, var(--card) 80%, transparent);
+    --wshadow: 0 0.12cqw 0.3cqw color-mix(in srgb, var(--ink) 9%, transparent), 0 1.4cqw 3.2cqw color-mix(in srgb, var(--ink) 11%, transparent), 0 4.5cqw 9cqw color-mix(in srgb, var(--ink) 13%, transparent);
+    --glow: color-mix(in srgb, var(--accent) 9%, transparent);
+    --lift: var(--card);
+    --hi: var(--card);
+  }
+  .ground { position: absolute; inset: 0; background: radial-gradient(70% 80% at 50% 45%, var(--lift), var(--bg) 75%); }
+  .kicker {
+    margin: 0; font-family: var(--font-mono); font-size: 1.2cqw; font-weight: 500; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted); white-space: nowrap;
+  }
+  .headline {
+    margin: 0; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    line-height: 1.04;
+  }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.25em -0.3em -0.28em -0.3em); }
+  .headline .wi { display: inline-block; }
+  /* A window frame: its chrome and border are on .win, the picture slot
+     (.screen) is a plain 16:10 box inside it. */
+  .win { position: relative; border-radius: 1.1cqw; background: var(--wbar); box-shadow: var(--wshadow); }
+  .win::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 0.08cqw var(--wedge), inset 0 0.1cqw 0 var(--whi); }
+  .win .bar, .frame .bar { position: relative; height: 2.4cqw; display: flex; align-items: center; gap: 0.5cqw; padding: 0 1.05cqw; }
+  .win .bar i, .frame .bar i { width: 0.62cqw; height: 0.62cqw; border-radius: 50%; background: color-mix(in srgb, var(--ink) 19%, transparent); }
+  .screen { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden;
+    border-radius: 0 0 0.95cqw 0.95cqw; background: var(--card); container-type: inline-size; }
+  /* The stand-in: a calm desktop app in the scene's colours, sized in its
+     slot's own units (cqw = a hundredth of the slot's width). */
+  .app { position: absolute; inset: 0; display: flex; background: var(--card); color: var(--ink);
+    font-family: var(--font-text); font-size: 1.45cqw; line-height: 1.25; overflow: hidden; text-align: left; }
+  .app p, .app h3, .app figure { margin: 0; }
+  /* Kerned pairs ("To") can lose a sliver of a glyph when drawn turned in
+     perspective; the stand-in's small text sets without kerning. */
+  .app { font-kerning: none; }
+  .app .side { width: 13.3cqw; flex: none; padding: 2.3cqw 1.2cqw; display: flex; flex-direction: column; gap: 0.35cqw;
+    background: color-mix(in srgb, var(--bg) 40%, var(--card)); border-right: 0.12cqw solid var(--line); }
+  .app .brand { display: flex; align-items: center; gap: 0.9cqw; margin: 0 0 1.8cqw 0.6cqw; font-weight: 600; font-size: 1.45cqw; white-space: nowrap; }
+  .app .mark { width: 2.3cqw; height: 2.3cqw; border-radius: 0.65cqw; flex: none;
+    background: conic-gradient(from 220deg, var(--c1), var(--c2), var(--c3), var(--c1)); }
+  .app .nav { display: flex; align-items: center; gap: 0.9cqw; padding: 0.72cqw 0.8cqw; border-radius: 0.7cqw; color: var(--muted); white-space: nowrap; }
+  .app .nav i { width: 1.35cqw; height: 1.35cqw; border-radius: 0.42cqw; border: 0.15cqw solid currentColor; flex: none; }
+  .app .nav.on { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+  .app .sec { margin: 2cqw 0 0.5cqw 0.8cqw; font-family: var(--font-mono); font-size: 1cqw; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .app .nav i.d { border: 0; border-radius: 50%; width: 0.95cqw; height: 0.95cqw; margin: 0 0.2cqw; }
+  .app .d1 { background: var(--c1); } .app .d2 { background: var(--c2); } .app .d3 { background: var(--c3); }
+  .app .me { margin-top: auto; display: flex; align-items: center; gap: 0.9cqw; padding: 0 0.6cqw; }
+  .app .me i { width: 2.4cqw; height: 2.4cqw; border-radius: 50%; background: linear-gradient(140deg, var(--c1), var(--c2)); }
+  .app .me { font-size: 1.3cqw; color: var(--muted); white-space: nowrap; }
+  .app .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 1.5cqw 2.6cqw 2.8cqw; }
+  .app .top { height: 5.4cqw; flex: none; display: flex; align-items: center; gap: 1.3cqw; margin: 0 -1.5cqw 0 -2.8cqw; padding: 0 1.5cqw 0 2.8cqw;
+    border-bottom: 0.12cqw solid var(--line); }
+  .app .crumb { color: var(--muted); white-space: nowrap; } .app .crumb b { color: var(--ink); font-weight: 500; }
+  .app .search { margin-left: auto; width: 15cqw; height: 2.6cqw; border-radius: 1.3cqw; background: color-mix(in srgb, var(--ink) 6%, transparent);
+    display: flex; align-items: center; gap: 0.8cqw; padding: 0 1.1cqw; color: var(--muted); font-size: 1.2cqw; white-space: nowrap; }
+  .app .search::before { content: ''; width: 0.9cqw; height: 0.9cqw; border-radius: 50%; box-shadow: inset 0 0 0 0.16cqw currentColor; flex: none; }
+  .app .wm { width: 6.5cqw; height: 1.1cqw; border-radius: 0.6cqw; background: color-mix(in srgb, var(--ink) 80%, transparent); }
+  .app .faces { display: flex; padding-left: 0.8cqw; }
+  .app .faces i { width: 2.5cqw; height: 2.5cqw; border-radius: 50%; margin-left: -0.8cqw; box-shadow: 0 0 0 0.25cqw var(--card); }
+  .app .faces i:nth-child(1) { background: linear-gradient(140deg, var(--c3), var(--accent)); }
+  .app .faces i:nth-child(2) { background: linear-gradient(140deg, var(--c2), var(--c1)); }
+  .app .faces i:nth-child(3) { background: linear-gradient(140deg, var(--c1), var(--c3)); }
+  .app .btn { padding: 0.72cqw 1.5cqw; border-radius: 0.8cqw; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 1.3cqw; white-space: nowrap; }
+  .app .head { display: flex; align-items: flex-start; justify-content: space-between; padding: 2.7cqw 0 2.1cqw; }
+  .app h3 { font-size: 2.9cqw; font-weight: 600; letter-spacing: -0.025em; white-space: nowrap; line-height: 1.1; }
+  .app .sub { color: var(--muted); margin-top: 0.5cqw; font-size: 1.3cqw; white-space: nowrap; }
+  .app .seg { display: flex; gap: 0.3cqw; padding: 0.3cqw; border-radius: 0.9cqw; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .app .seg span { padding: 0.5cqw 1.2cqw; border-radius: 0.6cqw; color: var(--muted); font-size: 1.2cqw; white-space: nowrap; }
+  .app .seg .on { background: var(--card); color: var(--ink); box-shadow: 0 0.1cqw 0.35cqw color-mix(in srgb, var(--ink) 14%, transparent); }
+  .app .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2cqw; }
+  .app .img { position: relative; height: 18.4cqw; border-radius: 1.1cqw; overflow: hidden; }
+  .app .cap { display: flex; align-items: center; justify-content: space-between; margin-top: 0.9cqw; font-weight: 500; white-space: nowrap; }
+  .app .cap span { color: var(--muted); font-weight: 400; font-size: 1.2cqw; }
+  /* Pictures drawn as gradients: a low sun over water, a film frame, a lit sphere. */
+  .app .sun { background:
+      linear-gradient(to bottom, transparent 0 63%, color-mix(in srgb, var(--c2) 30%, var(--bg)) 63%, color-mix(in srgb, var(--accent) 16%, var(--bg)) 100%),
+      radial-gradient(circle at 50% 63%, color-mix(in srgb, var(--c1) 78%, var(--hi)) 0 3.6cqw, transparent 3.7cqw),
+      linear-gradient(to bottom, color-mix(in srgb, var(--c2) 50%, var(--card)) 0%, color-mix(in srgb, var(--c1) 58%, var(--card)) 63%); }
+  .app .sun::after { content: ''; position: absolute; left: 41%; right: 41%; top: 67.5%; height: 0.35cqw; border-radius: 1cqw;
+    background: color-mix(in srgb, var(--c1) 60%, transparent); box-shadow: 0 1cqw 0 -0.05cqw color-mix(in srgb, var(--c1) 35%, transparent), 0 2cqw 0 -0.1cqw color-mix(in srgb, var(--c1) 20%, transparent); }
+  .app .film { background: radial-gradient(90% 120% at 30% 20%, color-mix(in srgb, var(--accent) 55%, var(--bg)), color-mix(in srgb, var(--c3) 25%, var(--bg)) 60%, var(--bg)); }
+  .app .film::before { content: ''; position: absolute; left: 50%; top: 46%; width: 4.4cqw; height: 4.4cqw; transform: translate(-50%, -50%);
+    border-radius: 50%; background: color-mix(in srgb, var(--card) 30%, transparent); box-shadow: inset 0 0 0 0.12cqw color-mix(in srgb, var(--ink) 30%, transparent); }
+  .app .film::after { content: ''; position: absolute; left: 51%; top: 46%; transform: translate(-40%, -50%);
+    border-left: 1.4cqw solid color-mix(in srgb, var(--ink) 92%, var(--accent)); border-top: 0.85cqw solid transparent; border-bottom: 0.85cqw solid transparent; }
+  .app .film s { position: absolute; left: 1.4cqw; right: 1.4cqw; bottom: 1.3cqw; height: 0.4cqw; border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .app .film s::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: inherit; background: var(--ink); }
+  .app .orb { background: linear-gradient(to bottom, color-mix(in srgb, var(--c3) 26%, var(--card)), color-mix(in srgb, var(--c3) 12%, var(--card))); }
+  .app .orb::before { content: ''; position: absolute; left: 50%; top: 47%; width: 8.6cqw; height: 8.6cqw; transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(circle at 36% 30%, color-mix(in srgb, var(--hi) 75%, var(--c3)) 0%, var(--c3) 38%, color-mix(in srgb, var(--c3) 45%, var(--bg)) 100%); }
+  .app .orb::after { content: ''; position: absolute; left: 50%; top: 80%; width: 9cqw; height: 1.4cqw; transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--bg) 40%, transparent), transparent); }
+  .app .lower { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.55fr 1fr; gap: 2.6cqw; margin-top: 2.4cqw; }
+  .app .panel { border: 0.12cqw solid var(--line); border-radius: 1.2cqw; padding: 1.7cqw 1.9cqw; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .app .ph { display: flex; align-items: baseline; justify-content: space-between; white-space: nowrap; }
+  .app .ph span { color: var(--muted); font-size: 1.25cqw; }
+  .app .big { font-size: 2.6cqw; font-weight: 600; letter-spacing: -0.03em; margin-top: 0.3cqw; white-space: nowrap; }
+  .app .big em { font-style: normal; font-size: 1.15cqw; font-weight: 500; color: var(--accent); margin-left: 0.8cqw; letter-spacing: 0;
+    padding: 0.25cqw 0.6cqw; border-radius: 0.5cqw; background: color-mix(in srgb, var(--accent) 14%, transparent); vertical-align: 0.35cqw; }
+  .app .chart { flex: 1; min-height: 6cqw; width: 100%; margin-top: 1cqw; }
+  .app .chart .ln { fill: none; stroke: var(--accent); stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+  .app .chart .ar { fill: color-mix(in srgb, var(--accent) 13%, transparent); stroke: none; }
+  .app .chart .gl { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .app .row { display: flex; align-items: center; gap: 1cqw; padding: 0.95cqw 0; border-top: 0.12cqw solid var(--line); white-space: nowrap; }
+  .app .row:first-of-type { border-top: 0; margin-top: 0.6cqw; }
+  .app .row i { width: 2.3cqw; height: 2.3cqw; border-radius: 0.7cqw; flex: none; }
+  .app .row:nth-of-type(1) i { background: linear-gradient(140deg, var(--c2), var(--c1)); }
+  .app .row:nth-of-type(2) i { background: linear-gradient(140deg, var(--accent), var(--c3)); }
+  .app .row:nth-of-type(3) i { background: linear-gradient(140deg, var(--c3), var(--c1)); }
+  .app .row:nth-of-type(4) i { background: linear-gradient(140deg, var(--c1), var(--accent)); }
+  .app .row b { flex: 1; min-width: 0; overflow: hidden; font-weight: 400; }
+  .app .row span { color: var(--muted); font-size: 1.2cqw; }
+  /* In step: the window opens wide, then steps aside, and its features come
+     into the list beside it one beat at a time. The camera makes one slow
+     move the whole time: it carries the window aside and turns it, little
+     by little, until it faces the list. On each feature a part of the
+     picture lifts off the window toward the camera, lit, while the rest
+     falls into a soft shade; the last one stays lifted. The window is
+     always whole in the frame. */
+  .rig { position: absolute; inset: 0; perspective: 86cqw; perspective-origin: 50cqw 28.125cqw; }
+  .hold { position: absolute; left: 0; top: 0; width: 57cqw; transform-origin: 50% 50%; }
+  /* The lamp, inside the window over its picture: a soft shade around the
+     part that lifts, in the window's own units. It only ever shades, and
+     lightly, whatever the picture holds. */
+  .shade { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+  .lamp { position: absolute; left: -60cqw; top: -42cqw; width: 120cqw; height: 84cqw; opacity: 0;
+    background: radial-gradient(17cqw 14cqw at 50% 50%, transparent 0 38%, color-mix(in srgb, var(--bg) 40%, transparent) 70%); }
+  [data-mode="light"] .lamp { background: radial-gradient(17cqw 14cqw at 50% 50%, transparent 0 38%, color-mix(in srgb, var(--ink) 10%, transparent) 70%); }
+  /* A lifted part: a copy of the picture slot (the same picture), cropped
+     by its pane to one region of it and laid exactly over that region, so
+     at rest it can't be told from the window; it lifts with its shadow. */
+  .lift { position: absolute; z-index: 1; opacity: 0; transform-origin: 50% 100%; pointer-events: none; }
+  .lift .cast { position: absolute; inset: 0; border-radius: 0.55cqw; opacity: 0;
+    box-shadow: 0 2.2cqw 3.6cqw -0.6cqw color-mix(in srgb, var(--bg) 92%, transparent), 0 0.5cqw 1.1cqw color-mix(in srgb, var(--bg) 75%, transparent); }
+  [data-mode="light"] .lift .cast { box-shadow: 0 2.2cqw 3.6cqw -0.7cqw color-mix(in srgb, var(--ink) 28%, transparent), 0 0.4cqw 0.9cqw color-mix(in srgb, var(--ink) 14%, transparent); }
+  .lift .pane { position: absolute; inset: 0; overflow: hidden; border-radius: 0.55cqw; background: var(--card); }
+  .lift .pane::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 0.08cqw color-mix(in srgb, var(--ink) 22%, transparent), inset 0 0.1cqw 0 color-mix(in srgb, var(--ink) 14%, transparent); }
+  .lift .pane .screen { position: absolute; margin: 0; border-radius: 0; }
+  /* In a copy of the drawn stand-in only the band of tiles is ever seen:
+     the rest keeps its size but draws nothing (it renders much faster). */
+  .lift .app .side > *, .lift .app .top > *, .lift:not(.low) .app .lower { display: none; }
+  .lift .app .head, .lift.low .app .tiles { visibility: hidden; }
+  .list { position: absolute; left: 65cqw; width: 29.5cqw; top: 50%; transform: translateY(-50%); margin: 0; display: flex; flex-direction: column; gap: 3.3cqw; }
+  .tag { display: flex; flex-direction: column; gap: 1cqw; }
+  .tag .n { display: flex; align-items: center; gap: 1cqw; font-family: var(--font-mono); font-size: 1.35cqw; font-weight: 500; letter-spacing: 0.08em; color: var(--muted); }
+  .tag .n b { font-weight: 500; color: var(--accent); }
+  /* One rule per row: the hairline, and the accent growing along it. */
+  .tag .track { position: relative; flex: 1; height: 0.08cqw; background: var(--line); }
+  .tag .track i { position: absolute; left: 0; right: 0; top: -0.07cqw; height: 0.22cqw; border-radius: 0.11cqw; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); }
+  .tag .tx { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: calc(var(--display-track) * 0.6);
+    font-size: 3.2cqw; line-height: 1.06; text-wrap: balance; }
+  .tag .tx .w { display: inline-block; white-space: pre; clip-path: inset(-0.25em -0.3em -0.28em -0.3em); }
+  .tag .tx .wi { display: inline-block; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="ground"></div>
+  <div class="rig"><div class="hold">
+    <div class="win">
+      <div class="bar"><i></i><i></i><i></i></div>
+        <div class="screen" data-fil-image="shot" data-fil-label="Screenshot" data-fil-fit="cover">
+          <div class="app" aria-hidden="true">
+            <aside class="side">
+              <p class="brand"><i class="mark"></i>Workspace</p>
+              <p class="nav on"><i></i>Home</p>
+              <p class="nav"><i></i>Projects</p>
+              <p class="nav"><i></i>Library</p>
+              <p class="nav"><i></i>Shared</p>
+              <p class="sec">Spaces</p>
+              <p class="nav"><i class="d d1"></i>Launch</p>
+              <p class="nav"><i class="d d2"></i>Brand</p>
+              <p class="nav"><i class="d d3"></i>Campaign</p>
+              <p class="me"><i></i>Sam Rivera</p>
+            </aside>
+            <section class="main">
+              <div class="top"><p class="crumb">Projects &nbsp;/&nbsp; <b>Spring launch</b></p><span class="search">Search</span><span class="faces"><i></i><i></i><i></i></span><span class="btn">Share</span></div>
+              <div class="head"><div><h3>Spring launch</h3><p class="sub">6 pieces · edited 2 min ago</p></div><p class="seg"><span class="on">Grid</span><span>List</span><span>Board</span></p></div>
+              <div class="tiles">
+                <figure><div class="img sun"></div><p class="cap">Poster<span>4 versions</span></p></figure>
+                <figure><div class="img film"><s></s></div><p class="cap">Launch film<span>0:45</span></p></figure>
+                <figure><div class="img orb"></div><p class="cap">Product model<span>3D</span></p></figure>
+              </div>
+              <div class="lower">
+                <div class="panel"><p class="ph">Views<span>Last 30 days</span></p><p class="big">12,480<em>+18%</em></p>
+                  <svg class="chart" viewBox="0 0 100 30" preserveAspectRatio="none"><path class="gl" d="M0 10H100M0 20H100"/><path class="ar" d="M0 26 C8 25 12 22 18 23 S30 17 36 18 S48 12 55 14 S66 8 72 10 S86 4 92 5 L100 3 V30 H0Z"/><path class="ln" d="M0 26 C8 25 12 22 18 23 S30 17 36 18 S48 12 55 14 S66 8 72 10 S86 4 92 5 L100 3"/></svg></div>
+                <div class="panel"><p class="ph">Activity<span>Today</span></p>
+                  <div class="row"><i></i><b>Poster approved</b><span>2m</span></div>
+                  <div class="row"><i></i><b>Film exported</b><span>1h</span></div>
+                  <div class="row"><i></i><b>Site published</b><span>3h</span></div>
+                  <div class="row"><i></i><b>Model updated</b><span>5h</span></div></div>
+              </div>
+            </section>
+          </div>
+        </div>
+      <span class="shade"><i class="lamp"></i></span>
+    </div>
+  </div></div>
+  <div class="list" data-fil-text="features" data-fil-label="Features">Stills that sell · Films that move · Models that turn</div>
+</main>
+<script>
+  (() => {
+    const EASE = {
+      in: 'cubic-bezier(.2,.8,.2,1)', move: 'cubic-bezier(.65,0,.35,1)', soft: 'cubic-bezier(.4,0,.2,1)',
+      // The camera: leaves with weight, lands long and soft, still drifting
+      // when the next beat takes it.
+      cam: 'cubic-bezier(.62,0,.12,1)',
+    };
+    const stage = document.querySelector('.stage');
+    // One animation from 0 s through timed steps: [[seconds, keyframe, easing to the next], ...].
+    const tl = (el, steps, o = {}) => {
+      const end = steps[steps.length - 1][0];
+      const kf = steps.map(([t, p, e]) => Object.assign({}, p, { offset: t / end, easing: e || 'linear' }));
+      if (kf[0].offset > 0) kf.unshift(Object.assign({}, steps[0][1], { offset: 0, easing: 'linear' }));
+      return el.animate(kf, Object.assign({ duration: end * 1000, fill: 'both' }, o));
+    };
+    // A line's words, each in a mask: returns the inner spans.
+    const split = (el) => {
+      const words = el.textContent.trim().split(/\s+/).filter(Boolean);
+      el.textContent = '';
+      return words.map((w, i) => {
+        const o = document.createElement('span'), x = document.createElement('span');
+        o.className = 'w'; x.className = 'wi'; x.textContent = w;
+        o.append(x); el.append(o);
+        if (i < words.length - 1) el.append(' ');
+        return x;
+      });
+    };
+    const linesOf = (inner) => new Set(inner.map((x) => Math.round(x.parentNode.offsetTop))).size;
+    const unit = () => stage.getBoundingClientRect().width / 100;
+    const whenFonts = (fit) => {
+      fit();
+      if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+      addEventListener('resize', fit);
+      if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+    };
+    const list = document.querySelector('.list'), hold = document.querySelector('.hold');
+    const lamp = document.querySelector('.lamp');
+    const items = list.textContent.split(' · ').map((s) => s.trim()).filter(Boolean).slice(0, 4);
+    list.textContent = '';
+    const tags = items.map((text, i) => {
+      const tag = document.createElement('div'), n = document.createElement('span'), tx = document.createElement('p');
+      tag.className = 'tag'; n.className = 'n'; tx.className = 'tx';
+      n.innerHTML = '<b>' + String(i + 1).padStart(2, '0') + '</b>'; tx.textContent = text;
+      tag.append(n, tx); list.append(tag);
+      return { tag, n, tx, words: split(tx), i };
+    });
+    const K = tags.length, T0 = 0.4, BEAT = Math.min(1.25, 3.45 / K), END = T0 + K * BEAT;
+    // A cubic-bezier easing as a function, for the camera's path.
+    const bez = (x1, y1, x2, y2) => (x) => {
+      const cx = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+      let lo = 0, hi = 1, t = x;
+      for (let k = 0; k < 40; k++) { t = (lo + hi) / 2; if (cx(t, x1, x2) < x) lo = t; else hi = t; }
+      return cx(t, y1, y2);
+    };
+    const clamp01 = (v) => Math.max(0, Math.min(1, v)), mix = (a, b, p) => a + (b - a) * p;
+
+    // The camera. The window is always whole in the frame: each pose turns it
+    // (rotateY, in perspective) and is placed so the window, as the camera
+    // sees it, fills the zone left of the list.
+    const W = 57, BAR = 2.4, H = W / 1.6, WH = BAR + H, P = 86, OX = 50, OY = 28.125, Z0 = 3.2, Z1 = 61.6;
+    const proj = (x, z) => OX + (x - OX) * P / (P - z);
+    const extent = (th, sc, cx) => {
+      const r = th * Math.PI / 180, hw = sc * W / 2;
+      return [proj(cx - hw * Math.cos(r), hw * Math.sin(r)), proj(cx + hw * Math.cos(r), -hw * Math.sin(r))];
+    };
+    const place = (th, sc) => {
+      let cx = (Z0 + Z1) / 2;
+      for (let k = 0; k < 24; k++) { const [l, r] = extent(th, sc, cx); cx += (Z0 + Z1) / 2 - (l + r) / 2; }
+      return cx;
+    };
+    const pose = (th, sc, cx) =>
+      `translate(${(cx - W / 2).toFixed(3)}cqw, ${(OY - WH / 2).toFixed(3)}cqw) rotateY(${th.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+    // One move from first frame to last: aside from the centre, then a slow
+    // turn (the far edge receding on the left) and lean in, settled by ~4.2 s.
+    const aside = bez(0.3, 0, 0.12, 1), turn = bez(0.38, 0, 0.42, 1), TH = -15, S0 = 1.13;
+    const camAt = (t) => {
+      const a = aside(clamp01((t - 0.08) / 1.1)), u = turn(clamp01((t - 0.25) / 4.75));
+      const th = TH * u, sc = 1.0 + 0.05 * u;
+      return pose(th * a, mix(S0, sc, a), mix(50, place(th * a, sc), a));
+    };
+    const cs = [];
+    for (let t = 0; t <= 5.0001; t += 0.05) cs.push([+t.toFixed(2), { transform: camAt(t) }]);
+    tl(hold, cs);
+
+    // The parts that lift, one per feature: [x, y, w, h] as fractions of the
+    // picture. The thirds of its upper band, right of a sidebar, where most
+    // apps keep their main cards, left to right; a fourth is the lower left.
+    const third = (j) => [0.1595 + j * 0.2785, 0.232, 0.27, 0.368], low = [0.163, 0.607, 0.49, 0.37];
+    const parts = K === 1 ? [third(1)] : K === 2 ? [third(0), third(2)] : [third(0), third(1), third(2), low].slice(0, K);
+    const part = (i) => parts[i];
+    const at = (X, Y, sc = 1) => `translate(${X.toFixed(3)}cqw, ${Y.toFixed(3)}cqw) scale(${sc})`;
+    const spot = (i, sc = 1) => { const [x, y, w, h] = part(i); return at((x + w / 2) * W, BAR + (y + h / 2) * H, sc); };
+    const ls = [[0, { transform: spot(0), opacity: 0 }], [T0 + 0.1, { transform: spot(0), opacity: 0 }, 'cubic-bezier(.4,0,.2,1)'], [T0 + 0.7, { transform: spot(0), opacity: 1 }]];
+    const glide = 'cubic-bezier(.6,0,.2,1)';
+    for (let i = 1; i < K; i++) { const t = T0 + i * BEAT; ls.push([t + 0.05, { transform: spot(i - 1), opacity: 1 }, glide], [t + 0.6, { transform: spot(i), opacity: 1 }]); }
+    ls.push([5, { transform: spot(K - 1), opacity: 1 }]);
+    tl(lamp, ls);
+    // Each part: a copy of the picture slot in a pane over its own region.
+    const win = document.querySelector('.win'), slot = document.querySelector('.win > .screen');
+    for (let i = 0; i < K; i++) {
+      const [x, y, w, h] = part(i), t = T0 + i * BEAT;
+      const lift = document.createElement('div'), cast = document.createElement('i'), pane = document.createElement('div'), copy = slot.cloneNode(true);
+      lift.className = parts[i] === low ? 'lift low' : 'lift'; cast.className = 'cast'; pane.className = 'pane';
+      Object.assign(lift.style, { left: x * W + 'cqw', top: BAR + y * H + 'cqw', width: w * W + 'cqw', height: h * H + 'cqw' });
+      Object.assign(copy.style, { left: -x * W + 'cqw', top: -y * H + 'cqw', width: W + 'cqw' });
+      pane.append(copy); lift.append(cast, pane); win.append(lift);
+      const up = 'translateY(-0.55cqw) scale(1.065)', flat = 'translateY(0cqw) scale(1)';
+      // It rises once the one before has settled, and is up before the next beat.
+      const r = t + (i ? Math.min(0.36, BEAT * 0.4) : 0.12), rise = Math.min(0.62, t + BEAT - r - 0.05);
+      const ks = [[r - 0.12, { opacity: 0, transform: flat }, 'cubic-bezier(.4,0,.2,1)'], [r, { opacity: 1, transform: flat }, 'cubic-bezier(.2,.8,.2,1)'], [r + rise, { opacity: 1, transform: up }]];
+      const cks = [[r, { opacity: 0 }, 'cubic-bezier(.2,.8,.2,1)'], [r + rise, { opacity: 1 }]];
+      if (i < K - 1) {
+        const n = t + BEAT;
+        ks.push([n, { opacity: 1, transform: up }, 'cubic-bezier(.5,0,.3,1)'], [n + 0.3, { opacity: 1, transform: flat }, 'linear'], [n + 0.4, { opacity: 0, transform: flat }]);
+        cks.push([n, { opacity: 1 }, 'cubic-bezier(.5,0,.3,1)'], [n + 0.28, { opacity: 0 }]);
+      }
+      ks.push([5, ks[ks.length - 1][1]]); cks.push([5, cks[cks.length - 1][1]]);
+      tl(lift, ks); tl(cast, cks);
+    }
+
+    // The list: each number with its words, on its beat, its accent growing
+    // along its rule; the one before steps back. The last one stays lit.
+    const DIM = document.documentElement.getAttribute('data-mode') === 'light' ? 0.5 : 0.34;
+    tags.forEach(({ tag, n, words, i }) => {
+      const t = T0 + i * BEAT;
+      const track = document.createElement('span'), fill = document.createElement('i');
+      track.className = 'track'; track.append(fill); n.append(track);
+      tl(n, [[t, { opacity: 0, transform: 'translateX(-1cqw)' }, EASE.in], [t + 0.5, { opacity: 1, transform: 'translateX(0cqw)' }]]);
+      words.forEach((x, k) => tl(x, [[t + 0.08 + k * 0.05, { transform: 'translateY(150%)', opacity: 0 }, EASE.in], [t + 0.85 + k * 0.05, { transform: 'translateY(0%)', opacity: 1 }]]));
+      const grow = Math.min(0.8, BEAT - 0.1);
+      const fs = [[t + 0.05, { transform: 'scaleX(0)', opacity: 1 }, 'cubic-bezier(.4,0,.2,1)'], [t + 0.05 + grow, { transform: 'scaleX(1)', opacity: 1 }]];
+      if (i < K - 1) fs.push([t + BEAT, { transform: 'scaleX(1)', opacity: 1 }, EASE.soft], [t + BEAT + 0.4, { transform: 'scaleX(1)', opacity: 0.16 }]);
+      fs.push([5, { transform: 'scaleX(1)', opacity: i < K - 1 ? 0.16 : 1 }]);
+      tl(fill, fs);
+      const ts = [[0, { opacity: 1 }]];
+      if (i < K - 1) ts.push([t + BEAT, { opacity: 1 }, EASE.soft], [t + BEAT + 0.45, { opacity: DIM }]);
+      ts.push([5, { opacity: i < K - 1 ? DIM : 1 }]);
+      tl(tag, ts);
+    });
+
+    const fit = () => {
+      if (!(unit() > 0)) return;
+      const size = (fs) => tags.forEach(({ tx }) => (tx.style.fontSize = fs + 'cqw'));
+      const ok = (lines) => tags.every(({ tx, words }) => linesOf(words) <= lines && words.every((x) => x.parentNode.offsetWidth <= tx.clientWidth + 1));
+      let fs = 3.2;
+      for (let k = 0; k < 40; k++) { size(fs); if (ok(1) || fs < 2.5) break; fs *= 0.97; }
+      if (ok(1)) return;
+      fs = 3.2;
+      for (let k = 0; k < 40; k++) { size(fs); if (ok(2) || fs < 1.2) break; fs *= 0.96; }
+    };
+    whenFonts(fit);
+  })();
+</script>
+</body>
+</html>

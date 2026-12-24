@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="1.13 snap · 1.50 click · 2.70 ting · 3.46 pop-soft">
+<title>Nothing lost</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+    --hair: 0.09cqw;
+    /* Pictures keep their own light and dark in either mode (aliases, not new colours). */
+    --lo: var(--bg); --hi: var(--ink);
+  }
+  :root[data-mode="light"] .stage { --lo: var(--ink); --hi: var(--card); }
+  .stage::before {
+    content: ''; position: absolute; inset: 0;
+    background-image: radial-gradient(circle at center, color-mix(in srgb, var(--ink) 11%, transparent) 0.075cqw, transparent 0.1cqw);
+    background-size: 1.6cqw 1.6cqw; background-position: 0.8cqw 0.8cqw;
+  }
+  .src { display: none; }
+  .fg { position: absolute; inset: 0; transform-origin: 0 0; }
+
+  /* A run node: its version, what came out, what was asked. */
+  .run { position: absolute; left: 0; top: 0; width: 18cqw; height: 20.6cqw; box-sizing: border-box; border-radius: 1.1cqw; transform-origin: 0 0;
+    background: var(--card); box-shadow: inset 0 0 0 var(--hair) var(--line), 0 1.4cqw 3cqw -1cqw color-mix(in srgb, var(--bg) 80%, transparent); }
+  :root[data-mode="light"] .run { box-shadow: inset 0 0 0 var(--hair) var(--line), 0 1.2cqw 2.6cqw -1cqw color-mix(in srgb, var(--ink) 18%, transparent); }
+  .run .top { position: absolute; left: 1cqw; right: 0.8cqw; top: 0; height: 3cqw; display: flex; align-items: center; gap: 0.6cqw; white-space: nowrap;
+    font-family: var(--font-mono); font-size: 1.3cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .run .top > i { width: 0.62cqw; height: 0.62cqw; border-radius: 50%; background: color-mix(in srgb, var(--ink) 45%, transparent); flex: none; }
+  .run .top .v { position: relative; color: var(--ink); flex: none; height: 1.4em; overflow: hidden; }
+  .run .top .v span { display: block; line-height: 1.4em; }
+  .run .top .v span + span { position: absolute; left: 0; top: 0; }
+  .run .top .from { color: color-mix(in srgb, var(--ink) 72%, transparent); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .run .pic { position: absolute; left: 0.8cqw; right: 0.8cqw; top: 3cqw; height: 11.6cqw; border-radius: 0.6cqw; overflow: hidden; background: var(--lo); }
+  .run .pic .ly, .th .ly { position: absolute; inset: 0; container-type: size; overflow: hidden; }
+  .run .pic .ly i, .run .pic .ly div, .run .pic .ly svg, .th .ly i, .th .ly div, .th .ly svg { position: absolute; display: block; }
+  .run .pic .vig { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, transparent 55%, color-mix(in srgb, var(--lo) 45%, transparent)); }
+  .run .askw { position: absolute; left: 1cqw; right: 1cqw; top: 15.5cqw; height: 3.8cqw; overflow: hidden; }
+  .run .ask { position: absolute; left: 0; right: 0; top: 0; margin: 0;
+    font-family: var(--font-text); font-size: 1.5cqw; line-height: 1.24; font-weight: 500; letter-spacing: -0.01em; color: var(--ink); text-wrap: pretty; }
+  .run .port { position: absolute; top: 50%; width: 0.9cqw; height: 0.9cqw; margin-top: -0.45cqw; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 0.12cqw color-mix(in srgb, var(--ink) 40%, transparent); }
+  .run .port.in { left: -0.45cqw; } .run .port.out { right: -0.45cqw; }
+  .lift-shadow { position: absolute; left: 0; top: 0; width: 18cqw; height: 20.6cqw; border-radius: 2cqw; transform-origin: 0 0; background: color-mix(in srgb, var(--bg) 90%, transparent); filter: blur(1.6cqw); opacity: 0.8; }
+  :root[data-mode="light"] .lift-shadow { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .go { margin-left: auto; position: relative; display: flex; align-items: center; gap: 0.45cqw; height: 1.95cqw; padding: 0 0.75cqw 0 0.6cqw; border-radius: 1cqw; flex: none;
+    background: var(--accent); color: var(--accent-ink); font-weight: 600; letter-spacing: 0.06em; }
+  .go .gi { position: relative; width: 0.9cqw; height: 0.9cqw; flex: none; }
+  .go .gi svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+  .go .flash { position: absolute; inset: -0.35cqw; border-radius: 1.3cqw; box-shadow: 0 0 0 0.14cqw var(--accent); opacity: 0; }
+  .ok { margin-left: auto; width: 1.8cqw; height: 1.8cqw; position: relative; flex: none; }
+  .ok .bd { position: absolute; inset: 0; border-radius: 50%; background: var(--accent); }
+  .ok svg { position: absolute; inset: 0.38cqw; width: 1.04cqw; height: 1.04cqw; overflow: visible; }
+  .run .pic .art { position: absolute; inset: -4%; display: block; }
+  .run .veil { position: absolute; inset: 0; border-radius: inherit; background: var(--bg); opacity: 0; pointer-events: none; }
+  .thr { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; pointer-events: none; }
+  .thr path { fill: none; stroke: var(--accent); stroke-width: 0.18; stroke-linecap: round; }
+
+  /* The node's history: every version as a picture, a frame on the one shown. */
+  .strip { position: absolute; left: 0; top: 0; width: 100cqw; height: 4cqw; }
+  .th { position: absolute; top: 0; width: 5cqw; height: 3.4cqw; border-radius: 0.45cqw; overflow: hidden; background: var(--lo);
+    box-shadow: 0 0 0 var(--hair) color-mix(in srgb, var(--ink) 12%, transparent); }
+  .th .dim { display: none; }
+  .th.new { opacity: 0; }
+  .slot { position: absolute; top: 0; width: 5cqw; height: 3.4cqw; box-sizing: border-box; border-radius: 0.45cqw; box-shadow: inset 0 0 0 var(--hair) color-mix(in srgb, var(--ink) 22%, transparent); }
+  .frame { position: absolute; top: -0.42cqw; width: 5.84cqw; height: 4.24cqw; margin-left: -0.42cqw; border-radius: 0.75cqw; box-shadow: 0 0 0 0.18cqw var(--ink); }
+  .ring11 { position: absolute; top: -0.42cqw; width: 5.84cqw; height: 4.24cqw; margin-left: -0.42cqw; border-radius: 0.75cqw; box-shadow: 0 0 0 0.18cqw var(--accent); opacity: 0; }
+  .cur { position: absolute; left: 0; top: 0; width: 3cqw; height: 3cqw; z-index: 20; transform-origin: 10% 8%; }
+  .cur svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .cur path { fill: var(--ink); stroke: var(--bg); stroke-width: 1.3; stroke-linejoin: round; }
+
+  .headline {
+    position: absolute; left: 50%; top: 0; margin: 0; width: 84cqw;
+    transform: translateX(-50%); text-align: center; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 4.4cqw; line-height: 1.04;
+  }
+  .headline .w { display: inline-block; white-space: pre; }
+  .fly { position: absolute; left: 0; top: 0; width: 5cqw; height: 3.4cqw; border-radius: 0.45cqw; overflow: hidden; transform-origin: 0 0; opacity: 0; z-index: 9; box-shadow: 0 1cqw 2cqw -0.6cqw color-mix(in srgb, var(--bg) 70%, transparent); }
+  .fly .ly { position: absolute; inset: 0; container-type: size; overflow: hidden; background: var(--lo); }
+  .fly .ly i, .fly .ly div, .fly .ly svg { position: absolute; display: block; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="fg">
+    <svg class="thr" viewBox="0 0 100 56.25" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" d="M 0 0"/></svg>
+    <div class="nodes"></div>
+    <div class="strip"></div>
+    <div class="cur"><svg viewBox="0 0 20 20"><path d="M3 2 L3 16.5 L6.8 12.9 L9.4 18.6 L12 17.4 L9.5 11.9 L14.6 11.7 Z"/></svg></div>
+  </div>
+  <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Nothing you ask for is lost.</h1>
+  <p class="src" data-fil-text="asks" data-fil-label="Asks (it rewinds to the first)">Orbit poster, midnight blue · Orbit poster, first pass · Add a moon · Warmer sky · Make it a sunset · Bigger sun · Teal dawn over the sea · Lower the horizon · Violet hour · Back to night, more stars</p>
+  <p class="src" data-fil-text="take" data-fil-label="The new take's ask">Midnight blue, full moon over the sea</p>
+  <p class="src" data-fil-text="run" data-fil-label="Button">Run</p>
+  <p class="src" data-fil-text="from" data-fil-label="Rerun tag (before the version it came from)">from</p>
+</main>
+<script>
+  // The headline lands; under it, one node and its history, every version as a
+  // picture in a strip. A hand drags the frame back along the strip, slowing
+  // as it goes, and the node cuts to each version until it rests on V3. Run
+  // is pressed: the node makes one move to its place on the left, a thread
+  // draws out of it and V11 grows from the thread's end, "from V3", its own
+  // ask, its picture resolving and checked; then V11 joins the end of the
+  // strip. Every version kept. A slow push-in runs the whole shot.
+  (() => {
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const OUT = 'cubic-bezier(.2,.8,.2,1)', SPRING = 'cubic-bezier(.3,1.4,.5,1)';
+    const play = (el, frames, delay, duration, easing = OUT) => el.animate(frames, { delay, duration, easing, fill: 'both' });
+    const D = 5000, T = (ms) => Math.min(1, Math.max(0, ms / D));
+    const mono = (kf) => { let o = 0; kf.forEach((k) => { if (k.offset != null) { k.offset = Math.max(o, Math.min(1, k.offset)); o = k.offset; } }); return kf; };
+    const f3 = (v) => +v.toFixed(3);
+    const stage = $('.stage'), nodes = $('.nodes'), strip = $('.strip'), cur = $('.cur'), fg = $('.fg');
+    const field = (k) => $(`[data-fil-text="${k}"]`).textContent.trim();
+    const asks = field('asks').split(' · ').map((s) => s.trim()).filter(Boolean);
+    if (!asks.length) asks.push('');
+
+    // ——— One poster, version after version: the same composition, its sky, light and ground changing ———
+    const mix = (c, p, base = 'var(--lo)') => `color-mix(in srgb, ${c} ${p}%, ${base})`;
+    const V = [
+      { sky: [mix('var(--accent)', 16), mix('var(--hi)', 10)], disc: { x: 52, y: 40, r: 14, c: 'cool' }, ground: 'hills', gc: mix('var(--hi)', 18), stars: 2 },
+      { sky: [mix('var(--accent)', 30), mix('var(--c3)', 18)], disc: { x: 50, y: 30, r: 15, c: 'cool' }, ground: 'hills', gc: mix('var(--accent)', 28), stars: 3 },
+      { sky: [mix('var(--accent)', 34), mix('var(--c3)', 26)], disc: { x: 68, y: 36, r: 22, c: 'cool', cres: 1 }, ground: 'hills', gc: mix('var(--accent)', 28), stars: 7 },
+      { sky: [mix('var(--accent)', 30), mix('var(--c2)', 24)], disc: { x: 68, y: 36, r: 22, c: 'cool', cres: 1 }, ground: 'hills', gc: mix('var(--c2)', 22), stars: 4 },
+      { sky: [mix('var(--c2)', 38), mix('var(--c1)', 50)], disc: { x: 38, y: 60, r: 24, c: 'warm' }, ground: 'hills', gc: mix('var(--c2)', 26), stars: 0 },
+      { sky: [mix('var(--c1)', 32), mix('var(--c1)', 54)], disc: { x: 50, y: 58, r: 36, c: 'warm' }, ground: 'hills', gc: mix('var(--c2)', 24), stars: 0 },
+      { sky: [mix('var(--c3)', 24), mix('var(--c3)', 58)], disc: { x: 30, y: 52, r: 15, c: 'warm' }, ground: 'sea', gc: mix('var(--c3)', 26), stars: 0 },
+      { sky: [mix('var(--accent)', 40), mix('var(--c2)', 32)], disc: { x: 60, y: 48, r: 22, c: 'cool' }, ground: 'low', gc: mix('var(--accent)', 22), stars: 3 },
+      { sky: [mix('var(--accent)', 52), mix('var(--c2)', 42)], disc: { x: 50, y: 40, r: 26, c: 'cool' }, ground: 'sea', gc: mix('var(--accent)', 30), stars: 2 },
+      { sky: [mix('var(--accent)', 20), mix('var(--c3)', 22)], disc: { x: 30, y: 34, r: 20, c: 'cool', cres: 1 }, ground: 'hills', gc: mix('var(--accent)', 24), stars: 14 },
+      { sky: [mix('var(--accent)', 22), mix('var(--accent)', 46)], disc: { x: 50, y: 38, r: 34, c: 'cool' }, ground: 'sea', gc: mix('var(--accent)', 16), stars: 0, refl: 1 },
+    ];
+    const STARS = [[12, 18], [24, 34], [40, 12], [8, 46], [46, 28], [30, 8], [58, 14], [84, 10], [76, 26], [90, 40], [18, 56], [64, 6], [52, 50], [36, 22]];
+    const POSTER = (k) => {
+      const p = V[Math.min(k, V.length - 1)];
+      let h = `<i style="inset:0;background:linear-gradient(178deg, ${p.sky[0]} 0%, color-mix(in srgb, ${p.sky[0]} 50%, ${p.sky[1]}) 45%, ${p.sky[1]} 72%)"></i>`;
+      h += `<i style="left:0;right:0;top:50%;height:30%;background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--hi) 10%, transparent) 70%, transparent)"></i>`;
+      h += STARS.slice(0, p.stars).map(([x, y], j) => `<i style="left:${x}%;top:${y}%;width:${j % 3 ? 1 : 1.8}cqh;height:${j % 3 ? 1 : 1.8}cqh;border-radius:50%;background:var(--hi);opacity:${j % 3 ? 0.55 : 0.9};box-shadow:0 0 ${j % 3 ? 0 : 2.5}cqh color-mix(in srgb, var(--hi) 60%, transparent)"></i>`).join('');
+      if (p.disc) {
+        const d = p.disc, col = d.c === 'warm' ? 'color-mix(in srgb, var(--c1) 34%, var(--hi))' : 'color-mix(in srgb, var(--accent) 16%, var(--hi))', glow = d.c === 'warm' ? 'var(--c1)' : 'var(--accent)';
+        h += `<i style="left:${d.x}%;top:${d.y}%;width:${d.r * 3}cqh;height:${d.r * 3}cqh;margin:-${d.r * 1.5}cqh 0 0 -${d.r * 1.5}cqh;border-radius:50%;background:radial-gradient(closest-side, color-mix(in srgb, ${glow} 38%, transparent), color-mix(in srgb, ${glow} 10%, transparent) 55%, transparent)"></i>`;
+        h += d.cres
+          ? `<svg viewBox="0 0 100 100" style="left:${d.x}%;top:${d.y}%;width:${d.r * 2}cqh;height:${d.r * 2}cqh;margin:-${d.r}cqh 0 0 -${d.r}cqh"><path d="M50 20 A30 30 0 1 0 74 68 A26 26 0 0 1 50 20 Z" fill="${col}"/></svg>`
+          : `<i class="mn" style="left:${d.x}%;top:${d.y}%;width:${d.r}cqh;height:${d.r}cqh;margin:-${d.r / 2}cqh 0 0 -${d.r / 2}cqh;border-radius:50%;background:radial-gradient(circle at 64% 60%, color-mix(in srgb, ${col} 70%, var(--lo)) 0 12%, transparent 13%), radial-gradient(circle at 34% 66%, color-mix(in srgb, ${col} 80%, var(--lo)) 0 8%, transparent 9%), radial-gradient(circle at 46% 30%, color-mix(in srgb, ${col} 82%, var(--lo)) 0 6%, transparent 7%), radial-gradient(circle at 38% 36%, var(--hi), ${col} 72%);box-shadow:0 0 ${d.r * 0.5}cqh color-mix(in srgb, ${glow} 60%, transparent)"></i>`;
+      }
+      if (p.ground === 'sea') {
+        h += `<i style="left:0;right:0;top:66%;bottom:0;background:linear-gradient(180deg, color-mix(in srgb, ${p.gc} 80%, var(--hi)), ${p.gc} 30%, color-mix(in srgb, ${p.gc} 60%, var(--lo)))"></i>`;
+        if (p.disc) {
+          h += `<i style="left:calc(${p.disc.x}% - ${p.disc.r * 0.45}cqh);top:66%;width:${p.disc.r * 0.9}cqh;bottom:0;background:radial-gradient(50% 60% at 50% 0%, color-mix(in srgb, var(--hi) 30%, transparent), transparent)"></i>`;
+          h += [[0, 0.5, 72], [-0.18, 0.34, 60], [0.14, 0.42, 54], [-0.06, 0.26, 46], [0.2, 0.2, 40], [-0.22, 0.16, 34], [0.04, 0.12, 30]].map(([dx, w, o], j) => `<i class="rf" style="left:calc(${p.disc.x}% + ${(dx - w / 2) * p.disc.r}cqh);top:${68.5 + j * 4.2}%;width:${w * p.disc.r}cqh;height:0.9cqh;border-radius:1cqh;background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--hi) ${o}%, transparent), transparent)"></i>`).join('');
+        }
+      } else {
+        const hy = p.ground === 'low' ? 80 : 68;
+        h += `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="inset:0;width:100%;height:100%"><defs><linearGradient id="hg${k}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="color-mix(in srgb, ${p.gc} 70%, var(--hi))"/><stop offset="1" stop-color="${p.gc}"/></linearGradient></defs>`
+          + `<path d="M0 ${hy - 2} C 14 ${hy - 9}, 26 ${hy - 6}, 38 ${hy - 3} S 62 ${hy - 11}, 78 ${hy - 6} S 94 ${hy - 2}, 100 ${hy - 4} L100 100 L0 100 Z" fill="color-mix(in srgb, ${p.gc} 55%, transparent)"/>`
+          + `<path d="M0 ${hy + 4} C 20 ${hy}, 34 ${hy + 6}, 52 ${hy + 3} S 82 ${hy}, 100 ${hy + 4} L100 100 L0 100 Z" fill="url(#hg${k}a)"/>`
+          + `<path d="M0 ${hy + 14} C 24 ${hy + 10}, 44 ${hy + 16}, 64 ${hy + 13} S 88 ${hy + 11}, 100 ${hy + 14} L100 100 L0 100 Z" fill="color-mix(in srgb, var(--lo) 86%, ${p.gc})"/></svg>`;
+      }
+      h += `<i style="inset:0;background:radial-gradient(130% 100% at 50% 35%, transparent 60%, color-mix(in srgb, var(--lo) 40%, transparent))"></i>`;
+      return h;
+    };
+    // ——— The history: the chosen ask is V3; the rest around it ———
+    const target = asks[0];
+    const pool = asks.length > 1 ? asks.slice(1).map((a, j) => [a, j + 1]) : [[target, 0]];
+    const NRUN = 10;
+    const seq = [];
+    for (let k = 0, j = 0; k < NRUN; k++) { if (k === 2) { seq.push([target, 0]); continue; } seq.push(pool[j % pool.length]); j++; }
+    const TI = 2, START = NRUN - 1;
+    const shown = [];
+    shown.push(START, TI);
+
+    // The node, a layer per version it shows.
+    const ICO = '<span class="gi"><svg viewBox="0 0 10 10"><path class="tri" d="M2.4 1.2 L8.8 5 L2.4 8.8 Z" fill="currentColor"/><circle class="spin" cx="5" cy="5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" pathLength="1" stroke-dasharray="0.62 1" opacity="0"/></svg></span>';
+    const node = document.createElement('div');
+    node.className = 'run';
+    node.innerHTML = `<div class="top"><i></i><span class="v"></span><span class="go"><span class="flash"></span>${ICO}<span class="gw"></span></span></div><div class="pic"></div><div class="askw"></div><i class="veil"></i><span class="port in"></span><span class="port out"></span>`;
+    $('.gw', node).textContent = field('run');
+    const layers = shown.map((k) => {
+      const tag = document.createElement('span'); tag.textContent = 'V' + (k + 1); $('.v', node).append(tag);
+      const pic = document.createElement('div'); pic.className = 'ly'; pic.innerHTML = POSTER(k) + '<i class="vig"></i>'; $('.pic', node).append(pic);
+      const cap = document.createElement('p'); cap.className = 'ask'; cap.textContent = seq[k][0]; $('.askw', node).append(cap);
+      return { k, tag, pic, cap };
+    });
+    const go = $('.go', node);
+    const OKB = '<span class="ok"><i class="bd"></i><svg viewBox="0 0 10 10"><path d="M2 5.3 L4.2 7.4 L8.2 3" fill="none" stroke="var(--accent-ink)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1"/></svg></span>';
+    const fresh = document.createElement('div');
+    fresh.className = 'run';
+    fresh.innerHTML = `<div class="top"><i></i><span class="v"><span></span></span><span class="from"></span>${OKB}</div><div class="pic"><div class="ly"><div class="art">${POSTER(10)}</div><i class="vig"></i></div></div><div class="askw"><p class="ask"></p></div><span class="port in"></span><span class="port out"></span>`;
+    $('.v span', fresh).textContent = 'V' + (NRUN + 1);
+    $('.from', fresh).textContent = `· ${field('from')} V${TI + 1}`;
+    $('.ask', fresh).textContent = field('take');
+    const shadowA = document.createElement('i'), shadowB = document.createElement('i');
+    shadowA.className = shadowB.className = 'lift-shadow';
+    nodes.append(shadowA, shadowB, node, fresh);
+    // The strip: every version, dimmed but the one in the frame; V11's place waits at the end.
+    const thumbs = [];
+    for (let k = 0; k <= NRUN; k++) {
+      const t = document.createElement('div'); t.className = 'th' + (k === NRUN ? ' new' : '');
+      t.innerHTML = `<div class="ly">${POSTER(Math.min(k, 10))}</div><i class="dim"></i>`;
+      strip.append(t); thumbs.push(t);
+    }
+    const frame = document.createElement('b'); frame.className = 'frame'; strip.append(frame);
+    const fly = document.createElement('div'); fly.className = 'fly'; fly.innerHTML = `<div class="ly">${POSTER(10)}</div>`; fg.append(fly);
+    const ring11 = document.createElement('b'); ring11.className = 'ring11'; strip.append(ring11);
+    const slot = document.createElement('i'); slot.className = 'slot'; strip.prepend(slot);
+
+    const h = $('.headline');
+
+    // ——— Timeline (ms) ———
+    const CUR_IN = 160, GRAB = 500, SCR0 = 540, SCR1 = 1100, REL = 1130, CAM0 = 1560, CAM1 = 2360;
+    const sEase = (x) => { const q = Math.max(0, Math.min(1, x)); return q < 0.5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2; };
+        const n = shown.length - 1;
+    const SW = [SCR1 + 40];
+    const GO_IN = 1160, PRESS = 1500, MOVE0 = 1800, MOVE1 = 2240, THR0 = 2040, THR1 = 2270, GROW0 = 2130, GROW1 = 2450, DEV0 = 2190, DEV1 = 2650, OK = 2700, OPEN = 2800, FLY0 = 3080, FLY1 = 3460, NEW = 3460;
+
+    // Headline first.
+    h.textContent.trim().split(/\s+/);
+    { const ws = h.textContent.trim().split(/\s+/); h.textContent = ''; ws.forEach((w, i) => { const sp = document.createElement('span'); sp.className = 'w'; sp.textContent = w; h.append(sp); if (i < ws.length - 1) h.append(' '); sp.animate([{ opacity: 0, transform: 'translateY(0.35em)' }, { opacity: 1, transform: 'none' }], { delay: CAM0 + 560 + i * 50, duration: 460, easing: OUT, fill: 'both' }); }); }
+    // Cuts as the frame passes each version.
+    layers.forEach((L, j) => {
+      // each version crossfades in over the last, settling from a touch larger
+      const tIn = j === 0 ? -1 : SW[j - 1], tOut = j === n ? D + 1 : SW[j];
+      L.pic.style.zIndex = String(j);
+      const kp = [{ offset: 0, opacity: j === 0 ? 1 : 0 }];
+      if (j > 0) kp.push({ offset: T(tIn - 100), opacity: 0 }, { offset: T(tIn + 160), opacity: 1 });
+      if (tOut <= D) kp.push({ offset: T(tOut + 80), opacity: 1 }, { offset: T(tOut + 81), opacity: 0 });
+      kp.push({ offset: 1, opacity: tOut <= D ? 0 : 1 });
+      L.pic.animate(mono(kp), { duration: D, fill: 'both' });
+      if (j > 0) L.pic.animate([{ transform: 'scale(1.06)' }, { transform: 'none' }], { delay: tIn - 100, duration: 520, easing: OUT, fill: 'both' });
+      const vis = mono([{ offset: 0, opacity: j === 0 ? 1 : 0 }, ...(j > 0 ? [{ offset: T(tIn) - 0.00001, opacity: 0 }, { offset: T(tIn), opacity: 1 }] : []), ...(tOut <= D ? [{ offset: T(tOut) - 0.00001, opacity: 1 }, { offset: T(tOut), opacity: 0 }] : []), { offset: 1, opacity: tOut <= D ? 0 : 1 }]);
+      L.tag.animate(vis.map((q) => ({ ...q })), { duration: D, fill: 'both' });
+      L.cap.animate(mono([{ offset: 0, opacity: j === 0 ? 1 : 0 }, ...(j > 0 ? [{ offset: T(tIn - 40), opacity: 0 }, { offset: T(tIn + 200), opacity: 1 }] : []), ...(tOut <= D ? [{ offset: T(tOut - 140), opacity: 1 }, { offset: T(tOut + 40), opacity: 0 }] : []), { offset: 1, opacity: tOut <= D ? 0 : 1 }]), { duration: D, fill: 'both' });
+    });
+    thumbs[NRUN].animate([{ opacity: 0 }, { opacity: 0, offset: 0.999 }, { opacity: 1 }], { duration: NEW, fill: 'forwards' });
+    slot.animate(mono([{ offset: 0, opacity: 0 }, { offset: T(OPEN + 100), opacity: 0 }, { offset: T(OPEN + 400), opacity: 1 }, { offset: T(NEW), opacity: 1 }, { offset: T(NEW + 1), opacity: 0 }, { offset: 1, opacity: 0 }]), { duration: D, fill: 'both' });
+    thumbs[NRUN].animate([{ transform: 'scale(1.08)' }, { transform: 'none' }], { delay: NEW, duration: 340, easing: SPRING, fill: 'both' });
+    play(ring11, [{ opacity: 0, transform: 'scale(1.3)' }, { opacity: 1, transform: 'scale(1)' }], NEW, 380, OUT);
+    thumbs.slice(0, NRUN).reverse().forEach((t, j) => t.animate([{ translate: '0 0' }, { translate: '0 -0.7cqw', offset: 0.4 }, { translate: '0 0' }], { delay: NEW + 90 + j * 45, duration: 420, easing: 'cubic-bezier(.4,0,.4,1)', fill: 'both' }));
+    // The frame on V3 becomes a quiet ink outline once released; V11's is the accent.
+    play(frame, [{ opacity: 1 }, { opacity: 0 }], NEW - 40, 420, OUT);
+    // The hand.
+    cur.animate(mono([{ offset: 0, opacity: 0 }, { offset: T(CUR_IN), opacity: 0 }, { offset: T(CUR_IN + 220), opacity: 1 }, { offset: T(PRESS + 160), opacity: 1 }, { offset: T(PRESS + 420), opacity: 0 }, { offset: 1, opacity: 0 }]), { duration: D, fill: 'both' });
+    // Run: in, pressed, then gone (the check is the new node's).
+    play(go, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], GO_IN, 460, SPRING);
+    go.animate([{ transform: 'scale(1)' }, { transform: 'scale(.86)', offset: 0.35 }, { transform: 'scale(1)' }], { delay: PRESS - 70, duration: 300, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' });
+    go.animate([{ opacity: 1 }, { opacity: 0 }], { delay: PRESS + 170, duration: 170, easing: OUT, fill: 'forwards' });
+    // The new take grows out of the thread, resolves and checks.
+    play(fresh, [{ opacity: 0 }, { opacity: 1 }], GROW0 - 40, 220, OUT);
+    play(shadowB, [{ opacity: 0 }, { opacity: 0.8 }], GROW0, 460, OUT);
+    const art = $('.art', fresh);
+    play(art, [{ filter: 'blur(1.4cqw) brightness(.55)', transform: 'scale(1.08)' }, { filter: 'blur(0) brightness(1)', transform: 'scale(1)' }], DEV0, DEV1 - DEV0, 'cubic-bezier(.4,0,.2,1)');
+    play($('.ok .bd', fresh), [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], OK - 30, 420, SPRING);
+    play($('.veil', node), [{ opacity: 0 }, { opacity: 0.42 }], OK + 60, 700, 'cubic-bezier(.4,0,.3,1)');
+    play($('.ok path', fresh), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], OK + 80, 320, OUT);
+    play($('.ok', fresh), [{ opacity: 0 }, { opacity: 1 }], OK - 40, 60, 'linear');
+    play($('.port.out', node), [{ background: 'var(--card)' }, { background: 'var(--accent)' }], THR0, 160, OUT);
+    play($('.port.in', fresh), [{ background: 'var(--card)' }, { background: 'var(--accent)' }], THR1 - 20, 160, OUT);
+    const thrPath = $('.thr path');
+    play(thrPath, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], THR0, THR1 - THR0, 'cubic-bezier(.5,0,.2,1)');
+    // The moon brightens on its water; one slow push-in for the whole shot.
+    const mn = $('.mn', fresh);
+    if (mn) { mn.style.transformOrigin = '50% 50%'; play(mn, [{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.06)', filter: 'brightness(1.12)' }], OK, D - OK, 'cubic-bezier(.3,0,.4,1)'); }
+    $$('.rf', fresh).forEach((r, j) => { r.style.transformOrigin = '50% 50%'; play(r, [{ transform: 'scaleX(1)', opacity: 0.7 }, { transform: `scaleX(${1.25 + j * 0.06})`, opacity: 1 }], OK + j * 40, D - OK - j * 40, 'cubic-bezier(.3,0,.4,1)'); });
+    nodes.animate([{ opacity: 0, scale: '0.96' }, { opacity: 1, scale: '1' }], { delay: 0, duration: 520, easing: OUT, fill: 'both' });
+    nodes.style.transformOrigin = '50% 40%';
+    thumbs.slice(0, NRUN).forEach((t, k) => t.animate([{ opacity: 0, translate: '0 0.6cqw' }, { opacity: 1, translate: '0 0' }], { delay: 40 + k * 22, duration: 360, easing: OUT, fill: 'backwards' }));
+    frame.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 200, duration: 240, easing: OUT, fill: 'backwards' });
+    // the press: a ring opening out of the button, centred on it
+    play(go, [{ boxShadow: '0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent)' }, { boxShadow: '0 0 0 1.2cqw color-mix(in srgb, var(--accent) 0%, transparent)' }], PRESS, 560, OUT);
+
+    // Layout-dependent animations.
+    const blank = (el, prop, v = 'none') => el.animate([{ [prop]: v }, { [prop]: v }], { duration: D, fill: 'both' });
+    const nodeA = blank(node, 'transform'), shA = blank(shadowA, 'transform');
+    const freshA = blank(fresh, 'transform'), shB = blank(shadowB, 'transform');
+    const frameA = blank(frame, 'transform'), curA = blank(cur, 'transform'), flyA = blank(fly, 'transform'), flyO = blank(fly, 'opacity', '0'), stripA = blank(strip, 'transform'), camA = blank(fg, 'transform');
+
+    const build = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      $$('.ask').forEach((el) => {
+        if (el.dataset.full == null) el.dataset.full = el.textContent;
+        const full = el.dataset.full;
+        el.textContent = full;
+        const max = parseFloat(getComputedStyle(el).lineHeight) * 2 + 1;
+        if (el.scrollHeight <= max) return;
+        const w = full.split(' ');
+        while (w.length > 1) { w.pop(); el.textContent = w.join(' ').replace(/[,.;:]$/, '') + '…'; if (el.scrollHeight <= max) break; }
+      });
+      $('.v', node).style.width = Math.max(...layers.map((L) => L.tag.scrollWidth)) / u + 'cqw';
+      { const cs = getComputedStyle(document.documentElement), fam = cs.getPropertyValue('--font-display').replace(/sans-serif/gi, '');
+        var serif = /serif/i.test(fam); h.style.letterSpacing = serif ? '0em' : ''; }
+      let fs = serif ? 5 : 4.4;
+      for (let k = 0; k < 40; k++) {
+        h.style.fontSize = fs + 'cqw';
+        const lines = Math.round(h.offsetHeight / (parseFloat(getComputedStyle(h).lineHeight) || 1));
+        if (lines <= 2 && h.scrollWidth <= h.clientWidth + 1) break;
+        fs *= 0.96;
+      }
+      const hh = h.offsetHeight / u;
+      // Headline; the node, big; the strip well under it. Then the pair, top-aligned with it.
+      const W = 18, H = 20.6, SF0 = 1.4, SF = 1.4, GAP = 8;
+      const cw = W * SF, cw0 = W * SF0, ch0 = H * SF0, ch = H * SF;
+      const G1 = 4.2, G2 = 4.4, TH = 3.4;
+      const top0 = (56.25 - (hh + G1 + ch0 + G2 + TH)) / 2;
+      h.style.top = top0 + 'cqw';
+      const cTop = top0 + hh + G1;
+      const xc0 = 50 - cw0 / 2, cx1 = 50 - GAP / 2 - cw, cx2 = 50 + GAP / 2;
+      const tr = (x, y, s) => `translate(${f3(x)}cqw, ${f3(y)}cqw) scale(${f3(s)})`;
+      const mE = (q) => (q < 0.5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2);
+      const nodeK = [];
+      for (let k = 0; k <= 100; k++) {
+        const t = k / 100 * D, q = mE(Math.max(0, Math.min(1, (t - MOVE0) / (MOVE1 - MOVE0))));
+        nodeK.push({ offset: k / 100, transform: tr(xc0 + (cx1 - xc0) * q, cTop + (ch0 - ch) / 2 * q, SF0 + (SF - SF0) * q) });
+      }
+      nodeA.effect.setKeyframes(nodeK);
+      const down = (k) => k.map((f) => ({ ...f, transform: f.transform.replace(/translate\(([-\d.]+)cqw, ([-\d.]+)cqw\)/, (m, x, y) => `translate(${x}cqw, ${f3(+y + 1.2)}cqw)`) }));
+      shA.effect.setKeyframes(down(nodeK));
+      // V11 grows out of the thread's end, from its in-port.
+      const cTopF = cTop + (ch0 - ch) / 2, py = cTopF + ch / 2;
+      const freshK = [
+        { offset: 0, transform: tr(cx2, py - ch * 0.41, SF * 0.82) }, { offset: T(GROW0), transform: tr(cx2, py - ch * 0.41, SF * 0.82), easing: 'cubic-bezier(.3,1.2,.5,1)' },
+        { offset: T(GROW1), transform: tr(cx2, cTopF, SF) }, { offset: 1, transform: tr(cx2, cTopF, SF) },
+      ];
+      freshA.effect.setKeyframes(freshK);
+      shB.effect.setKeyframes(down(freshK));
+      // The strip, centred under the pair.
+      const TW = 5, TP = 5.45, sw = TP * NRUN + TW, sx0 = 50 - sw / 2, sy = cTop + ch0 + G2;
+      strip.style.top = sy + 'cqw';
+      thumbs.forEach((t, k) => { t.style.left = sx0 + k * TP + 'cqw'; });
+      ring11.style.left = slot.style.left = sx0 + NRUN * TP + 'cqw';
+      stripA.effect.setKeyframes([{ offset: 0, transform: `translateX(${f3(TP / 2)}cqw)` }, { offset: T(OPEN), transform: `translateX(${f3(TP / 2)}cqw)`, easing: 'cubic-bezier(.6,0,.3,1)' }, { offset: T(OPEN + 420), transform: 'none' }, { offset: 1, transform: 'none' }]);
+      // The camera: close on the node and its history for the pick, back out for the branch.
+      const ZS = 1.3, cyA = (cTop + sy + TH) / 2, cam = (s, ty) => `translate(${f3(50 - 50 * s)}cqw, ${f3(ty)}cqw) scale(${s})`;
+      camA.effect.setKeyframes([{ offset: 0, transform: cam(ZS, 28.125 - ZS * cyA) }, { offset: T(CAM0), transform: cam(ZS, 28.125 - ZS * cyA), easing: 'cubic-bezier(.55,0,.2,1)' },
+        { offset: T(CAM1), transform: cam(1, 0), easing: 'linear' }, { offset: 1, transform: cam(1.02, 28.125 - 28.125 * 1.02) }]);
+      // V11's picture flies down into its place at the end of the strip.
+      const px0 = cx2 + 0.8 * SF, py0 = cTopF + 3 * SF, pw = (W - 1.6) * SF, ph0 = 11.6 * SF;
+      const tx1 = sx0 + NRUN * TP, ty1 = sy;
+      const fe = (q) => (q < 0.5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2);
+      const fkk = [];
+      for (let k = 0; k <= 30; k++) {
+        const q = fe(k / 30), r = 1 - q;
+        const c0x = px0 + pw / 2, c0y = py0 + ph0 / 2, c2x = tx1 + TW / 2, c2y = ty1 + TH / 2, ccx = c2x + 13, ccy = c0y - 2;
+        const qs = Math.sqrt(q), w = pw + (TW - pw) * qs, hh2 = ph0 + (TH - ph0) * qs;
+        const x = r * r * c0x + 2 * r * q * ccx + q * q * c2x - w / 2, y = r * r * c0y + 2 * r * q * ccy + q * q * c2y - hh2 / 2;
+        const a = w / TW, b2 = hh2 / TH;
+        fkk.push({ offset: T(FLY0 + (FLY1 - FLY0) * k / 30), transform: `translate(${f3(x)}cqw, ${f3(y)}cqw) scale(${f3(a)}, ${f3(b2)})` });
+      }
+      flyA.effect.setKeyframes(mono([{ offset: 0, transform: fkk[0].transform }, ...fkk, { offset: 1, transform: fkk[30].transform }]));
+      flyO.effect.setKeyframes(mono([{ offset: 0, opacity: 0 }, { offset: T(FLY0 - 1), opacity: 0 }, { offset: T(FLY0), opacity: 1 }, { offset: T(FLY1), opacity: 1 }, { offset: T(FLY1 + 1), opacity: 0 }, { offset: 1, opacity: 0 }]));
+      const fx = (t) => sx0 + TP * (START + (TI - START) * sEase((t - SCR0) / (SCR1 - SCR0)));
+      const fk = [];
+      for (let k = 0; k <= 120; k++) { const t = k / 120 * D; fk.push({ offset: k / 120, transform: `translateX(${f3(t < SCR0 ? sx0 + TP * START : fx(t))}cqw)` }); }
+      frameA.effect.setKeyframes(fk);
+      // The hand: to the frame, drags it, lets go, to Run, presses, leaves.
+      const goW = go.offsetWidth / u;
+      const runX = xc0 + (W - 0.8 - goW / 2) * SF0, runY = cTop + 1.5 * SF0;
+      const hy = sy + TH - 0.2;
+      const ck = (t) => {
+        const ease = (q) => (q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2), seg = (a, b, t0, t1) => { const q = ease(Math.max(0, Math.min(1, (t - t0) / (t1 - t0)))); return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]; };
+        const fxc = (tt) => (tt < SCR0 ? sx0 + TP * START : fx(Math.min(tt, SCR1))) + TW / 2 + TP / 2;
+        if (t < GRAB - 40) return seg([fxc(0) + 8, hy + 6], [fxc(0) + 0.3, hy], CUR_IN, GRAB - 40);
+        if (t < REL + 60) return [fxc(t) + 0.3, hy];
+        if (t < PRESS) return seg([fxc(SCR1) + 0.3, hy], [runX, runY], REL + 40, REL + 320);
+        return seg([runX, runY], [runX + 5, runY + 7], PRESS + 140, PRESS + 700);
+      };
+      const press = (t) => (Math.abs(t - GRAB) < 90 || Math.abs(t - PRESS) < 90 ? 0.86 : 1);
+      const kk = [];
+      for (let k = 0; k <= 150; k++) { const t = k / 150 * D, [x, y] = ck(t); kk.push({ offset: k / 150, transform: `translate(${f3(x)}cqw, ${f3(y)}cqw) scale(${press(t)})` }); }
+      curA.effect.setKeyframes(kk);
+      // The thread between the two nodes.
+      const ax1 = cx1 + cw, ax2 = cx2;
+      thrPath.setAttribute('d', `M ${f3(ax1)} ${f3(py)} C ${f3(ax1 + 3)} ${f3(py)}, ${f3(ax2 - 3)} ${f3(py)}, ${f3(ax2)} ${f3(py)}`);
+    };
+    build();
+    if (document.fonts) { document.fonts.ready.then(build); document.fonts.addEventListener('loadingdone', build); }
+    addEventListener('resize', build);
+    if (window.ResizeObserver) new ResizeObserver(build).observe(stage);
+  })();
+</script>
+</body>
+</html>

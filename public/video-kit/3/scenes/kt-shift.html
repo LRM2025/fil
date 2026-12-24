@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.42 pop-soft · 1.10 riser-short · 2.05 whoosh · 3.12 ting">
+<title>Through the old</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  /* The camera: it dives through one letter of the old phrase. */
+  .cam { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
+  .phrase {
+    position: absolute; left: 6cqw; width: 88cqw; top: 0; margin: 0;
+    text-align: center; white-space: nowrap;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    line-height: 1.04; color: var(--ink);
+  }
+  .phrase .w { display: inline-block; white-space: nowrap; }
+  .phrase .c { display: inline-block; white-space: pre; }
+  /* The new phrase waits inside that letter, as small as the dive is deep. */
+  .inside { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; transform-origin: 0 0; }
+  .label {
+    position: absolute; left: 0; right: 0; top: 0; margin: 0; text-align: center;
+    font-family: var(--font-mono); font-size: 2.05cqw; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+    color: color-mix(in srgb, var(--muted) 55%, var(--ink));
+  }
+  .label .lt { display: inline-block; }
+  .label .lc { display: inline-block; white-space: pre; }
+  .label .tick {
+    display: inline-block; width: 0.55em; height: 0.55em; border-radius: 50%;
+    background: var(--accent); margin-right: 0.8em; vertical-align: 0.08em;
+  }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam">
+    <h1 class="phrase before" data-fil-text="before" data-fil-label="Before (the old way)">Months of planning</h1>
+    <div class="inside">
+      <h1 class="phrase after" data-fil-text="after" data-fil-label="After (the new way)">Minutes of making</h1>
+      <p class="label"><span class="tick"></span><span class="lt" data-fil-text="label" data-fil-label="Small label">A launch film, start to finish</span></p>
+    </div>
+  </div>
+</main>
+<script>
+  // The old phrase is read from its marked element at load; the camera
+  // picks a letter of it with a closed hole (an o, an e, an a…; else the gap
+  // between two words), finds that hole by drawing the letter, and dives
+  // through it: the new phrase was waiting inside, as small as the dive is
+  // deep, so it arrives at its own size. Layout is measured and redone when
+  // fonts arrive or the stage changes size: the same Animation objects get
+  // new keyframes, so the timing never moves.
+  (() => {
+    const D = 5000;
+    const stage = document.querySelector('.stage');
+    const cam = document.querySelector('.cam');
+    const bEl = document.querySelector('.before');
+    const aEl = document.querySelector('.after');
+    const inside = document.querySelector('.inside');
+    const label = document.querySelector('.label');
+    const OUT = 'cubic-bezier(.2,.8,.2,1)';
+    const T = { mark: 200, dive: 620, arrive: 2750, label: 2600 };
+
+    // Words and letters of both phrases, each in two even lines, broken the
+    // same way when that is close (the new line lands in the old one's shape).
+    const wordsOf = (el) => el.textContent.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    const wb = wordsOf(bEl), wa = wordsOf(aEl);
+    const len = (w) => w.join(' ').length;
+    const cost = (w, i) => i == null ? len(w) : Math.max(len(w.slice(0, i + 1)), len(w.slice(i + 1))) + 0.3 * Math.abs(len(w.slice(0, i + 1)) - len(w.slice(i + 1)));
+    const opts = (w) => w.length > 1 ? w.slice(0, -1).map((_, i) => i) : [null];
+    let pick = null;
+    for (const p of opts(wb)) for (const q of opts(wa)) {
+      const same = p != null && q != null && (wb[p] === wa[q] || p === q);
+      const c = cost(wb, p) + cost(wa, q) - (same ? 3 : 0);
+      if (!pick || c < pick.c) pick = { c, p, q };
+    }
+    const split = (el, ws, k) => {
+      el.textContent = '';
+      const chars = [];
+      ws.forEach((word, i) => {
+        const w = document.createElement('span'); w.className = 'w';
+        for (const ch of word) { const c = document.createElement('span'); c.className = 'c'; c.textContent = ch; w.append(c); chars.push({ ch, c, w: i }); }
+        el.append(w);
+        if (i === k) el.append(document.createElement('br'));
+        else if (i < ws.length - 1) el.append(' ');
+      });
+      return { chars, words: ws, k };
+    };
+    const B = split(bEl, wb, pick.p), A = split(aEl, wa, pick.q);
+    // The letter to dive through: the first with a closed hole, in this order.
+    const HOLES = 'oeadpqbgOQDPRAB0689';
+    let portal = null;
+    for (const h of HOLES) { portal = B.chars.find((x) => x.ch === h); if (portal) break; }
+
+    const anims = [];
+    const add = (el, make) => { const a = el.animate([{ transform: 'none' }, { transform: 'none' }], { duration: D, fill: 'both', easing: 'linear' }); anims.push({ a, make }); return a; };
+
+    // Where the hole is in the letter: drawn large on a canvas and filled
+    // from inside its bowl. Its centre and width in ems from the pen position
+    // on the baseline, or null if there is no closed hole.
+    const holeOf = (ch, font) => {
+      const S = 240, cv = document.createElement('canvas'); cv.width = S * 2; cv.height = S * 2;
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      g.fillStyle = '#000'; g.font = font.replace(/[\d.]+px\s*(\/\s*[\d.]+px)?/, S + 'px'); g.textBaseline = 'alphabetic';
+      const ox = S * 0.5, oy = S * 1.4;
+      g.fillText(ch, ox, oy);
+      const m = g.measureText(ch);
+      const x0 = Math.max(1, Math.floor(ox - m.actualBoundingBoxLeft)), x1 = Math.min(cv.width - 2, Math.ceil(ox + m.actualBoundingBoxRight));
+      const y0 = Math.max(1, Math.floor(oy - m.actualBoundingBoxAscent)), y1 = Math.min(cv.height - 2, Math.ceil(oy + m.actualBoundingBoxDescent));
+      if (!(x1 - x0 > 4 && y1 - y0 > 4)) return null;
+      const img = g.getImageData(0, 0, cv.width, cv.height).data, Wc = cv.width;
+      const white = (x, y) => img[(y * Wc + x) * 4] > 128;
+      for (const f of [0.5, 0.42, 0.58, 0.66, 0.34, 0.75, 0.25]) {
+        const sy = Math.round(y0 + (y1 - y0) * f);
+        let sx = -1;
+        for (let x = x0 + 1; x < x1 - 1; x++) if (!white(x - 1, sy) && white(x, sy)) { sx = x; break; }
+        if (sx < 0) continue;
+        const seen = new Uint8Array(Wc * cv.height), st = [sx, sy];
+        let n = 0, leak = false, bx0 = 1e9, bx1 = -1, by0 = 1e9, by1 = -1, sxs = 0, sys = 0;
+        while (st.length) {
+          const y = st.pop(), x = st.pop();
+          if (x <= x0 || x >= x1 || y <= y0 || y >= y1) { leak = true; break; }
+          const i = y * Wc + x;
+          if (seen[i] || !white(x, y)) continue;
+          seen[i] = 1; n++; sxs += x; sys += y;
+          if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
+          st.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+        }
+        if (leak || n < 30) continue;
+        return { x: (sxs / n - ox) / S, y: (sys / n - oy) / S, w: (bx1 - bx0) / S, h: (by1 - by0) / S };
+      }
+      return null;
+    };
+
+    // The dive: the hole moves to the frame's middle while the camera scales
+    // from 1 to ZF, evenly in log scale, slow-fast-slow.
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    add(cam, (m) => {
+      const k = [];
+      const z1 = 1.07;
+      const push = (t, z, s) => k.push({ offset: Math.min(1, t / D), transform: `translate(${m.c.x + (m.mid.x - m.c.x) * s}px, ${m.c.y + (m.mid.y - m.c.y) * s}px) scale(${z}) translate(${-m.c.x}px, ${-m.c.y}px)` });
+      push(0, 1, 0);
+      // A slow lean in while the old phrase reads.
+      for (let i = 1; i <= 8; i++) { const f = i / 8; push(T.dive * f, 1 + (z1 - 1) * f * f, 0.08 * f * f); }
+      const N = 48;
+      for (let i = 1; i <= N; i++) {
+        const f = i / N, e = ease(f);
+        const z = Math.exp(Math.log(z1) + (Math.log(m.ZF) - Math.log(z1)) * e);
+        const s = 0.08 + 0.92 * ease(Math.min(1, f * 1.5));
+        push(T.dive + (T.arrive - T.dive) * f, z, s);
+      }
+      // Then a slow settle to the end.
+      for (let i = 1; i <= 8; i++) { const f = i / 8; push(T.arrive + (D - T.arrive) * f, m.ZF * (1 + 0.075 * (f * 0.5 + 0.5 * (1 - (1 - f) * (1 - f)))), 1); }
+      return k;
+    });
+    // The new phrase inside: placed so that at the end of the dive it sits
+    // in the frame's middle at its own size.
+    add(inside, (m) => {
+      const t = `translate(${m.c.x}px, ${m.c.y}px) scale(${1 / m.ZF}) translate(${-m.mid.x}px, ${-m.mid.y}px)`;
+      return [{ transform: t }, { transform: t }];
+    });
+    inside.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: T.dive + 820, fill: 'both', easing: 'linear' });
+    // The letter marks itself as the way through.
+    if (portal) {
+      portal.c.style.transformOrigin = '50% 62%';
+      portal.c.animate([{ color: 'var(--ink)' }, { color: 'var(--accent)' }], { duration: 300, delay: T.mark, fill: 'both', easing: 'linear' });
+      portal.c.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 560, delay: T.mark, fill: 'both', easing: 'cubic-bezier(.3,1.3,.5,1)' });
+    }
+    // The label arrives under the new phrase.
+    const tick = label.querySelector('.tick');
+    // The label's letters close in from wide spacing as it arrives.
+    const lt = label.querySelector('.lt');
+    const lcs = [...lt.textContent].map((ch) => { const s = document.createElement('span'); s.className = 'lc'; s.textContent = ch; return s; });
+    lt.textContent = ''; lcs.forEach((x) => lt.append(x));
+    label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: T.label, fill: 'both', easing: 'linear' });
+    lcs.forEach((x) => add(x, (m) => [
+      { offset: 0, transform: `translateX(${m.spread(x)}px)`, easing: 'linear' },
+      { offset: T.label / D, transform: `translateX(${m.spread(x)}px)`, easing: 'cubic-bezier(.16,1,.3,1)' },
+      { offset: (T.label + 1300) / D, transform: 'none' },
+      { offset: 1, transform: 'none' },
+    ]));
+    tick.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.5)', offset: 0.45 }, { transform: 'none' }], { duration: 380, delay: T.label + 380, fill: 'both', easing: 'cubic-bezier(.3,1.2,.5,1)' });
+
+    const fit = () => {
+      const r = stage.getBoundingClientRect(), u = r.width / 100;
+      if (!(u > 0)) return;
+      const W = r.width, H = r.height;
+      // Both phrases as big as fits: 84% wide, under 58% of the height.
+      const size = (el, max) => {
+        el.style.fontSize = '10cqw'; el.style.width = 'auto';
+        const w = el.scrollWidth / (10 * u);
+        let f = Math.min(max, 84 / Math.max(0.1, w));
+        el.style.fontSize = f + 'cqw';
+        while (el.offsetHeight > H * 0.58 && f > 3) { f *= 0.96; el.style.fontSize = f + 'cqw'; }
+        el.style.width = '';
+        return f;
+      };
+      size(bEl, 14.5); size(aEl, 13.5);
+      bEl.style.top = (H / 2 - bEl.offsetHeight / 2) + 'px';
+      // The new phrase and its label as one group in the frame's middle.
+      const gap = 4.2 * u, lh = label.offsetHeight;
+      const gh = aEl.offsetHeight + gap + lh;
+      aEl.style.top = (H / 2 - gh / 2) + 'px';
+      label.style.top = (aEl.offsetTop + aEl.offsetHeight + gap) + 'px';
+      // The hole's point in the camera's frame.
+      let c = null, ZF = 34;
+      // The new phrase and its label, as wide and tall as they stand.
+      aEl.style.width = 'auto'; const aw = aEl.offsetWidth; aEl.style.width = '';
+      const gw = Math.max(aw, label.querySelector('.lt').offsetWidth + 3 * u), ghh = gh;
+      if (portal) {
+        const fs = parseFloat(getComputedStyle(bEl).fontSize);
+        const hole = holeOf(portal.ch, getComputedStyle(portal.c).font);
+        const base = document.createElement('span'); base.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+        portal.c.prepend(base);
+        const bx = bEl.offsetLeft + portal.c.offsetLeft, by = bEl.offsetTop + base.offsetTop;
+        base.remove();
+        if (hole) {
+          // Deep enough that the hole's rim leaves the frame's corners, and
+          // that the new phrase fits inside the hole all the way in.
+          const hw = hole.w * fs, hh = hole.h * fs;
+          const clear = Math.sqrt(((W / hw) ** 2 + (H / hh) ** 2) / 0.8);
+          const fitIn = Math.max(gw / (hw * 0.86), ghh / (hh * 0.8));
+          ZF = Math.max(30, clear, fitIn);
+          if (ZF < 400) c = { x: bx + hole.x * fs, y: by + hole.y * fs };
+          else ZF = 34;
+        }
+      }
+      if (!c) {
+        // The gap between two words on a line, or just past the last letter.
+        const cs = B.chars, fs = parseFloat(getComputedStyle(bEl).fontSize);
+        let pick = null;
+        for (let i = 1; i < cs.length; i++) if (cs[i].w !== cs[i - 1].w && cs[i].c.offsetTop === cs[i - 1].c.offsetTop) { pick = [cs[i - 1].c, cs[i].c]; break; }
+        if (pick) c = { x: bEl.offsetLeft + (pick[0].offsetLeft + pick[0].offsetWidth + pick[1].offsetLeft) / 2, y: bEl.offsetTop + pick[0].offsetTop + pick[0].offsetHeight * 0.55 };
+        else { const l = cs[cs.length - 1].c; c = { x: bEl.offsetLeft + l.offsetLeft + l.offsetWidth + 0.3 * fs, y: bEl.offsetTop + l.offsetTop + l.offsetHeight * 0.55 }; }
+        if (portal) portal.c.style.color = '';
+      }
+      const lmid = lt.offsetLeft + lt.offsetWidth / 2;
+      const m = { c, ZF, mid: { x: W / 2, y: H / 2 }, spread: (x) => (x.offsetLeft + x.offsetWidth / 2 - label.offsetWidth / 2) * 0.55 };
+      anims.forEach(({ a, make }) => a.effect.setKeyframes(make(m)));
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

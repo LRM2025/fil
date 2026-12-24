@@ -1,0 +1,831 @@
+/* Four empty states drawn as the studio's own work (moreArt.jsx): a page
+   assembling itself, its source streaming into an editor, a media wall and a
+   project folder. Each stage is laid out at a fixed size (--w x --h) and
+   scaled down to the pane's width, never past it. Every animation either
+   enters once from a state that its resting style finishes, or loops gently;
+   with reduced motion the resting style alone is the finished picture. */
+
+.lv-ma {
+  --ma-ease: var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+  --ma-c1: var(--c1);
+  --ma-c2: var(--c2);
+  --ma-c3: var(--c3);
+  --ma-c5: var(--c5, #b9a6ff);
+  /* Skeleton bars, from the ink so they read in either theme. */
+  --ma-sk: color-mix(in srgb, var(--fg) 6%, transparent);
+  --ma-sk2: color-mix(in srgb, var(--fg) 12%, transparent);
+  --ma-shadow:
+    0 40px 80px -36px rgba(0, 0, 0, 0.75), 0 2px 8px rgba(0, 0, 0, 0.2);
+  --ma-lift:
+    0 18px 36px -18px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.18);
+  container-type: inline-size;
+  width: 100%;
+  margin-bottom: 22px;
+  overflow-x: clip;
+  text-align: left;
+  font-family: var(--f-ui);
+  color: var(--fg);
+}
+/* The kind colours are pale on white: darken them where they carry text. */
+:root[data-theme='light'] .lv-ma {
+  --ma-c1: color-mix(in srgb, var(--c1) 58%, #5c2a00);
+  --ma-c2: color-mix(in srgb, var(--c2) 72%, #5a0a2a);
+  --ma-c3: color-mix(in srgb, var(--c3) 55%, #10294a);
+  --ma-shadow:
+    0 40px 80px -40px rgba(20, 20, 40, 0.28), 0 1px 4px rgba(20, 20, 40, 0.06);
+  --ma-lift:
+    0 18px 36px -20px rgba(20, 20, 40, 0.3), 0 1px 4px rgba(20, 20, 40, 0.08);
+}
+
+/* ---------- fitting a stage to its pane ---------- */
+
+.lv-ma-fit {
+  --s: 1;
+  position: relative;
+  height: calc(var(--h) * var(--s));
+}
+/* The pane's width over the stage's, as a number: tan(atan2(a, b)) = a / b. */
+@supports (scale: tan(atan2(1px, 1px))) {
+  .lv-ma-fit {
+    --s: min(1, tan(atan2(100cqw - var(--gut, 0px), var(--w))));
+  }
+}
+@supports not (scale: tan(atan2(1px, 1px))) {
+  @container (max-width: 640px) {
+    .lv-ma-fit {
+      --s: 0.8;
+    }
+  }
+  @container (max-width: 480px) {
+    .lv-ma-fit {
+      --s: 0.62;
+    }
+  }
+  @container (max-width: 380px) {
+    .lv-ma-fit {
+      --s: 0.5;
+    }
+  }
+}
+.lv-ma-stage {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--w);
+  height: var(--h);
+  margin-left: calc(var(--w) / -2);
+  scale: var(--s);
+  transform-origin: top center;
+}
+
+/* ---------- shared motion ---------- */
+
+@keyframes lv-ma-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+    filter: blur(6px);
+  }
+}
+/* Shown only while running (the resting style hides it), or hidden only
+   while running (the resting style shows it). */
+@keyframes lv-ma-on {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- Library: a media wall settling in ---------- */
+
+.lv-ma-lib .lv-ma-fit {
+  --w: 558px;
+  --h: 272px;
+}
+@container (max-width: 520px) {
+  .lv-ma-lib .lv-ma-fit {
+    --w: 416px;
+  }
+  .lv-ma-c4 {
+    display: none;
+  }
+}
+.lv-ma-wall {
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 44px,
+    #000 calc(100% - 64px),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 44px,
+    #000 calc(100% - 64px),
+    transparent
+  );
+}
+.lv-ma-tile {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--tile);
+  box-shadow: var(--ma-lift);
+  animation: lv-ma-drop 0.8s cubic-bezier(0.2, 1.3, 0.4, 1)
+    calc(var(--i) * 0.08s + 0.1s) backwards;
+}
+@keyframes lv-ma-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.94);
+    filter: blur(4px);
+  }
+  50% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.lv-ma-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: var(--hair) solid rgba(255, 255, 255, 0.07);
+  outline-offset: calc(var(--hair) * -1);
+  pointer-events: none;
+}
+:root[data-theme='light'] .lv-ma-tile::after {
+  outline-color: rgba(16, 17, 20, 0.07);
+}
+.lv-ma-tile > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* A tile's badge, as the library's tiles carry them. */
+.lv-ma-tbadge {
+  position: absolute;
+  left: 7px;
+  bottom: 7px;
+  z-index: 1;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font: 10.5px var(--f-mono);
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.lv-ma-tbadge .i {
+  width: 10px;
+  height: 10px;
+}
+
+.lv-ma-t-video::before {
+  content: '';
+  position: absolute;
+  inset: 40% 0 0;
+  z-index: 1;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+}
+.lv-ma-playb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.35);
+  outline: var(--hair) solid rgba(255, 255, 255, 0.25);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.lv-ma-playb .i {
+  width: 13px;
+  height: 13px;
+  margin-left: 2px;
+  fill: currentColor;
+}
+.lv-ma-scrub {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.lv-ma-scrub i {
+  position: absolute;
+  inset: 0;
+  background: var(--c2);
+  transform-origin: left;
+  scale: 0.4 1;
+  animation: lv-ma-play 8s linear 1.2s infinite;
+}
+@keyframes lv-ma-play {
+  from {
+    scale: 0 1;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+
+.lv-ma-t-3d {
+  background: var(--surface-2);
+}
+.lv-ma-t-3d .lv-ec-turn {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+}
+.lv-ma-t-3d .lv-ec-tilt {
+  top: 18px;
+}
+
+.lv-ma-t-page {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+.lv-ma-mchrome {
+  height: 16px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-bottom: var(--hair) solid var(--line-2);
+  background: var(--surface-2);
+}
+.lv-ma-mchrome i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--line-3);
+}
+.lv-ma-mchrome b {
+  width: 46px;
+  height: 7px;
+  margin: 0 auto;
+  border-radius: 3px;
+  background: var(--surface);
+  translate: -8px 0;
+}
+.lv-ma-mpage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 8px;
+}
+.lv-ma-mh {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--f-display);
+  font-size: 10px;
+  font-weight: var(--d-wt);
+  letter-spacing: var(--d-track);
+  line-height: 1.05;
+  font-synthesis: none;
+  white-space: nowrap;
+}
+.lv-ma-mh b,
+.lv-ma-count b {
+  font-weight: inherit;
+}
+.lv-ma-mh i {
+  width: 26px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--btn);
+}
+.lv-ma-mpage > img {
+  width: 100%;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.lv-ma-mcards {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.lv-ma-mcards i {
+  height: 18px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+
+.lv-ma-t-audio {
+  background: color-mix(in srgb, var(--c5, #b9a6ff) 10%, var(--tile));
+}
+.lv-ma-wave {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 8px;
+  bottom: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lv-ma-wave i {
+  width: 2px;
+  border-radius: 1px;
+  background: var(--ma-c5);
+  opacity: 0.85;
+  transform-origin: center;
+  animation: lv-ma-eq 1.6s ease-in-out calc(var(--j) * -0.13s) infinite
+    alternate;
+}
+@keyframes lv-ma-eq {
+  from {
+    scale: 1 0.55;
+  }
+}
+
+/* The tile that takes your files, and a file being dragged onto it. */
+.lv-ma-t-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  overflow: visible;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  box-shadow: none;
+  font-size: 11.5px;
+}
+.lv-ma-t-drop::after {
+  outline: 1.25px dashed var(--line-3);
+  outline-offset: -1.25px;
+}
+.lv-ma-t-drop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: -2px;
+  opacity: 0;
+  animation: lv-ma-hover 7s ease 2.4s infinite;
+}
+@keyframes lv-ma-hover {
+  0%,
+  26% {
+    opacity: 0;
+  }
+  31%,
+  46% {
+    opacity: 1;
+  }
+  54%,
+  100% {
+    opacity: 0;
+  }
+}
+.lv-ma-up {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  color: var(--fg-2);
+  background: var(--surface-3);
+  animation: lv-ma-lift 7s ease 2.4s infinite;
+}
+@keyframes lv-ma-lift {
+  0%,
+  26%,
+  54%,
+  100% {
+    translate: 0 0;
+  }
+  31%,
+  46% {
+    translate: 0 -3px;
+    color: var(--accent);
+  }
+}
+.lv-ma-up .i {
+  width: 16px;
+  height: 16px;
+}
+.lv-ma-t-drop b {
+  font-weight: 500;
+  color: var(--fg-2);
+}
+.lv-ma-t-drop > span:last-child {
+  font-size: 10.5px;
+  color: var(--fg-4);
+}
+.lv-ma-drag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  opacity: 0;
+  animation: lv-ma-drag 7s cubic-bezier(0.45, 0, 0.2, 1) 2.4s infinite;
+}
+@keyframes lv-ma-drag {
+  0% {
+    opacity: 0;
+    transform: translate(430px, -30px) rotate(10deg);
+  }
+  8% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 1;
+    transform: translate(184px, 66px) rotate(-4deg);
+  }
+  44% {
+    opacity: 1;
+    transform: translate(184px, 70px) rotate(-4deg);
+  }
+  52% {
+    opacity: 0;
+    transform: translate(190px, 88px) rotate(-4deg) scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(190px, 88px) rotate(-4deg) scale(0.5);
+  }
+}
+.lv-ma-file {
+  display: block;
+  width: 52px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 8px;
+  outline: 2px solid var(--surface);
+  box-shadow: var(--ma-lift);
+}
+.lv-ma-file img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lv-ma-ptr {
+  position: absolute;
+  left: 40px;
+  top: 50px;
+  width: 18px;
+  height: 18px;
+  overflow: visible;
+  fill: var(--fg);
+  stroke: var(--bg);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+/* ---------- Projects: canvases filed into a folder ---------- */
+
+.lv-ma-proj {
+  /* The folder, in the warm end of its swatch. */
+  --ma-fold: color-mix(in srgb, var(--c1) 8%, var(--surface-3));
+}
+.lv-ma-proj .lv-ma-fit {
+  --w: 460px;
+  --h: 270px;
+}
+.lv-ma-folder {
+  position: absolute;
+  left: 50px;
+  top: 0;
+  width: 360px;
+  height: 270px;
+  perspective: 800px;
+  perspective-origin: 50% 100%;
+}
+.lv-ma-back {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 42px;
+  bottom: 6px;
+  border-radius: 4px 16px 16px;
+  background: var(--ma-fold);
+  box-shadow: var(--ma-shadow);
+  animation: lv-ma-rise 0.6s var(--ma-ease) backwards;
+}
+.lv-ma-back::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    80% 90% at 100% 0%,
+    color-mix(in srgb, var(--c2) 9%, transparent),
+    transparent
+  );
+}
+.lv-ma-ftab {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 1px);
+  height: 27px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 16px 1px 12px;
+  border-radius: 10px 12px 0 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fg-2);
+  background: var(--ma-fold);
+}
+.lv-ma-ftab i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, var(--c1), var(--c2));
+}
+.lv-ma-ftab.lv-ma-star .i {
+  width: 12px;
+  height: 12px;
+  color: var(--c1);
+  fill: var(--c1);
+}
+
+.lv-ma-cv,
+.lv-ma-pfile {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: var(--ma-lift);
+  animation:
+    lv-ma-file 0.8s cubic-bezier(0.2, 1.1, 0.4, 1) calc(var(--i) * 0.24s + 0.3s)
+      backwards,
+    lv-ma-bob 6s ease-in-out calc(var(--i) * 1.3s + 2.4s) infinite alternate;
+}
+@keyframes lv-ma-file {
+  from {
+    opacity: 0;
+    translate: 0 -64px;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes lv-ma-bob {
+  from,
+  60% {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 -5px;
+  }
+}
+.lv-ma-cv {
+  width: 168px;
+  height: 150px;
+  background-color: var(--surface-2);
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    var(--cv-dot) 1px,
+    transparent 1.3px
+  );
+  background-size: 10px 10px;
+  background-position: 5px 5px;
+  outline: var(--hair) solid var(--line-3);
+  outline-offset: calc(var(--hair) * -1);
+}
+.lv-ma-cv-a {
+  left: 20px;
+  top: 70px;
+  rotate: -5deg;
+}
+.lv-ma-cv-b {
+  left: 146px;
+  top: 58px;
+  rotate: 4deg;
+}
+.lv-ma-cv svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-dasharray: 3 3;
+  opacity: 0.85;
+  animation: lv-ma-dash 0.9s linear infinite;
+}
+@keyframes lv-ma-dash {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+.lv-ma-n {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--raise);
+  outline: var(--hair) solid var(--line-3);
+  outline-offset: calc(var(--hair) * -1);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.45);
+}
+.lv-ma-n > i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  margin: 5px 6px 4px;
+  border-radius: 50%;
+}
+.lv-ma-n-p {
+  left: 10px;
+  top: 26px;
+  width: 44px;
+  height: 42px;
+}
+.lv-ma-n-p b {
+  display: block;
+  height: 3px;
+  margin: 0 6px 4px;
+  border-radius: 2px;
+  background: var(--line-3);
+}
+.lv-ma-n-p b:nth-of-type(2) {
+  margin-right: 12px;
+}
+.lv-ma-n-i {
+  left: 68px;
+  top: 14px;
+  width: 58px;
+  height: 82px;
+}
+.lv-ma-n-i img {
+  display: block;
+  width: calc(100% - 6px);
+  height: 65px;
+  margin: 0 3px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+.lv-ma-n-o {
+  left: 136px;
+  top: 38px;
+  width: 26px;
+  height: 36px;
+}
+.lv-ma-n-o .i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 1px auto 0;
+}
+.lv-ma-pfile {
+  left: 270px;
+  top: 64px;
+  width: 80px;
+  height: 116px;
+  rotate: 9deg;
+  outline: 3px solid var(--surface);
+  outline-offset: -1px;
+}
+.lv-ma-pfile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The front, frosted, closing over what was filed. */
+.lv-ma-front {
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  bottom: 0;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px 4px 20px;
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      90% 120% at 0% 0%,
+      color-mix(in srgb, var(--c1) 11%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      70% 120% at 100% 0%,
+      color-mix(in srgb, var(--c2) 9%, transparent),
+      transparent 60%
+    ),
+    color-mix(in srgb, var(--surface-2) 55%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent),
+    0 -12px 30px -20px rgba(0, 0, 0, 0.6);
+  transform-origin: 50% 100%;
+  animation: lv-ma-close 0.9s cubic-bezier(0.3, 1.2, 0.5, 1) 1.2s backwards;
+}
+@keyframes lv-ma-close {
+  from {
+    transform: rotateX(-50deg);
+  }
+}
+.lv-ma-fname {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: nowrap;
+}
+.lv-ma-fname b {
+  font-family: var(--f-display);
+  font-size: 15px;
+  font-weight: var(--d-wt);
+  letter-spacing: calc(var(--d-track) * 0.4);
+  font-synthesis: none;
+}
+.lv-ma-fname span {
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.lv-ma-count {
+  position: relative;
+  width: 26px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--btn-ink);
+  background: var(--btn);
+  animation: lv-ma-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.85s backwards;
+}
+@keyframes lv-ma-pop {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+.lv-ma-count b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.lv-ma-count b:nth-child(1) {
+  opacity: 0;
+  animation: lv-ma-on 0.24s step-end 0.85s;
+}
+.lv-ma-count b:nth-child(2) {
+  opacity: 0;
+  animation: lv-ma-tick 0.24s var(--ma-ease) 1.09s;
+}
+.lv-ma-count b:nth-child(3) {
+  animation: lv-ma-tick 0.3s var(--ma-ease) 1.33s backwards;
+}
+@keyframes lv-ma-tick {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- reduced motion: the finished picture, still ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-ma *,
+  .lv-ma *::before,
+  .lv-ma *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .lv-ma .lv-ec-vase {
+    transform: rotateY(-24deg);
+  }
+}

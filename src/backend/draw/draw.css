@@ -1,0 +1,498 @@
+/* Drawings (src/backend/draw): the board in a Drawing node, its marks'
+   colours in each theme (marks.js PALETTE holds the same for pictures),
+   and the drawing tools along the canvas's foot. */
+
+:root {
+  --dw-paper: #17181b;
+  --dw-dots: rgba(255, 255, 255, 0.07);
+  --dw-black: #f2f2f2;
+  --dw-black-semi: #2c3036;
+  --dw-black-note: #f3dd8f;
+  --dw-grey: #9398b0;
+  --dw-grey-semi: #33373d;
+  --dw-grey-note: #d5d9de;
+  --dw-light-violet: #e599f7;
+  --dw-light-violet-semi: #383442;
+  --dw-light-violet-note: #ecc8f7;
+  --dw-violet: #b55fd0;
+  --dw-violet-semi: #341a3e;
+  --dw-violet-note: #dcb6ee;
+  --dw-blue: #5b7cff;
+  --dw-blue-semi: #262d40;
+  --dw-blue-note: #b9c8f7;
+  --dw-light-blue: #4dabf7;
+  --dw-light-blue-semi: #1e2d3c;
+  --dw-light-blue-note: #b8dcf8;
+  --dw-yellow: #ffc034;
+  --dw-yellow-semi: #3c3326;
+  --dw-yellow-note: #f5d77a;
+  --dw-orange: #f76707;
+  --dw-orange-semi: #3b2618;
+  --dw-orange-note: #f7c49c;
+  --dw-green: #12a87a;
+  --dw-green-semi: #14302a;
+  --dw-green-note: #a7dcc4;
+  --dw-light-green: #40c057;
+  --dw-light-green-semi: #21342a;
+  --dw-light-green-note: #c0e5b4;
+  --dw-light-red: #ff8787;
+  --dw-light-red-semi: #3b2a2c;
+  --dw-light-red-note: #f5c0c0;
+  --dw-red: #e5484d;
+  --dw-red-semi: #3a1e20;
+  --dw-red-note: #f1aaaa;
+  --dw-white: #1d1d1d;
+  --dw-white-semi: #1d1d1d;
+  --dw-white-note: #ececec;
+  --dw-note-ink: #1d1d1d;
+  --dw-laser: #ff3b30;
+}
+:root[data-theme='light'] {
+  --dw-paper: #ffffff;
+  --dw-dots: rgba(16, 17, 20, 0.09);
+  --dw-black: #1d1d1d;
+  --dw-black-semi: #e8e8e8;
+  --dw-black-note: #fce19c;
+  --dw-grey: #9fa8b2;
+  --dw-grey-semi: #eceef0;
+  --dw-grey-note: #e3e6ea;
+  --dw-light-violet: #e085f4;
+  --dw-light-violet-semi: #f5eafa;
+  --dw-light-violet-note: #f2d4fb;
+  --dw-violet: #ae3ec9;
+  --dw-violet-semi: #ecdcf2;
+  --dw-violet-note: #e3c3f2;
+  --dw-blue: #4465e9;
+  --dw-blue-semi: #dce1f8;
+  --dw-blue-note: #c7d4fb;
+  --dw-light-blue: #4ba1f1;
+  --dw-light-blue-semi: #ddedfa;
+  --dw-light-blue-note: #cde6fd;
+  --dw-yellow: #f1ac4b;
+  --dw-yellow-semi: #f9f0e6;
+  --dw-yellow-note: #ffe58a;
+  --dw-orange: #e16919;
+  --dw-orange-semi: #f8e2d4;
+  --dw-orange-note: #fdd4b4;
+  --dw-green: #099268;
+  --dw-green-semi: #d3e9e3;
+  --dw-green-note: #bfe6d4;
+  --dw-light-green: #4cb05e;
+  --dw-light-green-semi: #dbf0e0;
+  --dw-light-green-note: #cdeec0;
+  --dw-light-red: #f87777;
+  --dw-light-red-semi: #f4dadb;
+  --dw-light-red-note: #fbd0d0;
+  --dw-red: #e03131;
+  --dw-red-semi: #f4dadb;
+  --dw-red-note: #f8c4c4;
+  --dw-white: #ffffff;
+  --dw-white-semi: #ffffff;
+  --dw-white-note: #ffffff;
+  --dw-note-ink: #1d1d1d;
+}
+
+/* ---------- the node ---------- */
+.node.lv-draw .node-b {
+  padding: 8px;
+}
+.node.lv-draw.lv-drawing {
+  box-shadow:
+    0 0 0 calc(1.5px / var(--cvk, 1)) var(--accent),
+    0 18px 40px -18px rgba(0, 0, 0, 0.65);
+}
+.dw-board {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: var(--dw-paper);
+  background-image: radial-gradient(var(--dw-dots) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+  background-position: 10px 10px;
+  box-shadow: inset 0 0 0 var(--hair) var(--line-2);
+  touch-action: none;
+  cursor: default;
+}
+.dw-board.on {
+  cursor: crosshair;
+}
+.dw-board.on.dw-t-select {
+  cursor: default;
+}
+.dw-board.on.dw-t-text {
+  cursor: text;
+}
+.dw-board.on.dw-t-eraser {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='6' fill='white' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E")
+      10 10,
+    crosshair;
+}
+.dw-board.on.panning {
+  cursor: grab;
+}
+.dw-svg {
+  display: block;
+  overflow: visible;
+}
+.dw-svg text,
+.dw-words {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dw-fo {
+  overflow: visible;
+}
+.dw-words {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  color: currentColor;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+/* Text that sizes itself never wraps, whatever font it ends up in. */
+.dw-words.dw-auto {
+  white-space: pre;
+}
+/* A line's words sit on it, the paper showing round them. */
+.dw-words.dw-label {
+  align-items: center;
+}
+.dw-words.dw-label .dw-wtext,
+.dw-words.dw-label .dw-ta {
+  background: var(--dw-paper);
+  border-radius: 4px;
+  padding: 0 4px;
+  width: auto;
+  max-width: 100%;
+}
+.dw-words.dw-plain {
+  padding: 4px;
+}
+.node .dw-words .dw-wtext {
+  display: block;
+}
+.dw-ta {
+  display: block;
+  width: 100%;
+  min-height: 1.3em;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+  line-height: 1.3;
+  /* Wraps as the words do when not typed in (text that sizes itself, never). */
+  white-space: inherit;
+  caret-color: var(--accent);
+  user-select: text;
+  -webkit-user-select: text;
+}
+g[data-mark] .dw-words .dw-ta {
+  field-sizing: content;
+}
+.dw-note {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.12))
+    drop-shadow(0 6px 10px rgba(0, 0, 0, 0.14));
+}
+g:has(> .dw-note) .dw-words {
+  color: var(--dw-note-ink);
+}
+.dw-marker {
+  stroke-opacity: 0.72;
+}
+:root[data-theme='light'] .dw-marker {
+  stroke-opacity: 0.36;
+  mix-blend-mode: multiply;
+}
+.dw-stamp {
+  font-family:
+    'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+.dw-sel rect,
+.dw-sel circle {
+  stroke: var(--accent);
+}
+.dw-sel > rect:first-child {
+  fill: none;
+}
+.dw-h {
+  fill: #fff;
+}
+.dw-h-nw,
+.dw-h-se {
+  cursor: nwse-resize;
+}
+.dw-h-ne,
+.dw-h-sw {
+  cursor: nesw-resize;
+}
+.dw-h-n,
+.dw-h-s {
+  cursor: ns-resize;
+}
+.dw-h-e,
+.dw-h-w {
+  cursor: ew-resize;
+}
+.dw-h-a0,
+.dw-h-a1 {
+  cursor: grab;
+}
+.dw-h-bend {
+  cursor: move;
+  fill: var(--accent);
+}
+.dw-hover {
+  fill: none;
+  stroke: var(--accent);
+  opacity: 0.55;
+}
+.dw-marquee {
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+  stroke: var(--accent);
+}
+.dw-erase-trail {
+  fill: none;
+  stroke: var(--fg-3);
+  stroke-opacity: 0.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dw-laser line {
+  stroke: var(--dw-laser);
+  stroke-linecap: round;
+}
+.dw-laser circle {
+  fill: var(--dw-laser);
+  filter: drop-shadow(0 0 4px var(--dw-laser));
+}
+.dw-thumb {
+  width: 100%;
+  height: 100%;
+}
+.dw-foot .dw-go {
+  margin-left: auto;
+  gap: 5px;
+}
+.dw-foot .dw-go .i {
+  width: 14px;
+  height: 14px;
+}
+.dw-insp-pic {
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--dw-paper);
+  box-shadow: inset 0 0 0 var(--hair) var(--line-2);
+}
+.dw-insp-words {
+  color: var(--fg-2);
+}
+
+/* ---------- the tools ---------- */
+.dw-dock {
+  position: absolute;
+  z-index: 8;
+  bottom: 14px;
+  left: calc(var(--cvl) + (100% - var(--cvl) - var(--cvr)) / 2);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - var(--cvl) - var(--cvr) - 24px);
+  transition: left 0.38s var(--ease-out);
+}
+.dw-dock .cv-bar {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dw-dock .cv-bar::-webkit-scrollbar {
+  display: none;
+}
+.dw-dock .cv-bar button {
+  flex: none;
+}
+.dw-menu-btn {
+  position: relative;
+}
+.dw-more {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-bottom: 4px solid currentColor;
+  opacity: 0.55;
+  cursor: pointer;
+}
+.dw-more::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px -4px -8px;
+}
+.dw-emoji {
+  font-size: 17px;
+  line-height: 1;
+  font-family:
+    'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+.cv-bar .dw-done {
+  width: auto;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--btn);
+  color: var(--btn-ink);
+}
+.cv-bar .dw-done:hover {
+  background: var(--btn-hover);
+  color: var(--btn-ink);
+}
+.dw-style {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 6px;
+  border-radius: 12px;
+  background: var(--panel);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: var(--pop-shadow);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.dw-style::-webkit-scrollbar {
+  display: none;
+}
+.dw-colors {
+  display: flex;
+  gap: 1px;
+}
+.dw-sw {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+}
+.dw-sw::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--sw);
+  box-shadow: inset 0 0 0 var(--hair) var(--line-3);
+}
+.dw-sw:hover {
+  background: var(--surface-2);
+}
+.dw-sw[aria-checked='true'] {
+  background: var(--surface-3);
+}
+.dw-sw[aria-checked='true']::before {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 3.5px var(--fg-2);
+}
+.dw-seg {
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.dw-seg button {
+  flex: none;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-3);
+}
+.dw-seg button:hover {
+  color: var(--fg);
+}
+.dw-seg button[aria-checked='true'] {
+  background: var(--raise);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.dw-pick {
+  flex: none;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border-radius: 7px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--fg-2);
+  font-size: 12px;
+}
+.dw-pick:hover {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+.dw-pick .i {
+  width: 18px;
+  height: 18px;
+}
+.dw-font {
+  font-size: 15px;
+}
+.dw-op {
+  min-width: 40px;
+  font-variant-numeric: tabular-nums;
+}
+.dw-flip .i,
+.i.dw-flip {
+  transform: scaleX(-1);
+}
+.dw-aa {
+  font-size: 15px;
+  width: 18px;
+  text-align: center;
+}
+.dw-opdot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fg);
+}
+.dw-style .cv-sep {
+  height: 18px;
+  margin: 0 4px;
+}
+.cvpane.narrow .dw-dock {
+  bottom: 10px;
+}
+/* On a phone the tools take two rows, Done always in reach. */
+.cvpane.narrow .dw-dock .cv-bar {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 2px;
+  overflow: visible;
+}
+.cvpane.narrow .dw-dock .cv-bar .cv-sep {
+  display: none;
+}
+.cvpane.dw-tight .cv-mini {
+  display: none;
+}

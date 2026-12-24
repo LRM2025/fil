@@ -1,0 +1,370 @@
+/* A Clips node (ClipsNode.jsx): its ask, its progress, its 9:16 tiles and
+   the full view. It borrows the reading's panel look (videoReading.css). */
+.cl-ask {
+  gap: 8px;
+}
+.cl-row {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.cl-label {
+  font-size: 10.5px;
+  color: var(--fg-3);
+}
+.cl-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.cl-seg button {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  color: var(--fg-2);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.cl-seg button:hover {
+  color: var(--fg);
+}
+.cl-seg button.on {
+  background: var(--surface-3);
+  color: var(--fg);
+  font-weight: 600;
+}
+.cl-focus {
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 11.5px;
+}
+.cl-focus:focus {
+  outline: none;
+  border-color: var(--line-2);
+}
+.cl-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--fg-2);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.cl-tag.is-busy {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.cl-going {
+  display: grid;
+  gap: 10px;
+}
+.cl-failed {
+  grid-template-columns: auto 1fr auto;
+}
+.cl-err {
+  margin: 0;
+  font-size: 11.5px;
+}
+.cl-body {
+  display: grid;
+  gap: 10px;
+}
+.cl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+/* The look its captions come in, beside Export. */
+.cl-look {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.cl-look-pick {
+  width: auto;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.cl-head .btn .i {
+  width: 13px;
+  height: 13px;
+}
+.cl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px 10px;
+}
+.cl-tile {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+.cl-pic {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+  cursor: pointer;
+}
+.cl-pic.lv-thumb-wait {
+  background: var(--surface-2);
+  cursor: default;
+}
+.cl-pic canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cl-tile.is-on .cl-pic {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.cl-rank,
+.cl-len {
+  position: absolute;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(6px);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.cl-rank {
+  top: 7px;
+  left: 7px;
+}
+.cl-len {
+  bottom: 7px;
+  right: 7px;
+}
+.cl-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.cl-play .i {
+  width: 34px;
+  height: 34px;
+  padding: 9px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(6px);
+}
+.cl-expand {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  background: rgb(0 0 0 / 0.45);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.cl-expand .i {
+  width: 13px;
+  height: 13px;
+}
+.cl-pic:hover .cl-expand,
+.cl-expand:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .cl-expand {
+    opacity: 1;
+  }
+}
+.cl-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--fg);
+}
+.cl-why {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--fg-3);
+}
+.cl-keep {
+  justify-self: start;
+}
+.cl-keep .i,
+.cl-kept .i {
+  width: 12px;
+  height: 12px;
+}
+.cl-kept {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ok);
+}
+.cl-link {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--fg-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.cl-link:hover {
+  color: var(--fg);
+}
+
+/* The full view. */
+.cl-full {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.72);
+  backdrop-filter: blur(4px);
+}
+.cl-full-box {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(240px, 320px);
+  gap: 22px;
+  max-height: calc(100vh - 48px);
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--fg-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.cl-full-pic {
+  position: relative;
+  height: min(78vh, 800px);
+  aspect-ratio: 9 / 16;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+  cursor: pointer;
+}
+.cl-full-pic canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cl-full-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 26px;
+  overflow: auto;
+}
+.cl-full-side p {
+  margin: 0;
+}
+.cl-full-title {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--fg);
+}
+.cl-hook {
+  color: var(--fg);
+  font-weight: 500;
+}
+.cl-notes {
+  margin: 0;
+  padding-left: 16px;
+}
+.cl-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.cl-scores b {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.cl-full-acts {
+  margin-top: auto;
+  padding-top: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.cl-full-acts kbd {
+  margin-left: 2px;
+  font: inherit;
+  font-size: 10px;
+  opacity: 0.7;
+}
+.cl-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cl-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+@media (max-width: 720px) {
+  .cl-full {
+    padding: 12px;
+  }
+  .cl-full-box {
+    grid-template-columns: 1fr;
+    overflow: auto;
+  }
+  .cl-full-pic {
+    height: min(62vh, 640px);
+    justify-self: center;
+  }
+  .cl-full-side {
+    padding-top: 0;
+  }
+}

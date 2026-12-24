@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.55 click · 1.40 pop-soft · 3.70 success">
+<title>Pulse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+    --hair: 0.09cqw;
+    --dot: color-mix(in srgb, var(--ink) 24%, transparent);
+    --dot-low: color-mix(in srgb, var(--ink) 7%, transparent);
+    --hl: var(--ink); --sh: var(--bg);
+  }
+  :root[data-mode="light"] .stage { --dot: color-mix(in srgb, var(--ink) 26%, transparent); --hl: var(--card); --sh: var(--ink); }
+  .src { display: none; }
+  .cam, .push { position: absolute; inset: 0; transform-origin: 50% 50%; }
+
+  /* The canvas's dot grid, drawn in rings around the Run button so the wave can move it. */
+  .grid { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; }
+  .grid path { fill: none; stroke: var(--dot); stroke-width: 0.25; stroke-linecap: round; }
+  /* The pulse's trace round a working node, and its bright head. */
+  .trace { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; }
+  .trace path { fill: none; stroke: var(--accent); stroke-width: 0.17; stroke-linecap: round; }
+
+
+  /* Threads between the nodes. */
+  .threads { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; }
+  .threads path { fill: none; stroke-linecap: round; }
+  .threads .base { stroke: color-mix(in srgb, var(--ink) 30%, transparent); stroke-width: 0.12; stroke-dasharray: 0.01 0.42; }
+  .threads .lit { stroke: var(--accent); stroke-width: 0.16; }
+
+  /* Nodes. */
+  .node { position: absolute; box-sizing: border-box; }
+  .node .body { position: absolute; inset: 0; border-radius: 1cqw; background: var(--card); box-shadow: inset 0 0 0 var(--hair) var(--line), 0 1.2cqw 2.6cqw -1.4cqw color-mix(in srgb, var(--bg) 85%, transparent); }
+  :root[data-mode="light"] .node .body { box-shadow: inset 0 0 0 var(--hair) var(--line), 0 0.8cqw 2cqw -1cqw color-mix(in srgb, var(--ink) 14%, transparent); }
+  .node .tr { position: absolute; left: 1cqw; right: 0.9cqw; top: 0; height: 3.1cqw; display: flex; align-items: center; gap: 0.7cqw;
+    font-family: var(--font-mono); font-size: 1.2cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--ink); }
+  .node .k { flex: none; width: 0.75cqw; height: 0.75cqw; border-radius: 50%; background: var(--k); }
+  .node .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .node .st { position: relative; flex: none; width: 1.5cqw; height: 1.5cqw; }
+  .node .st > i { position: absolute; inset: 0; border-radius: 50%; box-sizing: border-box; }
+  .node .st .sw { border: 0.1cqw dashed color-mix(in srgb, var(--ink) 40%, transparent); }
+  .node .st .ss { border: 0.16cqw solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); opacity: 0; }
+  .node .st .so { background: var(--accent); opacity: 0; }
+  .node .st .so::after { content: ''; position: absolute; left: 35%; top: 20%; width: 24%; height: 44%; border: solid var(--accent-ink); border-width: 0 0.18cqw 0.18cqw 0; transform: rotate(42deg); }
+  .node .glow { position: absolute; inset: 0; border-radius: 1cqw; opacity: 0; box-shadow: 0 0 0 0.14cqw var(--accent), 0 1.4cqw 3.4cqw -1cqw color-mix(in srgb, var(--accent) 55%, transparent); }
+  .node .scan { position: absolute; left: 0; right: 0; top: 0; height: 0.16cqw; margin-top: -0.08cqw; background: var(--k); opacity: 0; box-shadow: 0 0 0.9cqw 0.1cqw color-mix(in srgb, var(--k) 45%, transparent); }
+  .node .pv { position: absolute; left: 0.7cqw; right: 0.7cqw; top: 3.1cqw; bottom: 0.7cqw; border-radius: 0.6cqw; overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 4%, var(--card)); container-type: size; }
+  .node .ph { position: absolute; left: 50%; top: 50%; width: 22cqmin; height: 22cqmin; transform: translate(-50%, -50%); color: color-mix(in srgb, var(--ink) 24%, transparent); }
+  .node .ph svg { width: 100%; height: 100%; overflow: visible; }
+  .node .res { position: absolute; inset: 0; opacity: 0; }
+  .port { position: absolute; width: 0.62cqw; height: 0.62cqw; margin: -0.31cqw 0 0 -0.31cqw; border-radius: 50%; background: var(--card);
+    box-shadow: inset 0 0 0 0.1cqw color-mix(in srgb, var(--ink) 34%, transparent); }
+
+  /* The Run node. */
+  .run .tr { color: color-mix(in srgb, var(--ink) 80%, transparent); }
+  .run .mark { flex: none; width: 1.3cqw; height: 1.3cqw; }
+  .run .mark svg { width: 100%; height: 100%; overflow: visible; display: block; }
+  .run .btn { position: absolute; left: 50%; top: 0; display: flex; align-items: center; justify-content: center;
+    height: 4.4cqw; padding: 0 1.75cqw 0 1.4cqw; border-radius: 2.2cqw; transform: translate(-50%, -50%);
+    background: var(--accent); color: var(--accent-ink); white-space: nowrap;
+    font-family: var(--font-text); font-size: 1.85cqw; font-weight: 600; letter-spacing: -0.02em;
+    box-shadow: 0 0.8cqw 2.2cqw -0.8cqw color-mix(in srgb, var(--accent) 70%, transparent), inset 0 -0.18cqw 0 color-mix(in srgb, var(--accent-ink) 14%, transparent); }
+  .run .face { display: flex; align-items: center; gap: 0.65cqw; }
+  .run .ic { position: relative; flex: none; width: 1.35cqw; height: 1.35cqw; }
+  .run .ic svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .run .i-spin { position: absolute; inset: 4%; border-radius: 50%; border: 0.2cqw solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; opacity: 0; box-sizing: border-box; }
+
+  /* The pointer that clicks. */
+  .cursor { position: absolute; width: 2.2cqw; height: 2.2cqw; margin: -0.27cqw 0 0 -0.46cqw; }
+  .cursor svg { width: 100%; height: 100%; overflow: visible; display: block; }
+
+  /* What each node makes, drawn in its preview (sizes in the preview's own units). */
+  .res > * { position: absolute; }
+  .res svg { display: block; }
+  /* Poster: a Swiss composition, shapes and a title. */
+  .pv-poster { left: 50%; top: 8cqh; bottom: 8cqh; aspect-ratio: 0.75; transform: translateX(-50%); border-radius: 2.2cqmin; overflow: hidden;
+    box-shadow: 0 1.4cqmin 3cqmin color-mix(in srgb, var(--sh) 22%, transparent); }
+  .pv-poster svg { width: 100%; height: 100%; }
+  .pp-bg { fill: color-mix(in srgb, var(--c2) 22%, var(--card)); }
+  :root[data-mode="light"] .pp-bg { fill: color-mix(in srgb, var(--c2) 14%, var(--card)); }
+  .node { --p1: var(--c1); --p2: var(--c2); --p3: var(--c3); }
+  .pp-a { fill: var(--p1); } .pp-b { fill: var(--p2); }
+  .pp-r { fill: none; stroke: var(--p3); stroke-width: 1.5; }
+  .pp-t { fill: var(--ink); } .pp-m { fill: color-mix(in srgb, var(--ink) 45%, transparent); }
+  /* Film: a frame of the cut over its timeline. */
+  .pv-film { inset: 0; }
+  .pv-film .fr { position: absolute; left: 6cqw; right: 6cqw; top: 7cqh; aspect-ratio: 16 / 9; border-radius: 1.4cqmin; overflow: hidden; }
+  .pv-film .fr svg { width: 100%; height: 100%; }
+  .fm-sky { fill: color-mix(in srgb, var(--c3) 30%, var(--sh)); }
+  .fm-dusk { fill: color-mix(in srgb, var(--c2) 48%, var(--sh)); }
+  .fm-glow { fill: color-mix(in srgb, var(--c1) 70%, var(--c2)); }
+  .fm-gr { fill: color-mix(in srgb, var(--sh) 86%, var(--c3)); }
+  .fm-road { fill: color-mix(in srgb, var(--sh) 70%, var(--hl)); }
+  .fm-dash { fill: color-mix(in srgb, var(--c1) 40%, var(--hl)); }
+  .fm-car { fill: color-mix(in srgb, var(--sh) 92%, var(--c2)); }
+  .fm-tail { fill: var(--c2); }
+  .fm-lb { fill: color-mix(in srgb, var(--sh) 96%, transparent); }
+  .fm-st { fill: color-mix(in srgb, var(--hl) 70%, transparent); }
+  :root[data-mode="light"] .fm-sky { fill: color-mix(in srgb, var(--c3) 55%, var(--sh)); }
+  :root[data-mode="light"] .fm-road { fill: color-mix(in srgb, var(--sh) 62%, var(--card)); }
+  :root[data-mode="light"] .fm-lb { fill: var(--sh); }
+  .pv-film .tl { position: absolute; left: 6cqw; right: 6cqw; bottom: 8cqh; height: 22cqh; display: flex; flex-direction: column; justify-content: space-between; }
+  .pv-film .tl > span { display: flex; gap: 1.6cqw; height: 42%; }
+  .pv-film .tl i { display: block; border-radius: 1cqmin; }
+  .pv-film .v1 { flex: 3; background: color-mix(in srgb, var(--c3) 60%, var(--card)); }
+  .pv-film .v2 { flex: 2.2; background: color-mix(in srgb, var(--c2) 55%, var(--card)); }
+  .pv-film .v3 { flex: 2.6; background: color-mix(in srgb, var(--c1) 55%, var(--card)); }
+  .pv-film .a1 { flex: 1; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+  .pv-film .ph2 { position: absolute; top: -2cqh; bottom: -2cqh; left: 0; width: 0.9cqw; margin-left: -0.45cqw; border-radius: 1cqw; background: var(--ink); }
+  /* Voice: a take's waveform, played up to the playhead. */
+  .pv-voice { inset: 0; }
+  .pv-voice .hd { position: absolute; left: 7cqw; right: 7cqw; top: 9cqh; display: flex; align-items: center; gap: 4cqw;
+    font-family: var(--font-mono); font-size: 7cqh; letter-spacing: 0.06em; color: color-mix(in srgb, var(--ink) 55%, transparent); white-space: nowrap; }
+  .pv-voice .av { flex: none; width: 13cqh; height: 13cqh; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c1) 45%, var(--hl)), var(--c1) 55%, color-mix(in srgb, var(--c1) 60%, var(--sh))); }
+  .pv-voice .hd b { flex: 1; height: 3.2cqh; border-radius: 9cqw; background: color-mix(in srgb, var(--ink) 16%, transparent); font-weight: 400; }
+  .pv-voice .wv { position: absolute; left: 7cqw; right: 7cqw; top: 32cqh; bottom: 12cqh; width: auto; height: auto; }
+  .pv-voice .wv svg { width: 100%; height: 100%; display: block; }
+  .wv-on { fill: var(--c1); } .wv-off { fill: color-mix(in srgb, var(--ink) 24%, transparent); }
+  .pv-voice .ph3 { position: absolute; top: 28cqh; bottom: 8cqh; width: 0.9cqw; margin-left: -0.45cqw; border-radius: 1cqw; background: var(--accent); }
+  /* Page: a site's first screen. */
+  .pv-page { inset: 0; }
+  .pv-page .win { position: absolute; left: 5cqw; right: 5cqw; top: 6cqh; bottom: 0; border-radius: 2cqmin 2cqmin 0 0; background: var(--card); overflow: hidden;
+    box-shadow: 0 0 0 0.6cqmin var(--line), 0 1.6cqmin 4cqmin color-mix(in srgb, var(--sh) 18%, transparent); }
+  .pv-page .bar { position: absolute; left: 0; right: 0; top: 0; height: 10cqh; border-bottom: 0.5cqmin solid var(--line);
+    background: radial-gradient(circle 1.6cqh at 6cqw 50%, color-mix(in srgb, var(--ink) 22%, transparent) 95%, transparent), radial-gradient(circle 1.6cqh at 10.5cqw 50%, color-mix(in srgb, var(--ink) 22%, transparent) 95%, transparent), radial-gradient(circle 1.6cqh at 15cqw 50%, color-mix(in srgb, var(--ink) 22%, transparent) 95%, transparent); }
+  .pv-page .lg { position: absolute; left: 7cqw; top: 15cqh; width: 7cqh; height: 7cqh; border-radius: 30%; background: var(--k); }
+  .pv-page .nv { position: absolute; right: 7cqw; top: 17cqh; width: 38cqw; height: 3cqh; border-radius: 9cqw;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 20%, transparent) 0 26%, transparent 26% 37%, color-mix(in srgb, var(--ink) 20%, transparent) 37% 63%, transparent 63% 74%, color-mix(in srgb, var(--ink) 20%, transparent) 74%); }
+  .pv-page .h1, .pv-page .h2, .pv-page .sb, .pv-page .cta { position: absolute; left: 7cqw; display: block; border-radius: 9cqw; }
+  .pv-page .h1 { top: 31cqh; width: 38cqw; height: 7.5cqh; background: var(--ink); }
+  .pv-page .h2 { top: 41.5cqh; width: 27cqw; height: 7.5cqh; background: var(--ink); }
+  .pv-page .sb { top: 54cqh; width: 33cqw; height: 3.4cqh; background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .pv-page .cta { top: 64cqh; width: 20cqw; height: 9cqh; background: var(--accent); }
+  .pv-page .art { position: absolute; right: 7cqw; top: 28cqh; width: 32cqw; bottom: 22cqh; border-radius: 2cqmin;
+    background: linear-gradient(150deg, color-mix(in srgb, var(--c2) 55%, var(--card)), color-mix(in srgb, var(--c3) 55%, var(--card))); overflow: hidden; }
+  .pv-page .art svg { position: absolute; left: 50%; top: 50%; width: 46%; height: 60%; transform: translate(-50%, -50%); }
+  .pv-page .row { position: absolute; left: 7cqw; right: 7cqw; bottom: 6cqh; height: 10cqh; border-radius: 1.4cqmin;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 8%, transparent) 0 31%, transparent 31% 34.5%, color-mix(in srgb, var(--ink) 8%, transparent) 34.5% 65.5%, transparent 65.5% 69%, color-mix(in srgb, var(--ink) 8%, transparent) 69%); }
+
+  /* The headline, lit word by word as the nodes finish. */
+  .headline {
+    position: absolute; left: 7cqw; top: 32cqw; margin: 0; width: 86cqw;
+    text-align: left; white-space: nowrap;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 9cqw; line-height: 0.95;
+  }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.3em -0.2em -0.24em -0.2em); }
+  .headline .wi { display: inline-block; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam"><div class="push">
+    <svg class="grid" viewBox="0 0 100 56.25" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <svg class="threads" viewBox="0 0 100 56.25" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="node run">
+      <i class="glow"></i><i class="body"></i>
+      <div class="tr"><span class="mark"><svg viewBox="0 0 20 20"><path d="M10 1.8 L17.2 6 L10 10.2 L2.8 6 Z" fill="var(--c1)"/><path d="M2.8 6 L10 10.2 L10 18.4 L2.8 14.2 Z" fill="var(--c2)"/><path d="M17.2 6 L10 10.2 L10 18.4 L17.2 14.2 Z" fill="var(--c3)"/></svg></span><span class="nm" data-fil-text="title" data-fil-label="Run node title">Workflow</span></div>
+      <div class="btn"><span class="face">
+        <span class="ic">
+          <svg class="i-play" viewBox="0 0 20 20"><path d="M6 3.6 L16 10 L6 16.4 Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <i class="i-spin"></i>
+          <svg class="i-ok" viewBox="0 0 20 20" style="opacity:0"><path d="M4.4 10.4 L8.4 14.2 L15.8 6.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1"/></svg>
+        </span>
+        <span data-fil-text="button" data-fil-label="Button">Run</span>
+      </span></div>
+    </div>
+    <div class="nodes"></div>
+    <svg class="trace" viewBox="0 0 100 56.25" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Press Run. Watch it all arrive.</h1>
+    <i class="cursor"><svg viewBox="0 0 24 24"><path d="M4.6 2.6 L4.6 19.6 L9.1 15.3 L12.1 21.8 L15.1 20.4 L12.1 14 L18.4 14 Z" fill="var(--ink)" stroke="var(--bg)" stroke-width="1.3" stroke-linejoin="round"/></svg></i>
+  </div></div>
+  <p class="src" data-fil-text="nodes" data-fil-label="Nodes">Poster · Film · Voice · Page</p>
+</main>
+<script>
+  // A close look at a Run node and a pointer. Run is pressed: the grid
+  // answers softly around it, the camera eases out to the workflow, and one
+  // pulse of light leaves Run along its thread. It traces round each node
+  // while that node draws its result in its own colour; when the node is
+  // done it lifts and settles, its tick lands, the canvas answers softly
+  // round it and the next words of the headline rise. The pulse runs on to
+  // the next node. The camera drifts with the work and eases in; the last
+  // node keeps the light.
+  (() => {
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const OUT = 'cubic-bezier(.2,.8,.2,1)', SPRING = 'cubic-bezier(.3,1.4,.5,1)', SINE = 'cubic-bezier(.37,0,.63,1)', MOVE = 'cubic-bezier(.65,0,.35,1)';
+    const play = (el, frames, delay, duration, easing = OUT) => el.animate(frames, { delay, duration, easing, fill: 'both' });
+    const then = (el, frames, delay, duration, easing = OUT) => el.animate(frames, { delay, duration, easing, fill: 'forwards' });
+    const list = (el) => (el ? el.textContent.split(' · ').map((s) => s.trim()).filter(Boolean) : []);
+    const f3 = (n) => (+n).toFixed(3);
+    const NS = 'http://www.w3.org/2000/svg';
+    const bez = (x1, y1, x2, y2) => (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let lo = 0, hi = 1, t = x;
+      for (let i = 0; i < 28; i++) { const cx = 3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t; if (cx < x) lo = t; else hi = t; t = (lo + hi) / 2; }
+      return 3 * y1 * t * (1 - t) * (1 - t) + 3 * y2 * t * t * (1 - t) + t * t * t;
+    };
+    const lerp = (a, b, k) => a + (b - a) * k;
+
+    const stage = $('.stage'), cam = $('.cam'), push = $('.push'), gridEl = $('.grid'), svg = $('.threads'), traceSvg = $('.trace'), nodesEl = $('.nodes'), run = $('.run');
+    const names = list($('[data-fil-text="nodes"]')).slice(0, 6);
+    if (!names.length) names.push('Poster');
+    const n = names.length;
+
+    // ——— Time (ms) ———
+    const PRESS = 520;                        // the pointer presses Run
+    const LEAVE = 680;                        // the pulse leaves Run
+    const HOP = 170;                          // along a thread
+    const ZOOM = [700, 1400];                 // the camera eases out to the workflow
+    const FIRST = 1180;                       // the first node is done as the camera settles
+    const LAST = 3450;                        // the last node is done
+    const T = [];
+    for (let i = 0; i < n; i++) {
+      const d = n > 1 ? lerp(FIRST, LAST, i / (n - 1)) : LAST;
+      const a = i === 0 ? LEAVE + HOP : T[i - 1].d + HOP;
+      T.push({ a, d });
+    }
+    const DONE = T[n - 1].d + 180;            // Run turns to done
+
+    // ——— What each node makes ———
+    const KINDS = [
+      ['page', /site|page|web|landing|store|shop|\bapp\b/i], ['poster', /poster|cover|thumb|flyer|card|logo|banner|image|picture|photo|still|art/i],
+      ['voice', /voice|narrat|speech|vo\b|dialog|podcast|sound|audio|music|song/i], ['film', /scene|film|video|clip|motion|anim|trailer|reel|edit|cut|movie/i],
+    ];
+    const ORDER = ['poster', 'film', 'voice', 'page'];
+    const TONE = { poster: 'var(--c2)', film: 'var(--c3)', voice: 'var(--c1)', page: 'var(--accent)' };
+    const kindOf = (name, i) => (KINDS.find(([, re]) => re.test(name)) || [ORDER[i % ORDER.length]])[0];
+    const ICON = {
+      poster: '<svg viewBox="0 0 20 20"><rect x="4" y="2.5" width="12" height="15" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="11.4" cy="7.6" r="2.4" fill="currentColor"/><path d="M6.4 14.4 H13.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+      film: '<svg viewBox="0 0 20 20"><rect x="2" y="4" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8.4 7.6 L12.8 10 L8.4 12.4Z" fill="currentColor"/></svg>',
+      voice: '<svg viewBox="0 0 20 20"><g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 8.5v3M6 6v8M9 3.5v13M12 6.5v7M15 8v4M18 9.2v1.6"/></g></svg>',
+      page: '<svg viewBox="0 0 20 20"><rect x="2" y="3.5" width="16" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2 7 H18" stroke="currentColor" stroke-width="1.3"/><path d="M5 10.4 H11 M5 13 H9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    };
+    const VOICE_H = Array.from({ length: 22 }, (_, i) => Math.round(18 + 78 * Math.abs(Math.sin(i * 0.77 + 0.4) * Math.cos(i * 0.31))));
+    const draw = (kind) => {
+      if (kind === 'poster') return '<div class="pv-poster"><svg viewBox="0 0 30 40" preserveAspectRatio="xMidYMid slice"><rect class="pp-bg" width="30" height="40"/><rect class="pp-b" x="3.5" y="4" width="10" height="19.5"/><circle class="pp-a" cx="17.5" cy="12.5" r="8"/><circle class="pp-r" cx="22.5" cy="19.5" r="4.2"/><rect class="pp-t" x="3.5" y="27.5" width="19" height="3.1" rx=".5"/><rect class="pp-t" x="3.5" y="31.8" width="12" height="3.1" rx=".5"/><rect class="pp-m" x="3.5" y="36.2" width="8" height=".9" rx=".45"/><rect class="pp-m" x="22" y="36.2" width="4.5" height=".9" rx=".45"/></svg></div>';
+      if (kind === 'film') return '<div class="pv-film"><div class="fr"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><rect class="fm-sky" width="160" height="90"/><rect class="fm-dusk" y="36" width="160" height="18"/><rect class="fm-glow" y="48" width="160" height="6"/><path class="fm-st" d="M29.1 16a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M103.2 11a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0M135.3 22a.7.7 0 1 0 1.4 0a.7.7 0 1 0-1.4 0"/><rect class="fm-gr" y="54" width="160" height="36"/><path class="fm-road" d="M76 54 H84 L150 90 H10Z"/><path class="fm-dash" d="M79.4 58 H80.6 L81 63 H79Z M78.9 67 H81.1 L81.8 76 H78.2Z M78 82 H82 L83 90 H77Z"/><rect class="fm-car" x="71" y="57" width="12" height="6" rx="1.2"/><path class="fm-tail" d="M71.9 61a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0M79.9 61a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0"/><path class="fm-lb" d="M0 0H160V7H0ZM0 83H160V90H0Z"/></svg></div><div class="tl"><span><i class="v1"></i><i class="v2"></i><i class="v3"></i></span><span><i class="a1"></i></span><i class="ph2"></i></div></div>';
+      if (kind === 'voice') {
+        const bar = (hh, i) => { const x = i * 4.6 + 0.4, y = 50 - hh / 2; return `M${x} ${y + 1}a1 1 0 0 1 2 0V${y + hh - 1}a1 1 0 0 1-2 0Z`; };
+        const all = VOICE_H.map((hh, i) => bar(hh, i)).join('');
+        return `<div class="pv-voice"><div class="hd"><i class="av"></i><b></b><span>0:12</span></div><div class="wv"><svg viewBox="0 0 101.6 100" preserveAspectRatio="none"><path class="wv-off" d="${all}"/><path class="wv-on" d="${all}"/></svg></div><i class="ph3"></i></div>`;
+      }
+      return '<div class="pv-page"><div class="win"><i class="bar"></i><i class="lg"></i><i class="nv"></i><i class="h1"></i><i class="h2"></i><i class="sb"></i><i class="cta"></i><div class="art"><svg viewBox="0 0 20 20"><path d="M10 1.8 L17.2 6 L10 10.2 L2.8 6 Z" fill="var(--c1)"/><path d="M2.8 6 L10 10.2 L10 18.4 L2.8 14.2 Z" fill="var(--c2)"/><path d="M17.2 6 L10 10.2 L10 18.4 L17.2 14.2 Z" fill="var(--c3)"/></svg></div><i class="row"></i></div></div>';
+    };
+
+    const kindCount = {};
+    const cards = names.map((name, i) => {
+      const el = document.createElement('div');
+      el.className = 'node';
+      const kind = kindOf(name, i);
+      el.style.setProperty('--k', TONE[kind]);
+      const rep = kindCount[kind] = (kindCount[kind] || 0) + 1;
+      if (rep % 3 === 2) { el.style.setProperty('--p1', 'var(--c3)'); el.style.setProperty('--p2', 'var(--c1)'); el.style.setProperty('--p3', 'var(--c2)'); }
+      if (rep % 3 === 0) { el.style.setProperty('--p1', 'var(--c2)'); el.style.setProperty('--p2', 'var(--c3)'); el.style.setProperty('--p3', 'var(--c1)'); }
+      el.innerHTML = '<i class="glow"></i><i class="body"></i>'
+        + '<div class="tr"><i class="k"></i><span class="nm"></span><span class="st"><i class="sw"></i><i class="ss"></i><i class="so"></i></span></div>'
+        + `<div class="pv"><i class="ph">${ICON[kind]}</i><div class="res">${draw(kind)}</div><i class="scan"></i></div>`;
+      $('.nm', el).textContent = name;
+      nodesEl.append(el);
+      return { name, i, kind, el, t: T[i] };
+    });
+
+    // ——— The headline's words, and which node brings each ———
+    const h = $('.headline');
+    const words = h.textContent.trim().split(/\s+/).filter(Boolean);
+    h.textContent = '';
+    const wordEls = words.map((wd, i) => { const w = document.createElement('span'); w.className = 'w'; const x = document.createElement('span'); x.className = 'wi'; x.textContent = wd; w.append(x); h.append(w); if (i < words.length - 1) h.append(' '); return w; });
+    const br = document.createElement('br');
+    const wordNode = words.map((_, j) => Math.max(0, Math.min(n - 1, Math.round(((j + 1) * n) / words.length) - 1)));
+    const serifish = () => /(^|,)\s*serif\s*$|georgia|times/i.test(getComputedStyle(document.documentElement).getPropertyValue('--font-display'));
+
+    // ——— The canvas grid: a quiet ground that answers only near Run and each node ———
+    const G = 2.5, RING = 2.5, RINGS = 3;
+    let gridBands = null;
+    const buildGrid = (srcs) => {
+      gridEl.textContent = '';
+      const groups = new Map(); const rest = [];
+      for (let y = G / 2 - 8 * G; y < 56.25 + 6 * G; y += G) for (let x = G / 2 - 4 * G; x < 100 + 4 * G; x += G) {
+        let best = null;
+        srcs.forEach((s, k) => {
+          let d;
+          if (k === 0) d = Math.max(0.01, Math.hypot(x - s.cx, y - s.cy) - 6.5);
+          else { const dx = Math.max(s.x - x, 0, x - (s.x + s.w)), dy = Math.max(s.y - y, 0, y - (s.y + s.h)); d = Math.hypot(dx, dy); }
+          if (!best || d < best.d) best = { k, d };
+        });
+        const pt = `M${f3(x)} ${f3(y)}h0`;
+        if (best && best.d > 0 && best.d < RING * RINGS) { const key = best.k * 10 + Math.floor(best.d / RING); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(pt); }
+        else rest.push(pt);
+      }
+      const p0 = document.createElementNS(NS, 'path'); p0.setAttribute('d', rest.join('')); gridEl.append(p0);
+      gridBands = [...groups.entries()].map(([key, pts]) => {
+        const p = document.createElementNS(NS, 'path'); p.setAttribute('d', pts.join('')); gridEl.append(p);
+        return { k: Math.floor(key / 10), b: key % 10, p };
+      });
+    };
+    const rippleGrid = () => {
+      gridBands.forEach(({ k, b, p }) => {
+        const at = (k === 0 ? PRESS + 60 : T[k - 1].d) + b * 80;
+        const A = (k === 0 ? 1 : 0.75) * (1 - b * 0.28);
+        p.animate([
+          { strokeWidth: 0.25, stroke: 'var(--dot)' },
+          { strokeWidth: 0.25 + 0.3 * A, stroke: `color-mix(in srgb, var(--accent) ${Math.round(80 * A)}%, var(--dot))`, offset: 0.22 },
+          { strokeWidth: 0.25, stroke: 'var(--dot)' },
+        ], { delay: at, duration: 900, easing: SINE, fill: 'both' });
+      });
+    };
+
+    // ——— Threads and the pulse's trace round each node ———
+    const threadEls = [], portEls = [], traces = [];
+    for (let i = 0; i < n; i++) {
+      const base = document.createElementNS(NS, 'path'); base.setAttribute('class', 'base');
+      const lit = document.createElementNS(NS, 'path'); lit.setAttribute('class', 'lit'); lit.setAttribute('pathLength', '1'); lit.setAttribute('stroke-dasharray', '1 2');
+      svg.append(base, lit);
+      threadEls.push({ base, lit, a: play(lit, [{ strokeDashoffset: 1.02 }, { strokeDashoffset: 0 }], 0, 100, 'linear') });
+      for (let k = 0; k < 2; k++) {
+        const p = document.createElement('i'); p.className = 'port';
+        push.insertBefore(p, nodesEl.nextSibling);
+        portEls.push({ p, a: play(p, [{ background: 'var(--card)', transform: 'scale(1)' }, { background: 'var(--accent)', transform: 'scale(1.35)', offset: 0.4 }, { background: 'var(--accent)', transform: 'scale(1)' }], 0, 320, OUT) });
+      }
+      const last = i === n - 1;
+      const tr = [0, 1].map(() => { const p = document.createElementNS(NS, 'path'); p.setAttribute('pathLength', '1'); p.setAttribute('stroke-dasharray', '1 2'); traceSvg.append(p); return { p, a: play(p, [{ strokeDashoffset: 1.01 }, { strokeDashoffset: 0 }], 0, 100, 'linear'), out: last ? null : then(p, [{ opacity: 1 }, { opacity: 0 }], 0, 700, OUT) }; });
+      traces.push(tr);
+    }
+
+    // ——— The click ———
+    const cur = $('.cursor');
+    const curIn = play(cur, [{}, {}], 0, PRESS - 30, 'cubic-bezier(.3,.1,.2,1)');
+    play(cur.firstChild, [{ transform: 'scale(1)' }, { transform: 'scale(.84)', offset: 0.35 }, { transform: 'scale(1)' }], PRESS - 20, 300, 'cubic-bezier(.3,.6,.3,1)');
+    const curOut = then(cur, [{}, {}], 860, 500, MOVE);
+    const btn = $('.run .btn');
+    const btnA = play(btn, [{}, {}], PRESS - 30, 520, 'cubic-bezier(.3,.6,.3,1)');
+    play($('.i-play'), [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)' }], PRESS + 60, 200, OUT);
+    const spin = $('.i-spin');
+    play(spin, [{ opacity: 0 }, { opacity: 1 }], PRESS + 140, 200, OUT);
+    play(spin, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${Math.round((DONE - PRESS - 140) / 700) * 360}deg)` }], PRESS + 140, DONE - PRESS - 140, 'linear');
+    then(spin, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.5)' }], DONE, 180, OUT);
+    play($('.i-ok'), [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1)' }], DONE + 40, 420, SPRING);
+    play($('.i-ok path'), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], DONE + 80, 420, OUT);
+    const runBump = then(btn, [{}, {}], DONE, 560, 'cubic-bezier(.3,.6,.3,1)');
+    play($('.run .glow'), [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], DONE, 900, SINE);
+
+    // ——— The nodes: queued; drawing their result while the pulse goes round; done ———
+    cards.forEach((c) => {
+      const el = c.el, { a, d } = c.t, last = c.i === n - 1, dur = d - a;
+      play($('.ph', el), [{ opacity: 1 }, { opacity: 0 }], a, 260, OUT);
+      play($('.nm', el), [{ color: 'color-mix(in srgb, var(--ink) 45%, transparent)' }, { color: 'var(--ink)' }], a, 300, OUT);
+      play($('.k', el), [{ opacity: 0.35, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1)' }], a, 360, SPRING);
+      play($('.sw', el), [{ opacity: 1 }, { opacity: 0 }], a, 160, OUT);
+      play($('.ss', el), [{ opacity: 0 }, { opacity: 1 }], a, 180, OUT);
+      play($('.ss', el), [{ transform: 'rotate(0deg)' }, { transform: `rotate(${Math.max(1, Math.round(dur / 600)) * 360}deg)` }], a, dur, 'linear');
+      then($('.ss', el), [{ opacity: 1 }, { opacity: 0 }], d, 140, OUT);
+      // The result draws in, top to bottom, in the node's own colour, faint until it is done.
+      const res = $('.res', el), scan = $('.scan', el);
+      play(res, [{ clipPath: 'inset(0 0 100% 0)', opacity: 0.32 }, { clipPath: 'inset(0 0 0% 0)', opacity: 0.32 }], a + 60, dur - 60, 'cubic-bezier(.35,0,.55,1)');
+      then(res, [{ opacity: 0.32, transform: 'scale(1.03)' }, { opacity: 1, transform: 'none' }], d, 420, OUT);
+      play(scan, [{ top: '0%', opacity: 0 }, { top: '3%', opacity: 1, offset: 0.06 }, { top: '97%', opacity: 1, offset: 0.94 }, { top: '100%', opacity: 0 }], a + 60, dur - 60, 'cubic-bezier(.35,0,.55,1)');
+      // Done: a lift and a settle, a glow in the accent, then the tick.
+      play(el, [{ transform: 'none' }, { transform: 'translateY(-0.55cqw) scale(1.03)', offset: 0.32 }, { transform: 'none' }], d - 20, 620, 'cubic-bezier(.3,.6,.3,1)');
+      play($('.glow', el), last ? [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.85 }] : [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], d - 20, last ? 700 : 1000, SINE);
+      play($('.so', el), [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)' }], d + 140, 420, SPRING);
+      $$('.pv-voice .wv svg', el).forEach((b) => play(b, [{ transform: 'scaleY(.5)' }, { transform: 'scaleY(1)' }], d, 520, 'cubic-bezier(.3,1.25,.5,1)'));
+      const life = Math.max(400, 5000 - d);
+      $$('.ph2', el).forEach((b) => play(b, [{ left: '22%' }, { left: '58%' }], d, life, 'linear'));
+      $$('.ph3', el).forEach((b) => play(b, [{ left: '45%' }, { left: '72%' }], d, life, 'linear'));
+      $$('.wv-on', el).forEach((b) => play(b, [{ clipPath: 'inset(-5% 56% -5% 0)' }, { clipPath: 'inset(-5% 25% -5% 0)' }], d, life, 'linear'));
+    });
+    // Each word rises out of its line as its node finishes: lit for a moment, then ink.
+    const seen = new Map();
+    wordEls.forEach((w, j) => {
+      const k = wordNode[j], q = seen.get(k) || 0; seen.set(k, q + 1);
+      const t = cards[k].t.d + 40 + q * 90;
+      play(w.firstChild, [{ transform: 'translateY(135%)' }, { transform: 'none' }], t, 600, 'cubic-bezier(.2,.8,.2,1)');
+      play(w.firstChild, [{ color: 'var(--accent)' }, { color: 'var(--accent)', offset: 0.25 }, { color: 'var(--ink)' }], t, 1100, 'cubic-bezier(.4,0,.3,1)');
+    });
+    // The camera: close on Run, eased out to the workflow, then a slow drift with the work.
+    const camA = play(cam, [{}, {}], ZOOM[0], ZOOM[1] - ZOOM[0], 'linear');
+    const drift = play(push, [{}, {}], ZOOM[1], 5000 - ZOOM[1], 'linear');
+
+    const pathRound = (r, top) => {
+      const { x, y, w, h: hh } = r, R = 1, my = y + hh / 2;
+      return top
+        ? `M${f3(x)} ${f3(my)}V${f3(y + R)}A${R} ${R} 0 0 1 ${f3(x + R)} ${f3(y)}H${f3(x + w - R)}A${R} ${R} 0 0 1 ${f3(x + w)} ${f3(y + R)}V${f3(my)}`
+        : `M${f3(x)} ${f3(my)}V${f3(y + hh - R)}A${R} ${R} 0 0 0 ${f3(x + R)} ${f3(y + hh)}H${f3(x + w - R)}A${R} ${R} 0 0 0 ${f3(x + w)} ${f3(y + hh - R)}V${f3(my)}`;
+    };
+
+    let built = false;
+    const fit = () => {
+      const Wpx = stage.getBoundingClientRect().width;
+      if (!(Wpx > 0)) return;
+      const u = Wpx / 100;
+      // The headline: in the safe area, two lines at most, broken at a sentence if it can be.
+      const SER = serifish(), LH = SER ? 1.04 : 0.98, W = 86, HMAX = SER ? 19 : 17.5;
+      h.style.lineHeight = LH;
+      const P = 10;
+      h.style.fontSize = P + 'cqw';
+      if (br.parentNode) br.remove();
+      const R = wordEls.map((w) => (w.offsetLeft + w.offsetWidth) / u), Lf = wordEls.map((w) => w.offsetLeft / u);
+      let best = { f: Math.min(11.5, P * W / (R[R.length - 1] - Lf[0])), at: -1 };
+      let punct = null;
+      for (let j = 1; j < wordEls.length; j++) {
+        const w1 = R[j - 1] - Lf[0], w2 = R[R.length - 1] - Lf[j];
+        const f = Math.min(HMAX / (2 * LH), P * W / Math.max(w1, w2));
+        if (f > best.f * 1.04) best = { f, at: j };
+        if (/[.,;:!?]$/.test(words[j - 1]) && (!punct || f > punct.f)) punct = { f, at: j };
+      }
+      if (punct && punct.at !== best.at && punct.f >= best.f * 0.72) best = punct;
+      if (best.at > 0) wordEls[best.at].before(br);
+      h.style.fontSize = best.f + 'cqw';
+      const hh = h.offsetHeight / u;
+      // Its first letter's ink sits exactly on the Workflow node's left edge.
+      const hcs = getComputedStyle(h), g = document.createElement('canvas').getContext('2d');
+      g.font = `${hcs.fontWeight} ${best.f * u}px ${hcs.fontFamily}`;
+      const ink = -(g.measureText(words[0][0] || 'P').actualBoundingBoxLeft || 0) / u;
+      const X0 = 7, X1 = 93;
+      h.style.left = (X0 - ink) + 'cqw';
+      const BOTTOM = 49.2, hTop = BOTTOM - hh;
+      h.style.top = hTop + 'cqw';
+      // The row above it, in the same safe area, close enough to read as one block.
+      const TOP = 8, band = hTop - 4.6 - TOP;
+      const RH = Math.max(12.5, Math.min(19, band));
+      const top = TOP + Math.max(0, (band - RH) * 0.6);
+      const runW = 12;
+      let gap = 2.8, w = (X1 - X0 - runW - n * gap) / n;
+      if (w > 19) { w = 19; gap = (X1 - X0 - runW - n * w) / n; }
+      const runH = Math.min(RH, 11.2);
+      const RUN = { x: X0, y: top + (RH - runH) / 2, w: runW, h: runH };
+      const rects = cards.map((c, i) => ({ x: X0 + runW + gap + i * (w + gap), y: top, w, h: RH }));
+      Object.assign(run.style, { left: RUN.x + 'cqw', top: RUN.y + 'cqw', width: RUN.w + 'cqw', height: RUN.h + 'cqw' });
+      const by = 3.1 + (runH - 3.1) * 0.5 - 0.1;
+      btn.style.top = by + 'cqw';
+      let bf = 1.85;
+      for (let k = 0; k < 20; k++) { btn.style.fontSize = bf + 'cqw'; if (btn.offsetWidth / u <= runW - 1.6 || bf < 0.9) break; bf *= 0.94; }
+      const O = { x: RUN.x + runW / 2, y: RUN.y + by };
+      cards.forEach((c, i) => { const r = rects[i]; Object.assign(c.el.style, { left: r.x + 'cqw', top: r.y + 'cqw', width: r.w + 'cqw', height: r.h + 'cqw' }); });
+      if (!built) { buildGrid([{ ...RUN, cx: O.x, cy: O.y }, ...rects]); rippleGrid(); built = true; }
+      // The camera opens close on Run and the pointer and eases out; the row stays
+      // near the middle of the frame until the very end of the move.
+      {
+        const S0 = 2.1, F0 = { x: 34, y: 29 }, e = bez(.5, 0, .18, 1), fr = [];
+        for (let q = 0; q <= 18; q++) {
+          const k = e(q / 18), s = Math.exp(lerp(Math.log(S0), 0, k));
+          const fx = lerp(F0.x, O.x, k), fy = lerp(F0.y, O.y, Math.pow(k, 1.8));
+          fr.push({ offset: q / 18, transform: `translate(${f3(fx - O.x * s)}cqw, ${f3(fy - O.y * s)}cqw) scale(${s.toFixed(4)})` });
+        }
+        camA.effect.setKeyframes(fr);
+      }
+      cam.style.transformOrigin = '0 0';
+      // After that, a slow push of a few percent that leans toward the node at work,
+      // and is centred again by the end.
+      {
+        const centre = (i) => rects[i].x + rects[i].w / 2;
+        const focusAt = (t) => {
+          if (t >= DONE + 300) return 50;
+          let x = centre(0);
+          for (let i = 0; i < n; i++) { const { a } = T[i]; if (t >= a) x = centre(i); }
+          return x;
+        };
+        const fr = [], N = 36, t0 = ZOOM[1], span = 5000 - t0;
+        let fx = focusAt(t0);
+        const sm = [];
+        for (let q = 0; q <= N; q++) { const t = t0 + span * q / N; fx = lerp(fx, focusAt(t), q === 0 ? 0 : 0.22); sm.push(fx); }
+        for (let q = 0; q <= N; q++) {
+          const p = q / N, s = 1 + 0.04 * bez(.3, 0, .6, 1)(p), endk = bez(.4, 0, .6, 1)(Math.max(0, (p - 0.55) / 0.45));
+          const dx = -(sm[q] - 50) * 0.035 * (1 - endk);
+          fr.push({ offset: p, transform: `translateX(${f3(dx)}cqw) scale(${s.toFixed(4)})` });
+        }
+        drift.effect.setKeyframes(fr);
+      }
+      // Pointer.
+      Object.assign(cur.style, { left: (O.x + 1.2) + 'cqw', top: (O.y + 0.7) + 'cqw' });
+      curIn.effect.setKeyframes([{ transform: 'translate(7cqw, 7.5cqw)', opacity: 1 }, { transform: 'none', opacity: 1 }]);
+      curOut.effect.setKeyframes([{ transform: 'none', opacity: 1 }, { transform: 'translate(2.5cqw, 4cqw)', opacity: 0 }]);
+      btnA.effect.setKeyframes([{ transform: 'translate(-50%, -50%) scale(1)' }, { transform: 'translate(-50%, -50%) scale(.9)', offset: 0.25 }, { transform: 'translate(-50%, -50%) scale(1.03)', offset: 0.6 }, { transform: 'translate(-50%, -50%) scale(1)' }]);
+      runBump.effect.setKeyframes([{ transform: 'translate(-50%, -50%) scale(1)' }, { transform: 'translate(-50%, -50%) scale(1.08)', offset: 0.3 }, { transform: 'translate(-50%, -50%) scale(1)' }]);
+      // Threads into each node, and the pulse round each node while it works.
+      const chain = [RUN, ...rects];
+      for (let i = 0; i < n; i++) {
+        const A = chain[i], B = chain[i + 1];
+        const ax = A.x + A.w, ay = A.y + A.h / 2, bx = B.x, by2 = B.y + B.h / 2, mx = (ax + bx) / 2;
+        const d = `M ${f3(ax)} ${f3(ay)} C ${f3(mx)} ${f3(ay)}, ${f3(mx)} ${f3(by2)}, ${f3(bx)} ${f3(by2)}`;
+        threadEls[i].base.setAttribute('d', d); threadEls[i].lit.setAttribute('d', d);
+        const t0 = i === 0 ? LEAVE : T[i - 1].d, hop = T[i].a - t0;
+        threadEls[i].a.effect.updateTiming({ delay: t0, duration: hop });
+        portEls[i * 2].p.style.left = ax + 'cqw'; portEls[i * 2].p.style.top = ay + 'cqw'; portEls[i * 2].a.effect.updateTiming({ delay: t0 - 40 });
+        portEls[i * 2 + 1].p.style.left = bx + 'cqw'; portEls[i * 2 + 1].p.style.top = by2 + 'cqw'; portEls[i * 2 + 1].a.effect.updateTiming({ delay: T[i].a - 60 });
+        const r = rects[i], { a, d: dn } = T[i];
+        [true, false].forEach((top2, s) => {
+          traces[i][s].p.setAttribute('d', pathRound(r, top2));
+          traces[i][s].a.effect.updateTiming({ delay: a, duration: dn - a, easing: 'cubic-bezier(.35,0,.55,1)' });
+          if (traces[i][s].out) traces[i][s].out.effect.updateTiming({ delay: dn + 260 });
+        });
+      }
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

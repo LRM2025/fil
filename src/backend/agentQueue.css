@@ -1,0 +1,111 @@
+/* Messages queued while an agent works (AgentQueue.jsx), stacked above its
+   box as Codex and Claude Code stack them: first to go on top. */
+.aq {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 4px 4px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.aq-h {
+  padding: 0 8px 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--fg-3);
+}
+.aq ol {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aq-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 3px 3px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fg-2);
+}
+.aq-row:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.aq-row > .i {
+  flex: none;
+  align-self: flex-start;
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+  color: var(--fg-4);
+}
+.aq-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.aq-row.is-steer > .i {
+  color: var(--accent);
+}
+.aq-row.is-steer .aq-text {
+  color: var(--fg);
+}
+.aq-go {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font: 500 11px/1 var(--f-ui);
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.aq-go:hover {
+  background: color-mix(in srgb, var(--fg) 14%, var(--surface-3));
+}
+.aq-pill {
+  flex: none;
+  padding: 3px 7px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.aq-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--fg-3);
+}
+.aq-ic:hover {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.aq-ic .i {
+  width: 12px;
+  height: 12px;
+}
+:where(html[data-tabbing]) .aq-go:focus-visible,
+:where(html[data-tabbing]) .aq-ic:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* In the canvas's chat, between the thread and its composer. */
+.aq.lv-chat-aq {
+  flex: none;
+  margin: 0 10px 6px;
+}

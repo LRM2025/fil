@@ -1,0 +1,5194 @@
+/* The video editor (src/backend/video): the Design tab's panels and tokens
+   (.dz-left, .dz-right, .dz-stage, the .fz-* inspector), with the frame
+   in the middle and the timeline across the bottom. */
+
+.scrim.lv-editor.ve {
+  gap: 10px;
+}
+.ve-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) 292px;
+  grid-template-rows: minmax(0, 1fr) var(--tl-h, 300px);
+  gap: 10px;
+}
+.ve-left {
+  grid-area: 1 / 1;
+}
+.ve-insp {
+  grid-area: 1 / 3;
+}
+.ve-mid {
+  grid-area: 1 / 2;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ve-tl-wrap {
+  grid-area: 2 / 1 / 3 / 4;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* What a translation left to say (TranslateNote.jsx), over the inspector. */
+.ve-told .fz-note {
+  color: var(--fg-3);
+}
+.ve-told .ve-told-ok {
+  justify-self: start;
+  min-width: 56px;
+  margin-top: 4px;
+}
+
+/* ---------- the bar ---------- */
+.ve .lv-ed-bar .sp {
+  flex: 1;
+}
+.ve-export .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-exporting {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  min-width: 210px;
+  padding: 0 2px 0 12px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-2);
+}
+.ve-exp-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--p);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  transition: width 0.2s linear;
+}
+.ve-exp-text {
+  position: relative;
+  flex: 1;
+  white-space: nowrap;
+}
+.ve-exporting .icon-btn {
+  position: relative;
+}
+.ve-export-panel {
+  width: 272px;
+}
+.ve-export-b {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+.ve-export-h {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ve-res {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.ve-res button {
+  justify-content: center;
+}
+/* What it's made into: MP4, WebM, GIF or Lottie, in one row. */
+.ve-exp-format {
+  grid-template-columns: repeat(4, 1fr);
+}
+/* Two to pick from: the whole video or In to Out; a Lottie's pictures. */
+.ve-exp-part,
+.ve-exp-pictures {
+  grid-template-columns: repeat(2, 1fr);
+}
+/* How loud it's made (loudness.js). */
+.ve-loud {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+.ve-loud-h {
+  color: var(--fg-3);
+}
+.ve-loud-seg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.ve-loud-seg button {
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.ve-loud-note {
+  grid-column: 1 / -1;
+  font-size: 11.5px;
+  color: var(--fg-3);
+  text-align: right;
+}
+.ve-export-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 2px 0;
+  font-size: 12px;
+}
+.ve-export-kv dt {
+  color: var(--fg-3);
+}
+.ve-export-kv dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ve-export-b .btn {
+  justify-content: center;
+}
+/* Its buttons are buttons, not a menu's rows (.menu button). */
+.ve-export-b .btn-primary,
+.ve-export-b .btn-primary:hover {
+  color: var(--btn-ink);
+  background: var(--btn);
+}
+.ve-export-b .btn-primary:hover {
+  background: var(--btn-hover);
+}
+.ve-export-b .btn:not(.btn-primary) {
+  color: var(--fg);
+}
+.ve-export-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+/* What Check takes finds, said before it's made, with Check takes under
+   its words (ExportMenu.jsx). */
+.ve-export-check {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.ve-export-check > span {
+  flex: 1 1 calc(100% - 19px);
+  min-width: 0;
+}
+.ve-export-b .ve-export-look {
+  width: auto;
+  margin-left: 19px;
+}
+/* The sound check before it's made (ExportMenu.jsx, soundCheck.js): what
+   would be silent or missing, each with its moment to go to; tinted where
+   it stops the export. */
+.ve-export-sound {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.1));
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fg-2);
+}
+.ve-export-sound.is-stop {
+  background: color-mix(in srgb, var(--bad) 11%, transparent);
+}
+.ve-export-sound-h {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ve-export-sound-h > span {
+  flex: 1;
+  min-width: 0;
+}
+.ve-export-sound-h > .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+}
+.ve-export-sound.is-stop .ve-export-sound-h > .i {
+  color: var(--bad);
+}
+.ve-export-b .ve-export-again {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  height: 22px;
+  margin-top: -2px;
+  padding: 0 8px;
+  font-size: 11px;
+  color: var(--fg-2);
+}
+.ve-export-checks {
+  margin: 0;
+  max-height: 172px;
+  overflow-y: auto;
+  gap: 8px;
+}
+.ve-export-checks li {
+  font-size: 11.5px;
+}
+.ve-export-checks li.is-stop .ve-check-text {
+  color: var(--fg);
+}
+/* (Its moments as Check takes shows them, not a menu's rows.) */
+.ve-export-b .ve-check-at {
+  width: auto;
+  min-height: 0;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  justify-content: center;
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+  color: var(--fg-2);
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.ve-export-b .ve-check-at:hover {
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
+  color: var(--fg);
+}
+.ve-export-heard {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ve-export-heard > .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- media ---------- */
+.ve-filters {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 8px 8px 4px;
+  flex-wrap: wrap;
+}
+.ve-filters button {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+  background: var(--surface-2);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+.ve-filters button:hover {
+  color: var(--fg);
+}
+.ve-filters button[aria-pressed='true'] {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.ve-lib {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 10px 8px;
+  padding: 6px 8px 12px;
+}
+.ve-tile {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  cursor: grab;
+  user-select: none;
+}
+.ve-tile:active {
+  cursor: grabbing;
+}
+.ve-tile-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-2);
+  color: var(--fg-4);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.ve-tile.k-audio .ve-tile-pic {
+  color: var(--c5);
+  background: color-mix(in srgb, var(--c5) 10%, var(--surface-2));
+}
+.ve-tile-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.ve-tile-pic em {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+.ve-used {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+.ve-tile-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--fg-2);
+}
+.ve-tile-name .i {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+.ve-tile-add {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.ve-tile-add .i {
+  width: 13px;
+  height: 13px;
+}
+.ve-tile:hover .ve-tile-add,
+.ve-tile-add:focus-visible {
+  opacity: 1;
+}
+.ve-none {
+  grid-column: 1 / -1;
+  margin: 8px 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg-3);
+}
+/* Captions whose words couldn't be read (CaptionsTab.jsx). */
+.ve-cap-lost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg-3);
+}
+.ve-cap-lost p {
+  margin: 0;
+}
+
+/* ---------- the stage ---------- */
+.ve-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.ve-frame {
+  position: relative;
+  box-shadow:
+    0 0 0 var(--hair) var(--line-2),
+    0 18px 50px rgba(0, 0, 0, 0.35);
+}
+.ve-frame canvas {
+  display: block;
+}
+/* The clip picked: a ring in the accent, a dark edge outside it so it
+   reads over light pictures too, drawn just outside the clip (a picture
+   filling the frame is ringed on the stage around it), and its name. */
+.ve-sel {
+  position: absolute;
+  border-radius: 1px;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 3.5px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.ve-sel.k-text {
+  box-shadow: none;
+  outline: 2px dashed var(--accent);
+  outline-offset: 1px;
+}
+.ve-sel-tag {
+  position: absolute;
+  left: -2px;
+  bottom: calc(100% + 7px);
+  max-width: calc(50% - 12px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.ve-sel-tag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ve-sel-tag .i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+.ve-h {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 2px;
+  background: #fff;
+  outline: 2px solid var(--accent);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+}
+.ve-h.tl {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+.ve-h.tr {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+.ve-h.bl {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+.ve-h.br {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+.ve-h.rot {
+  left: 50%;
+  top: -22px;
+  border-radius: 50%;
+  cursor: grab;
+}
+.ve-h.rot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: var(--accent);
+}
+/* A tilted clip's handles, where its corners are seen. */
+.ve-seen-h {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ve-h.is-seen::after {
+  display: none;
+}
+/* Where a tilted clip's depth of field is sharp: a target to drag. */
+.ve-focus {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 1.5px var(--accent),
+    0 0 0 4px rgba(0, 0, 0, 0.3);
+  cursor: move;
+  pointer-events: auto;
+}
+.ve-focus::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.ve-guide {
+  position: absolute;
+  pointer-events: none;
+  background: #ff5ca8;
+}
+.ve-guide.v {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.ve-guide.h {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.ve-empty {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(360px, 80%);
+  height: fit-content;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  pointer-events: none;
+  color: var(--fg-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ve-empty .i {
+  width: 22px;
+  height: 22px;
+  color: var(--fg-2);
+}
+.ve-empty b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.ve-loading {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--fg-2);
+  background: var(--glass, rgba(20, 20, 22, 0.8));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  outline: var(--hair) solid var(--line-2);
+}
+.ve-loading .spin {
+  width: 12px;
+  height: 12px;
+}
+.ve-loading.bad {
+  color: var(--bad);
+}
+.ve-loading-act {
+  margin: 0 -6px 0 2px;
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.ve-loading-act:hover {
+  background: var(--line-2);
+}
+/* Which files couldn't be used, a menu of them and why. */
+.ve-loading-what {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.ve-loading-what .i {
+  width: 12px;
+  height: 12px;
+  opacity: 0.7;
+}
+.ve-transport {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--surface);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.ve-transport .sp {
+  flex: 1;
+}
+.ve-play {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--btn-ink);
+  background: var(--btn);
+  transition: transform 0.15s var(--ease);
+}
+.ve-play:active {
+  transform: scale(0.94);
+}
+.ve-play:disabled {
+  opacity: 0.4;
+}
+.ve-play .i {
+  width: 14px;
+  height: 14px;
+}
+/* Shuttled (J, L): how fast, and which way. */
+.ve-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px 0 3px;
+  border-radius: 6px;
+  font: 600 11px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--btn-ink);
+  background: var(--accent);
+}
+.ve-rate .i {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+.ve-time {
+  margin: 0 8px;
+  white-space: nowrap;
+  font: 500 12px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-3);
+}
+.ve-time .ve-tfield {
+  color: var(--fg);
+}
+/* The time, clicked to type one to go to (TimeField.jsx). */
+.ve-tfield {
+  margin: -3px -5px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  cursor: text;
+}
+.ve-tfield:hover {
+  background: var(--surface-3);
+}
+input.ve-tfield {
+  outline: none;
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 var(--hair) var(--line-2);
+}
+.ve .icon-btn.on {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.ve-shape {
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+/* The level meters (Levels.jsx): two thin bars, coloured only near the
+   top, and the last three seconds' loudness. */
+.ve-levels {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 2px 0 6px;
+}
+.ve-levels-bars {
+  display: block;
+  cursor: pointer;
+}
+.ve-lufs {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+  font: 500 11px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-4);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.ve-lufs span {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: right;
+  color: var(--fg-3);
+}
+.ve-lufs:hover,
+.ve-lufs:hover span {
+  color: var(--fg);
+}
+.ve-lufs:hover {
+  background: var(--surface-3);
+}
+/* Lanes soloed: a mark that hears them all again. */
+.ve-solo-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  padding: 0 4px 0 7px;
+  border-radius: 6px;
+  font: 600 11px/1 var(--f-ui);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.ve-solo-mark .i {
+  width: 12px;
+  height: 12px;
+  opacity: 0.7;
+}
+.ve-solo-mark:hover .i {
+  opacity: 1;
+}
+/* A lane's S: a letter, sized to the icons beside it. */
+.ve-hb-solo {
+  font: 600 11px/1 var(--f-ui);
+}
+/* A sound lane not heard while others are soloed. */
+.ve-row.is-hushed .ve-lane {
+  opacity: 0.45;
+}
+
+/* ---------- full screen (Stage.jsx) ---------- */
+/* The picture alone on black, edge to edge; over it, the controls while
+   the pointer moves (data-still: it hasn't for a while, as it plays). */
+.ve-mid.is-full {
+  position: relative;
+  gap: 0;
+  background: #000;
+}
+.ve-mid.is-full .ve-stage {
+  border-radius: 0;
+  background: #000;
+  outline: 0;
+}
+.ve-mid.is-full .ve-frame {
+  box-shadow: none;
+  cursor: default;
+}
+.ve-mid.is-full .ve-frame > :not(canvas:first-child),
+.ve-mid.is-full .ve-penbar,
+.ve-mid.is-full > .ve-transport,
+.ve-mid.is-full > .ve-scrub {
+  display: none;
+}
+.ve-mid[data-still] .ve-stage {
+  cursor: none;
+}
+.ve-fullbar {
+  --fg: #fff;
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  padding: 48px 20px 14px;
+  color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+  transition: opacity 0.3s var(--ease);
+}
+.ve-mid[data-still] .ve-fullbar {
+  opacity: 0;
+  pointer-events: none;
+}
+.ve-fullbar .ve-scrub {
+  margin: 0;
+}
+.ve-fullbar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+}
+.ve-fullbar-row .sp {
+  flex: 1;
+}
+.ve-full-btn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  transition: background 0.15s;
+}
+.ve-full-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.ve-full-btn .i {
+  width: 20px;
+  height: 20px;
+}
+.ve-full-time {
+  white-space: nowrap;
+  font: 500 14px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ve-full-time span {
+  color: rgba(255, 255, 255, 0.6);
+}
+.ve-full-chap {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* ---------- the inspector ---------- */
+.ve-ihead .fz-kind {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.ve-ihead .fz-kind .i {
+  color: inherit;
+}
+.ve-insp .fz-label.ve-hint {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--fg-4);
+}
+.ve-insp .fz-label.ve-sub {
+  font-size: 11px;
+  color: var(--fg-3);
+  margin-top: 2px;
+}
+.ve-words {
+  resize: vertical;
+  min-height: 64px;
+}
+.ve-add-bg {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--fg-3);
+  background: var(--surface-2);
+}
+.ve-add-bg:hover {
+  color: var(--fg);
+}
+.ve-add-bg .i {
+  width: 13px;
+  height: 13px;
+}
+.ve-spots {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 2px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.ve-spots button {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+}
+.ve-spots button i {
+  width: 5px;
+  height: 5px;
+  border-radius: 1.5px;
+  background: var(--fg-4);
+}
+.ve-spots button:hover i {
+  background: var(--fg-2);
+}
+.ve-spots button.on {
+  background: var(--surface-3);
+}
+.ve-spots button.on i {
+  background: var(--accent);
+}
+.ve-keys {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.ve-kd {
+  width: 13px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+}
+.ve-kd i {
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  border: 1.2px solid var(--fg-4);
+  border-radius: 1px;
+}
+.ve-kd:hover:not(:disabled) i {
+  border-color: var(--fg-2);
+}
+.ve-kd.has i {
+  border-color: var(--accent);
+}
+.ve-kd.here i {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.ve-kd:disabled {
+  opacity: 0.35;
+}
+
+/* Auto-keyframing (⇧K): the button, the playhead and the frame in red
+   while changes set keyframes. */
+.ve .icon-btn.ve-autokey.on {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+.ve-tl.is-autokey .ve-head-line,
+.ve-tl.is-autokey .ve-head-line b {
+  background: var(--bad);
+}
+.ve-frame.is-autokey {
+  box-shadow:
+    0 0 0 1.5px var(--bad),
+    0 18px 50px rgba(0, 0, 0, 0.35);
+}
+
+/* How a keyframe eases to the next (EaseEditor.jsx): its curve, drawn,
+   handles to drag when it's a curve of one's own, a dot that plays it,
+   presets, and a curve's numbers. */
+.ve-ease,
+.ve-ease-chips,
+.ve-ease-nums {
+  grid-column: 1 / -1;
+}
+.ve-ease {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.ve-ease.off {
+  opacity: 0.55;
+}
+.ve-ease-box {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: none;
+}
+.ve-ease-unit {
+  fill: color-mix(in srgb, var(--fg) 4%, transparent);
+  stroke: var(--line-2);
+  stroke-width: 1;
+}
+.ve-ease-diag {
+  stroke: var(--line-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.ve-ease-arm {
+  stroke: var(--fg-4);
+  stroke-width: 1.25;
+}
+.ve-ease-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ve-ease-end {
+  fill: var(--fg-3);
+}
+.ve-ease-h {
+  cursor: grab;
+  outline: none;
+}
+.ve-ease-h.on {
+  cursor: grabbing;
+}
+.ve-ease-hit {
+  fill: transparent;
+}
+.ve-ease-dot {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+  transition: r 0.12s ease;
+}
+.ve-ease-h:hover .ve-ease-dot,
+.ve-ease-h.on .ve-ease-dot,
+:where(html[data-tabbing]) .ve-ease-h:focus-visible .ve-ease-dot {
+  r: 7;
+}
+:where(html[data-tabbing]) .ve-ease-h:focus-visible .ve-ease-dot {
+  stroke-width: 3;
+}
+.ve-ease-run {
+  position: relative;
+  height: 10px;
+  margin: 0 4px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.ve-ease-run i {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: ve-ease-run 1.4s infinite alternate;
+}
+@keyframes ve-ease-run {
+  from {
+    left: 0;
+  }
+  to {
+    left: calc(100% - 8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ve-ease-run i {
+    animation: none;
+  }
+}
+.ve-ease-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ve-ease-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  color: var(--fg-2);
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.ve-ease-chip:hover:not(:disabled) {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.ve-ease-chip[aria-pressed='true'] {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.ve-ease-nums {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font: 12px/1 var(--mono, ui-monospace, monospace);
+}
+.ve-easepop {
+  position: fixed;
+  /* Over the editor, under the menus it opens (studio.css .menu). */
+  z-index: 85;
+  width: 280px;
+  padding: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--pop-shadow);
+}
+.ve-easepop .fz-b {
+  margin-top: 0;
+}
+.ve-easepop .fz-label.ve-sub {
+  font-size: 11px;
+  color: var(--fg-3);
+}
+.ve-slide {
+  grid-column: 1 / -1;
+}
+.ve-keys-list {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.ve-keys-list > div {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.ve-keys-list dd {
+  margin: 0;
+}
+
+/* ---------- the timeline ---------- */
+.ve-tl {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--surface);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+  overflow: hidden;
+}
+.ve-tl-bar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 8px;
+  border-bottom: var(--hair) solid var(--line-2);
+}
+.ve-tl-bar .sp {
+  flex: 1;
+}
+.ve-grab {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 120px;
+  height: 8px;
+  translate: -50% 0;
+  cursor: ns-resize;
+}
+.ve-grab::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  width: 32px;
+  height: 3px;
+  translate: -50% 0;
+  border-radius: 2px;
+  background: var(--line-3);
+}
+.ve-tl-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--line-2);
+}
+.ve-tl-len {
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.ve-tl-bar input.ve-zoom {
+  flex: none;
+  width: 120px;
+  margin: 0 4px;
+}
+.ve-tl-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ve-tl-scroll.is-dragging {
+  cursor: grabbing;
+}
+.ve-tl-in {
+  position: relative;
+  min-height: 100%;
+  /* (Not eased, even by Reduce motion's millisecond: a frame behind the
+     scroll as it zooms.) */
+  transition: none;
+}
+.ve-ruler-row {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  height: 28px;
+  background: var(--surface);
+  border-bottom: var(--hair) solid var(--line-2);
+}
+.ve-corner {
+  position: sticky;
+  left: 0;
+  z-index: 7;
+  flex: none;
+  width: 172px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: var(--surface);
+  border-right: var(--hair) solid var(--line-2);
+}
+.ve-tc {
+  font: 500 11.5px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-2);
+}
+.ve-ruler {
+  position: relative;
+  flex: none;
+  cursor: col-resize;
+}
+.ve-tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 5px;
+  background: var(--line-3);
+}
+.ve-tick.big {
+  height: 9px;
+  background: var(--fg-4);
+}
+.ve-tick small {
+  position: absolute;
+  left: 4px;
+  bottom: 9px;
+  font: 500 10.5px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.ve-endmark {
+  position: absolute;
+  top: 6px;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--fg-4);
+}
+.ve-row {
+  position: relative;
+  display: flex;
+  border-bottom: var(--hair) solid var(--line);
+}
+.ve-head {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  flex: none;
+  width: 172px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* (Room on the left for a run's chevron, .ve-fold-tw.) */
+  padding: 0 6px 0 21px;
+  background: var(--surface);
+  border-right: var(--hair) solid var(--line-2);
+  /* Dragged up or down to move its lane (Timeline onHeadDown). */
+  cursor: grab;
+}
+.ve-tl-scroll.is-lane-moving,
+.ve-tl-scroll.is-lane-moving * {
+  cursor: grabbing;
+}
+.ve-row.is-lifted .ve-head {
+  background: var(--surface-3);
+}
+.ve-row.is-lifted .ve-lane {
+  opacity: 0.5;
+}
+/* Where a lane dragged by its head would go. */
+.ve-lane-drop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.ve-head-ic {
+  display: grid;
+  place-items: center;
+}
+.ve-head-ic .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-head-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Over the end of the lane's name while they show, so a name has the head's
+   width the rest of the time. */
+.ve-head-acts {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  translate: 0 -50%;
+  display: flex;
+  gap: 0;
+  padding-left: 6px;
+  background: inherit;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.ve-row:hover .ve-head-acts,
+.ve-head-acts:has(.set),
+.ve-head-acts:focus-within {
+  opacity: 1;
+}
+/* A lane's name being typed: the name's place, over the buttons. */
+.ve-head-input {
+  position: relative;
+  z-index: 1;
+  height: 22px;
+  margin: 0 -5px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  outline: none;
+}
+.ve-hb {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--fg-4);
+}
+.ve-hb:hover {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.ve-hb.set {
+  color: var(--accent);
+}
+.ve-hb .i {
+  width: 13px;
+  height: 13px;
+}
+.ve-row.is-off .ve-lane {
+  opacity: 0.45;
+}
+.ve-lane {
+  position: relative;
+  flex: none;
+}
+.ve-row.k-video .ve-lane {
+  background: color-mix(in srgb, var(--c2) 3%, transparent);
+}
+
+/* A run of lanes of one kind folded into one short row (Timeline.jsx
+   FoldRow, laneView.js), the chevron on its first lane's head folding it
+   and on the row's unfolding it; each lane's clips thin bars in a slot of
+   its own, picked with a click, never dragged. */
+.ve-fold-tw {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  translate: 0 -50%;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--fg-4);
+}
+.ve-fold-tw:hover {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.ve-fold-tw .i {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
+  transition: rotate 0.16s ease;
+}
+.ve-fold-tw[aria-expanded='true'] .i {
+  rotate: 90deg;
+}
+.ve-row.is-fold .ve-head {
+  cursor: default;
+}
+.ve-row.is-fold .ve-head-name {
+  color: var(--fg-3);
+}
+.ve-row.is-fold .ve-lane {
+  background: color-mix(in srgb, var(--fg) 2.5%, transparent);
+}
+.ve-fold-bar {
+  --k: var(--fg-3);
+  position: absolute;
+  cursor: pointer;
+}
+.ve-fold-bar::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 1px;
+  height: var(--bar, 3px);
+  translate: 0 -50%;
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--k) 75%, var(--surface-2));
+  /* (Picked by the lanes' slots, Timeline.jsx foldAt: the one lit is `hot`.) */
+  pointer-events: none;
+}
+.ve-fold-bar.k-video {
+  --k: var(--c2);
+}
+.ve-fold-bar.k-image {
+  --k: var(--c1);
+}
+.ve-fold-bar.k-audio {
+  --k: var(--c5, #b9a6ff);
+}
+.ve-fold-bar.k-text {
+  --k: var(--fg-2);
+}
+.ve-fold-bar.k-shape {
+  --k: var(--c3, #82c1ee);
+}
+.ve-fold-bar.k-group {
+  --k: var(--accent);
+}
+.ve-fold-bar.hot {
+  z-index: 1;
+}
+.ve-fold-bar.hot::after {
+  height: max(var(--bar, 3px), 3px);
+  background: var(--k);
+}
+.ve-fold-bar.on::after {
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.ve-fold-bar.is-off::after {
+  opacity: 0.45;
+}
+.ve-fold-bar.is-locked {
+  cursor: default;
+}
+
+/* Small lanes (laneView.js): clips nearer their lane's edges, their
+   names smaller, a sound's waves under its name, and compact heads (their
+   buttons are in a head's right-click menu too). Large: taller waves. */
+.ve-tl.is-small .ve-clip:not(.k-cap) {
+  top: 2px;
+  bottom: 2px;
+  border-radius: 5px;
+}
+.ve-tl.is-small .ve-clip:not(.k-cap) .ve-clip-name {
+  left: 5px;
+  right: 5px;
+  font-size: 10.5px;
+  line-height: 13px;
+}
+.ve-tl.is-small .ve-clip.k-video .ve-clip-name,
+.ve-tl.is-small .ve-clip.k-image .ve-clip-name,
+.ve-tl.is-small .ve-clip.k-audio .ve-clip-name {
+  top: 2px;
+}
+.ve-tl.is-small .ve-wave {
+  top: 15px;
+  bottom: 1px;
+  height: calc(100% - 16px);
+}
+.ve-tl.is-small .ve-wave.small {
+  top: auto;
+  bottom: 0;
+  height: 9px;
+}
+.ve-tl.is-small .ve-zm-strip {
+  bottom: 1px;
+  height: 9px;
+}
+.ve-tl.is-small .ve-rec-face {
+  justify-content: flex-end;
+  padding-right: 6px;
+}
+.ve-tl.is-small .ve-rec-face em {
+  display: none;
+}
+.ve-tl.is-small .ve-head {
+  gap: 6px;
+}
+.ve-tl.is-small .ve-head-name {
+  font-size: 11.5px;
+}
+.ve-tl.is-small .ve-head-ic .i {
+  width: 13px;
+  height: 13px;
+}
+.ve-tl.is-small .ve-hb {
+  width: 14px;
+  height: 18px;
+  border-radius: 4px;
+}
+.ve-tl.is-small .ve-head-acts {
+  padding-left: 3px;
+}
+.ve-tl.is-small .ve-hb-solo {
+  font-size: 10px;
+}
+.ve-tl.is-small .ve-hb .i {
+  width: 12px;
+  height: 12px;
+}
+.ve-tl.is-large .ve-wave.small {
+  height: 20px;
+}
+
+/* A lane head's buttons. At rest only those that are on show (a soloed
+   lane's S, a muted one's mute), so its name keeps its room; all of them
+   on hover or focus. (The rest are tucked away, not gone: Tab still
+   reaches them, and shows them.) A lane tall enough (Timeline TALL) has
+   them under its name, never over it; a Small lane has ⋯ for those that
+   are off (and its right-click menu). */
+.ve-row:not(:hover) .ve-head-acts:not(:focus-within) .ve-hb:not(.set) {
+  width: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+.ve-tl:not(.is-small) .ve-hb-more {
+  display: none;
+}
+.ve-row.is-tall .ve-head {
+  padding-bottom: 20px;
+}
+.ve-row.is-tall .ve-fold-tw {
+  top: calc(50% - 10px);
+}
+.ve-row.is-tall .ve-head-acts {
+  /* (Just under the name, which sits 10px above the middle.) */
+  top: 50%;
+  left: 39px;
+  right: auto;
+  translate: none;
+  padding-left: 0;
+  background: none;
+}
+.ve-tl.is-small .ve-lane-acts .ve-hb:not(.set):not(.ve-hb-more) {
+  display: none;
+}
+
+/* Clips. */
+.ve-clip {
+  --k: var(--fg-3);
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--k) 20%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent);
+  cursor: grab;
+  transition: none;
+}
+.ve-clip.k-video {
+  --k: var(--c2);
+}
+.ve-clip.k-image {
+  --k: var(--c1);
+}
+.ve-clip.k-audio {
+  --k: var(--c5, #b9a6ff);
+}
+.ve-clip.k-text {
+  --k: var(--fg-2);
+  background: color-mix(in srgb, var(--fg) 12%, var(--surface-2));
+}
+/* Picked: ringed in the accent (a dark line inside keeps it apart from
+   the filmstrip), its name on the accent too. */
+.ve-clip.on {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+.ve-clip.on .ve-clip-name,
+.ve-clip.k-video.on .ve-clip-name,
+.ve-clip.k-image.on .ve-clip-name {
+  width: fit-content;
+  max-width: calc(100% - 14px);
+  padding: 0 5px;
+  margin-left: -3px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font-weight: 600;
+  text-shadow: none;
+}
+/* Muted: its sound drawn faint (a clip recorded again, under its take). */
+.ve-clip.is-muted .ve-wave {
+  opacity: 0.3;
+}
+.ve-clip.is-locked {
+  cursor: default;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    rgba(255, 255, 255, 0.04) 6px 12px
+  );
+}
+.ve-strip,
+.ve-pic {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ve-strip img,
+.ve-strip-ph {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.92;
+  border-right: 1px solid rgba(0, 0, 0, 0.25);
+}
+.ve-strip-ph {
+  background: color-mix(in srgb, var(--k) 12%, var(--surface-2));
+}
+.ve-strip img.ph {
+  opacity: 0.5;
+}
+.ve-pic {
+  background-repeat: repeat-x;
+  background-position: left center;
+  opacity: 0.9;
+}
+.ve-wave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 18px;
+  bottom: 4px;
+  width: 100%;
+  height: calc(100% - 22px);
+  pointer-events: none;
+}
+.ve-wave path {
+  fill: color-mix(in srgb, var(--k) 75%, #fff);
+  opacity: 0.85;
+}
+.ve-wave.small {
+  top: auto;
+  bottom: 0;
+  height: 14px;
+}
+.ve-wave.small path {
+  fill: #fff;
+  opacity: 0.55;
+}
+.ve-wave-ph {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: color-mix(in srgb, var(--k) 50%, transparent);
+}
+/* A sound's volume as a line over its waves (Timeline.jsx VolLine): drag
+   it, its keyframes as dots on it; music dashed where it goes quieter
+   under voices. */
+.ve-vol {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ve-vol svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ve-vol-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--k, var(--accent)) 55%, var(--fg));
+  stroke-width: 1.75px;
+}
+.ve-clip:not(.on) .ve-vol-line {
+  opacity: 0.6;
+}
+/* Over a video's frames: light, with a dark edge. */
+.ve-clip.k-video .ve-vol-line {
+  stroke: #fff;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.7));
+}
+.ve-vol-duck {
+  fill: none;
+  stroke: color-mix(in srgb, var(--k, var(--accent)) 55%, var(--fg));
+  stroke-width: 1.25px;
+  stroke-dasharray: 4 3;
+  opacity: 0.8;
+}
+.ve-vol-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12px;
+  pointer-events: stroke;
+  cursor: ns-resize;
+}
+.ve-vol-key {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 1.5px var(--k, var(--accent)),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  cursor: grab;
+}
+.ve-vol-key:active {
+  cursor: grabbing;
+}
+.ve-vol-tag {
+  position: absolute;
+  translate: -50% calc(-100% - 8px);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 3;
+}
+/* A speed ramp as a line along its clip (Timeline.jsx SpeedLine), faster
+   higher, its keyframes as dots on it. Warm, apart from the volume's. */
+.ve-speed {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --speed: #ffcf5c;
+}
+.ve-speed svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ve-speed-line {
+  fill: none;
+  stroke: var(--speed);
+  stroke-width: 1.75px;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.7));
+}
+.ve-clip:not(.on) .ve-speed-line {
+  opacity: 0.75;
+}
+.ve-speed-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10px;
+  pointer-events: stroke;
+}
+.ve-speed-key {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--speed);
+  box-shadow:
+    0 0 0 1.5px rgba(0, 0, 0, 0.55),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  cursor: grab;
+}
+.ve-speed-key:active {
+  cursor: grabbing;
+}
+.ve-vol-tag.is-below {
+  translate: -50% 10px;
+}
+/* Past its file's end: its last frame held. */
+.ve-over {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0.55) 0 4px,
+    rgba(0, 0, 0, 0.25) 4px 8px
+  );
+}
+.ve-clip-name {
+  position: absolute;
+  left: 7px;
+  top: 4px;
+  right: 7px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.ve-clip-name em {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-style: normal;
+  font-size: 10px;
+  background: rgba(0, 0, 0, 0.45);
+}
+/* Its name, cut short before its marks are. */
+.ve-clip-txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* What's been done to it (Timeline.jsx ClipMarks): small icons in its
+   name's colour, one on its way pulsing, or a dot for them all. Hovered
+   for their tips. */
+.ve-clip-marks {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.ve-clip-marks i,
+.ve-clip-dot {
+  display: flex;
+  pointer-events: auto;
+}
+.ve-clip-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ve-clip-marks .is-busy,
+.ve-clip-dot.is-busy {
+  animation: ve-mark-busy 1.4s ease-in-out infinite;
+}
+@keyframes ve-mark-busy {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ve-clip-marks .is-busy,
+  .ve-clip-dot.is-busy {
+    animation: none;
+    opacity: 0.45;
+  }
+}
+.ve-clip.k-video .ve-clip-name,
+.ve-clip.k-image .ve-clip-name {
+  width: fit-content;
+  max-width: calc(100% - 14px);
+  padding: 0 5px;
+  margin-left: -3px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  text-shadow: none;
+}
+.ve-clip.k-audio .ve-clip-name {
+  color: var(--fg);
+  text-shadow: none;
+}
+.ve-clip.k-text .ve-clip-name {
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--fg);
+  text-shadow: none;
+}
+.ve-clip.k-audio.on .ve-clip-name,
+.ve-clip.k-text.on .ve-clip-name {
+  color: var(--accent-ink, #fff);
+}
+.ve-clip.is-thin .ve-clip-name {
+  display: none;
+}
+.ve-fade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+/* A fade in or out: the clip dimmed toward the background, as a ramp. */
+.ve-fade.in {
+  left: 0;
+  background: linear-gradient(
+    to top right,
+    color-mix(in srgb, var(--bg) 55%, transparent) 50%,
+    transparent 50.5%
+  );
+}
+.ve-fade.out {
+  right: 0;
+  background: linear-gradient(
+    to top left,
+    color-mix(in srgb, var(--bg) 55%, transparent) 50%,
+    transparent 50.5%
+  );
+}
+/* A keyframe on its clip (Timeline.jsx ClipKeys): click to go to it, drag
+   to move it, double-click for its ease. Its box is bigger than the
+   diamond, to be easy to catch. */
+.ve-key {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  width: 15px;
+  height: 15px;
+  cursor: ew-resize;
+}
+/* Its diamond, beside its box (both placed as shares of the clip: a zoom's
+   step moves them without setting either again), where it was inside it:
+   4 px up from the clip's foot, under the same layer. */
+.ve-key-dot {
+  position: absolute;
+  z-index: 2;
+  bottom: 4px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  rotate: 45deg;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  transition: scale 0.12s ease;
+  pointer-events: none;
+}
+.ve-key:hover + .ve-key-dot,
+.ve-key.on + .ve-key-dot {
+  scale: 1.35;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.is-locked .ve-key {
+  cursor: default;
+}
+.ve-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  z-index: 1;
+}
+.ve-grip.s {
+  left: 0;
+}
+.ve-grip.e {
+  right: 0;
+}
+.ve-grip::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  translate: 0 -50%;
+  border-radius: 2px;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.ve-grip.s::after {
+  left: 3px;
+}
+.ve-grip.e::after {
+  right: 3px;
+}
+.ve-clip:hover .ve-grip::after,
+.ve-clip.on .ve-grip::after {
+  opacity: 0.85;
+}
+.ve-clip.is-thin .ve-grip {
+  width: 4px;
+}
+/* While the wheel zooms, the grips of the clips not pointed at or picked
+   are left out: nothing of them shows (a grip's handle shows only on those),
+   and every zoom step laid out and drew again two on each clip in view. */
+.ve-tl-scroll.is-zooming .ve-clip:not(:hover, .on) > .ve-grip {
+  display: none;
+}
+
+/* Cuts and transitions. */
+.ve-cut {
+  position: absolute;
+  z-index: 3;
+  width: var(--w, 18px);
+  height: 18px;
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--fg-3);
+  background: var(--surface-3);
+  box-shadow:
+    0 0 0 1px var(--line-3),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    color 0.15s;
+}
+.ve-cut .i {
+  width: 12px;
+  height: 12px;
+}
+.ve-tl-scroll:hover .ve-cut,
+.ve-cut.set,
+.ve-cut:focus-visible {
+  opacity: 1;
+}
+.ve-cut:hover {
+  color: var(--fg);
+}
+.ve-cut.set {
+  color: var(--btn-ink);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 55%, transparent),
+    var(--accent),
+    color-mix(in srgb, var(--accent) 55%, transparent)
+  );
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.ve-cut.on {
+  box-shadow:
+    0 0 0 1.5px var(--fg),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* J and L cuts (splits.js): the sound crossing a cut, over the bottom of
+   its lane, the sound's own colour, its outer end a grip. */
+.ve-split {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c5, #b9a6ff) 24%, var(--surface));
+  box-shadow: inset 0 0 0 1.5px var(--c5, #b9a6ff);
+}
+.ve-split .ve-wave.small {
+  height: 100%;
+}
+.ve-split .ve-wave.small path {
+  fill: var(--c5, #b9a6ff);
+  opacity: 0.95;
+}
+.ve-split-tag {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  padding: 2px 4px;
+  border-radius: 4px;
+  font: 700 9.5px/1 var(--f-mono);
+  color: var(--surface);
+  background: var(--c5, #b9a6ff);
+}
+.ve-split.j .ve-split-tag {
+  left: 2px;
+}
+.ve-split.l .ve-split-tag {
+  right: 2px;
+}
+.ve-split-grip {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 9px;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.ve-split.j .ve-split-grip {
+  left: -5px;
+}
+.ve-split.l .ve-split-grip {
+  right: -5px;
+}
+.ve-split-grip::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--c5, #b9a6ff) 85%, #fff);
+}
+
+/* In to Out (I, O): a band on the ruler with its ends to drag, faint
+   across the lanes. */
+.ve-io {
+  position: absolute;
+  top: 3px;
+  bottom: 0;
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  border-radius: 3px 3px 0 0;
+}
+.ve-io-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  cursor: ew-resize;
+}
+.ve-io-grip::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  border: 2px solid var(--accent);
+}
+.ve-io-grip.in {
+  left: -2px;
+}
+.ve-io-grip.in::after {
+  left: 2px;
+  border-right: 0;
+  border-radius: 2px 0 0 0;
+}
+.ve-io-grip.out {
+  right: -2px;
+}
+.ve-io-grip.out::after {
+  right: 2px;
+  border-left: 0;
+  border-radius: 0 2px 0 0;
+}
+.ve-ioband {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, transparent),
+    inset -1px 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.ve-io-chip {
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.ve-io-chip .i {
+  width: 12px;
+  height: 12px;
+  color: var(--fg-3);
+}
+.ve-io-mark {
+  width: 9px;
+  height: 11px;
+  border: 2px solid var(--accent);
+  border-radius: 2px;
+  border-top: 0;
+  border-bottom: 0;
+}
+.ve-clip.is-fresh {
+  z-index: 3;
+  animation: ve-peer-fresh 4s ease-out both;
+}
+@keyframes ve-peer-fresh {
+  from,
+  70% {
+    box-shadow:
+      0 0 0 2px var(--peer),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+  }
+}
+/* An edit changed in a newer Fil than this tab's (edit.js FORM): to look at. */
+.ve-newer {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ve-clip.is-fresh {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--peer);
+  }
+}
+.ve-head-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Over the ruler (6, before it), so its handle shows there; under the
+     corner (7). */
+  z-index: 6;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: var(--fg);
+  pointer-events: none;
+}
+.ve-head-line b {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 11px;
+  height: 14px;
+  margin: 13px 0 0 -4.75px;
+  border-radius: 3px 3px 6px 6px;
+  background: var(--fg);
+  clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
+}
+.ve-snapline {
+  position: absolute;
+  top: 0;
+  z-index: 5;
+  width: 1px;
+  background: #ff5ca8;
+  pointer-events: none;
+}
+/* Where a scene goes in: a thicker line, in the accent. */
+.ve-snapline.insert {
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.ve-tl-scroll.is-inserting .ve-clip:not(.on) {
+  transition: left 0.14s var(--ease);
+}
+.ve-marquee {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  pointer-events: none;
+}
+.ve-dropghost {
+  --k: var(--fg-3);
+  position: absolute;
+  z-index: 4;
+  border-radius: 7px;
+  border: 1.5px dashed var(--k);
+  background: color-mix(in srgb, var(--k) 14%, transparent);
+  pointer-events: none;
+}
+.ve-dropghost.k-video {
+  --k: var(--c2);
+}
+.ve-dropghost.k-image {
+  --k: var(--c1);
+}
+.ve-dropghost.k-audio {
+  --k: var(--c5, #b9a6ff);
+}
+
+/* ---------- the agent (AgentTab.jsx), the right panel's second tab ---------- */
+.ve-rtabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+}
+.ve-insp.is-agent {
+  overflow: hidden;
+}
+.ve-insp .ve-ag {
+  flex: 1;
+  height: auto;
+}
+/* View (VideoEditor.jsx `view`): the edit played as a file's full view
+   shows a video (.lv-lightbox), the frame on the backdrop, a bar under it
+   to scrub with the comments at their moments, the play controls under
+   that, and the comments beside it. */
+.ve-view-media {
+  display: flex;
+  flex-direction: column;
+}
+.ve-view .lv-lb-title small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ve-view .ve-mid {
+  flex: 1;
+  min-height: 0;
+  gap: 2px;
+}
+.ve-view .ve-stage {
+  background: none;
+  outline: 0;
+  border-radius: 0;
+}
+.ve-view .ve-frame {
+  cursor: pointer;
+}
+.ve-view .ve-transport {
+  background: none;
+  outline: 0;
+}
+.ve-scrub {
+  position: relative;
+  flex: none;
+  height: 26px;
+  margin: 0 16px;
+}
+.ve-scrub-rail {
+  position: absolute;
+  inset: 11px 0 auto;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
+  cursor: pointer;
+  touch-action: none;
+}
+.ve-scrub-rail::before {
+  content: '';
+  position: absolute;
+  inset: -9px 0;
+}
+.ve-scrub-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--fg) 55%, transparent);
+  pointer-events: none;
+}
+.ve-scrub-head {
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--fg);
+  pointer-events: none;
+}
+/* In chapters' parts (YouTube's bar): each its own rail with what's
+   played of it, a gap between them, the one under the pointer taller; the
+   pointer's moment above, with its chapter's name. */
+.ve-scrub-rail.has-parts {
+  background: none;
+}
+.ve-scrub-part {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
+  pointer-events: none;
+  transition: transform 0.12s var(--ease);
+}
+.ve-scrub-part.on {
+  transform: scaleY(1.75);
+}
+.ve-scrub-part .ve-scrub-fill {
+  border-radius: 2px;
+}
+.ve-scrub-tip {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  z-index: 3;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 220px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: #fff;
+  background: rgba(20, 20, 22, 0.88);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ve-scrub-tip b {
+  max-width: 204px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.ve-scrub-tip span {
+  font: 500 11px/1.2 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.72);
+}
+/* The chapter playing, by the time (YouTube's): a menu of them all. */
+.ve-chap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 260px;
+  height: 28px;
+  padding: 0 6px 0 4px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-2);
+}
+.ve-chap-btn:hover {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+.ve-chap-dot {
+  flex: none;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ve-chap-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ve-chap-btn .i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--fg-4);
+}
+.ve-rtabs > .ve-sheet-x,
+.ve-left .dz-tabs > .ve-sheet-x,
+.ve-agent-btn,
+.ve-left-btn {
+  display: none;
+}
+.ve-left-btn .i {
+  width: 13px;
+  height: 13px;
+}
+.ve-agent-btn .i {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+.ve-ag-turn {
+  justify-items: end;
+}
+.ve-ag-by {
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.ve-ag-reply {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.ve-ag-h {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.ve-ag-h b {
+  font-weight: 600;
+  color: var(--fg);
+}
+.ve-ag-h time {
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.ve-ag-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  /* Claude's own orange, as in the canvas's chat */
+  color: #d97757;
+  background: var(--surface-3);
+}
+.ve-ag-mark .i {
+  width: 12px;
+  height: 12px;
+}
+/* OpenAI's mark, in its own black or white. */
+.ve-ag-mark.is-plan {
+  color: var(--fg);
+}
+.ve-ag-md {
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+.ve-ag-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+.ve-ag-line > .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.ve-ag-line .spin {
+  width: 12px;
+  height: 12px;
+}
+.ve-ag-line.is-bad {
+  align-items: flex-start;
+  color: var(--bad);
+}
+.ve-ag-line.is-bad > .i {
+  margin-top: 2px;
+}
+.ve-ag-line.is-bad .btn {
+  flex: none;
+  margin-left: auto;
+}
+.ve-ag-did small {
+  white-space: normal;
+}
+.ve-ag-did.is-undone > .i {
+  color: var(--fg-3);
+}
+.ve-ag-did .btn {
+  flex: none;
+}
+.ve-ag-box .dz-cbar .sp {
+  flex: 1;
+}
+.ve-ag-list {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.ve-ag-ctx {
+  max-width: 100%;
+}
+.ve-ag-ctx > span {
+  font-variant-numeric: tabular-nums;
+}
+/* New pictures and videos a reply asks for (RunsAsk): each row's model,
+   picked from a menu, its shape and length, and what it's asked, clamped
+   until it's opened. */
+.ve-ag-plan .dz-plan-t {
+  gap: 3px;
+}
+.ve-ag-run-m {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 7px;
+  min-width: 0;
+}
+/* The shape and length go under the model when there's no room beside. */
+.ve-ag-run-m > small {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--fg-4);
+}
+.ve-ag-model {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  height: 22px;
+  margin-left: -1px;
+  padding: 0 6px 0 5px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-3);
+  font: 500 11.5px var(--f-ui);
+  color: var(--fg-2);
+  cursor: pointer;
+}
+.ve-ag-model:hover {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 10%, var(--surface-3));
+}
+.ve-ag-model > svg,
+.ve-ag-model > .i:first-child {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+.ve-ag-model > .i:last-child {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  color: var(--fg-4);
+}
+.ve-ag-prompt {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.ve-ag-prompt:hover {
+  color: var(--fg-2);
+}
+.ve-ag-prompt.is-open {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+.ve-ag-made {
+  margin-top: 2px;
+}
+.ve-ag-why {
+  margin: 0;
+  padding: 12px 14px 14px;
+  border-top: var(--hair) solid var(--line-2);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+
+@media (max-width: 1100px) {
+  .ve-body {
+    grid-template-columns: 200px minmax(0, 1fr) 260px;
+  }
+}
+@media (max-width: 860px) {
+  .ve-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(240px, 1fr) var(--tl-h, 300px);
+  }
+  .ve-left,
+  .ve-insp {
+    display: none;
+  }
+  .ve-mid {
+    grid-area: 1 / 1;
+  }
+  .ve-tl-wrap {
+    grid-area: 2 / 1;
+  }
+  /* The agent and the comments, from the bar's Agent and Comments
+     buttons, over the frame. */
+  .ve-agent-btn {
+    display: inline-flex;
+  }
+  .ve-agent-btn.on {
+    background: var(--surface-3);
+  }
+  .ve-body.has-sheet .ve-insp {
+    display: flex;
+    grid-area: 1 / 1;
+    z-index: 5;
+    justify-self: end;
+    width: min(360px, 100%);
+    box-shadow: var(--pop-shadow);
+  }
+  .ve-body.has-sheet .ve-rtabs > .ve-sheet-x {
+    display: grid;
+    margin-left: auto;
+  }
+  /* Media, Insert and Captions, from the bar's Media button, over the
+     frame on the left. */
+  .ve-left-btn {
+    display: inline-flex;
+  }
+  .ve-left-btn.on {
+    background: var(--surface-3);
+  }
+  .ve-body.has-left .ve-left {
+    display: flex;
+    grid-area: 1 / 1;
+    z-index: 5;
+    justify-self: start;
+    width: min(340px, 100%);
+    box-shadow: var(--pop-shadow);
+  }
+  .ve-body.has-left .ve-left .dz-tabs > .ve-sheet-x {
+    display: grid;
+    margin-left: auto;
+  }
+}
+/* A phone: the bar in two rows (the menu, the title on one line and Close;
+   then undo, the panels as icons and Export, always in view), the time on
+   one line, the shape by its ratio. */
+@media (max-width: 560px) {
+  .ve .lv-ed-bar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  /* The timeline's bar scrolls across, its buttons their own size (with the
+     tools and markers it ran past a phone's width), without the length. */
+  .ve-tl-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ve-tl-bar > :not(.ve-grab) {
+    flex: none;
+  }
+  .ve-tl-bar .ve-tl-len {
+    display: none;
+  }
+  /* In View, the chapter's name rather than the whole length. */
+  .ve-transport:has(.ve-chap-btn) .ve-time span {
+    display: none;
+  }
+  .ve .lv-ed-bar .dz-home {
+    order: -5;
+  }
+  .ve .lv-ed-bar .lv-lb-title {
+    order: -4;
+    flex: 1 1 0;
+    min-width: 0;
+    margin-right: 0;
+  }
+  .ve .lv-ed-bar > [aria-label='Undo'] {
+    order: -3;
+  }
+  .ve .lv-ed-bar > [aria-label='Redo'] {
+    order: -2;
+  }
+  .ve .lv-ed-bar .lv-lb-title b,
+  .ve .lv-ed-bar .lv-lb-title small {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ve .lv-ed-close {
+    order: -1;
+  }
+  /* The second row, from the right. */
+  .ve .lv-ed-bar .sp {
+    display: block;
+    flex: 0 0 100%;
+    height: 0;
+  }
+  .ve .lv-ed-bar > .ve-left-btn {
+    margin-left: auto;
+  }
+  .ve .ve-btn-label,
+  .ve .ve-shape-name {
+    display: none;
+  }
+  .ve .ve-left-btn,
+  .ve .ve-agent-btn,
+  .ve .ve-cap-btn {
+    padding: 0 9px;
+  }
+  .ve-time {
+    margin: 0 4px;
+  }
+  .ve-levels {
+    display: none;
+  }
+  /* The timeline's clip count goes (the time under the frame says how
+     long it is), and the rest of its bar slides sideways, so the tools,
+     the lanes' size, the zoom and Fit are all there. */
+  .ve-tl-bar .ve-tl-len,
+  .ve-tl-bar .ve-tl-len + .ve-tl-sep {
+    display: none;
+  }
+  .ve-tl-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ve-tl-bar > * {
+    flex-shrink: 0;
+  }
+}
+
+/* ---------- captions (CaptionsPanel.jsx) ---------- */
+.ve-cap-btn .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-cap-btn.on {
+  color: var(--fg);
+}
+.ve-cap-btn.on .i {
+  color: var(--accent);
+}
+.ve-cap-run {
+  min-width: 190px;
+}
+.ve-cap-run .ve-exp-bar {
+  width: 100%;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.ve-cap-run .spin {
+  position: relative;
+  width: 12px;
+  height: 12px;
+}
+.ve-cap-b .btn .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-cap-lead {
+  color: var(--fg-2);
+}
+.ve-cap-why {
+  color: var(--bad);
+}
+.ve-cap-files {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ve-cap-files .btn {
+  justify-content: center;
+}
+.ve-cap-files .i {
+  width: 13px;
+  height: 13px;
+}
+.ve-export-sub {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: var(--hair) solid var(--line);
+}
+.ve-cap-act {
+  justify-content: center;
+  gap: 5px;
+}
+.ve-cap-act .i {
+  width: 12px;
+  height: 12px;
+}
+.ve-cap-list {
+  position: relative;
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 1px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0 -4px;
+  scrollbar-width: thin;
+}
+.ve-cap-item {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 6px;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fg-2);
+}
+.ve-cap-item:hover {
+  background: var(--surface-2);
+}
+.ve-cap-item time {
+  font-size: 10.5px;
+  color: var(--fg-4);
+  font-variant-numeric: tabular-nums;
+}
+.ve-cap-item.now {
+  color: var(--fg);
+}
+.ve-cap-item.on {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.ve-row.k-cap .ve-lane {
+  background: color-mix(in srgb, var(--fg) 2.5%, transparent);
+}
+/* The stretches with captions elsewhere: a band along the row's foot. */
+.ve-cap-place {
+  position: absolute;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+.ve-cap-name {
+  text-align: left;
+  cursor: pointer;
+}
+.ve-cap-name:hover {
+  color: var(--fg);
+}
+.ve-clip.k-cap {
+  --k: var(--fg-3);
+  top: 4px;
+  bottom: 4px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--fg) 9%, var(--surface-2));
+  cursor: pointer;
+}
+.ve-clip.k-cap .ve-clip-name {
+  top: 50%;
+  translate: 0 -50%;
+  left: 6px;
+  right: 6px;
+  font-weight: 400;
+  color: var(--fg-2);
+}
+/* Picked: the caption itself in the accent, ringed, its words as they
+   are (not on a tag of their own, as a clip's name is: a caption is often
+   a word or two wide). */
+.ve-clip.k-cap.on {
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface-2));
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.ve-clip.k-cap.on .ve-clip-name {
+  width: auto;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--fg);
+  font-weight: 500;
+}
+.ve-sel.k-cap {
+  outline-style: dashed;
+  border-radius: 6px;
+}
+
+/* Chapters (ChaptersPanel.jsx): their row under the ruler, each a part
+   from its start to the next one's with a gap between, its name inside,
+   its start dragged by its left edge; and the inspector with one picked. */
+.ve-ch-ic {
+  color: var(--accent);
+}
+.ve-row.k-ch .ve-lane {
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+}
+.ve-ch {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+  cursor: pointer;
+}
+.ve-ch:hover {
+  background: color-mix(in srgb, var(--accent) 17%, var(--surface-2));
+}
+.ve-ch.on {
+  z-index: 2;
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface-2));
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.ve-ch-name {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  right: 6px;
+  translate: 0 -50%;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--fg-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.ve-ch.now .ve-ch-name,
+.ve-ch.on .ve-ch-name {
+  color: var(--fg);
+}
+.ve-ch.is-thin .ve-ch-name {
+  display: none;
+}
+.ve-ch-grip {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: -5px;
+  width: 9px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.ve-ch-grip::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.ve-ch:hover .ve-ch-grip::after,
+.ve-ch.on .ve-ch-grip::after {
+  opacity: 1;
+}
+.ve-ch-field input {
+  font-weight: 500;
+}
+.ve-ch-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ve-ch-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+  background: var(--surface-2);
+}
+.ve-ch-chip:hover {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.ve-ch-chip.on {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
+}
+.ve-ch-list {
+  max-height: 220px;
+}
+.ve-ch-yt {
+  margin: 0;
+  max-height: 140px;
+  overflow: auto;
+  padding: 8px 9px;
+  border-radius: 6px;
+  font: 11.5px/1.55 var(--f-mono);
+  color: var(--fg-2);
+  background: var(--surface-2);
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+  scrollbar-width: thin;
+}
+.ve-insp .fz-label.ve-ch-warn {
+  color: var(--warn);
+}
+
+/* ---------- the Captions tab: what's said, to edit by (CaptionsTab.jsx) ---------- */
+.ve-script-wrap {
+  min-height: 0;
+}
+.ve-script-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 6px 0 8px;
+  border-bottom: var(--hair) solid var(--line);
+}
+.ve-script-bar .sp {
+  flex: 1;
+}
+.ve-script-bar .btn .i {
+  width: 12px;
+  height: 12px;
+}
+.ve-script-seg {
+  display: inline-grid;
+  grid-auto-flow: column;
+}
+.ve-script-seg button {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+/* Sounds with no captions yet, over the script (CaptionsTab Missing). */
+/* Sound › Match the lips (VideoInspector.jsx LipsRow): a row of its own. */
+.ve-lips {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+}
+.ve-script-missing {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 2px 12px 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--fg-2);
+}
+.ve-script-missing p {
+  margin: 0;
+}
+.ve-script-missing b {
+  font-weight: 500;
+  color: var(--fg);
+}
+.ve-script-missing .btn {
+  align-self: flex-start;
+}
+.ve-script-make {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Centred, and scrolled from the top when it's taller than the panel. */
+  justify-content: safe center;
+  overflow-y: auto;
+  gap: 10px;
+  padding: 24px 14px 32px;
+  text-align: center;
+}
+.ve-script-make > .i {
+  width: 22px;
+  height: 22px;
+  color: var(--fg-3);
+}
+/* With a service to pick, room for it and the button. */
+.ve-script-make.picks {
+  gap: 8px;
+  padding-top: 16px;
+  padding-bottom: 12px;
+}
+.ve-script-make.picks > .i {
+  display: none;
+}
+/* Its button stays in view, the width of the list, on a shelf the rest
+   scrolls under. */
+.ve-script-make.picks > .btn {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex: none;
+  align-self: stretch;
+  justify-content: center;
+  box-shadow:
+    0 0 0 12px var(--surface),
+    0 -20px 16px var(--surface);
+}
+.ve-script-make b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ve-script-make p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg-3);
+}
+.ve-script-make .btn {
+  margin-top: 4px;
+}
+.ve-script-make .btn .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-script-make .spin {
+  width: 16px;
+  height: 16px;
+}
+.ve-script-make .ve-script-meta {
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+.ve-script-why {
+  color: var(--bad) !important;
+}
+.ve-script {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow-y: auto;
+  padding: 0 14px 18px;
+  overscroll-behavior: contain;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: text;
+}
+/* A sound's words: its name over them, a line between sounds. */
+.ve-script-sound {
+  padding-bottom: 14px;
+}
+.ve-script-sound + .ve-script-sound {
+  border-top: var(--hair) solid var(--line);
+}
+/* Its name, held at the top while its words scroll under it: a solid bar,
+   a hairline under it only while it's held there. */
+.ve-script-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-bottom: 2px;
+  container-type: scroll-state;
+}
+/* As wide as the words, as the lines between sounds are. */
+.ve-script-head > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-2);
+  background: var(--surface);
+  transition: box-shadow 0.15s;
+}
+@container scroll-state(stuck: top) {
+  .ve-script-head > div {
+    box-shadow: 0 var(--hair) 0 var(--line);
+  }
+}
+.ve-script-head .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--c5, #b9a6ff);
+}
+.ve-script-head time {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--fg-4);
+  font-variant-numeric: tabular-nums;
+}
+.ve-script-sound p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--fg-2);
+}
+.ve-script-sound p:last-child {
+  margin-bottom: 0;
+}
+.ve-w {
+  transition: color 0.1s;
+}
+.ve-wt {
+  border-radius: 4px;
+  transition:
+    background 0.12s,
+    box-shadow 0.12s,
+    color 0.12s;
+}
+.ve-w:hover .ve-wt {
+  color: var(--fg);
+  background: var(--surface-3);
+  box-shadow: 0 0 0 2px var(--surface-3);
+}
+/* The word being said: lit on a pill of its own (the word, not the space
+   after it), widened by a shadow so the line doesn't move. */
+.ve-w[data-now] .ve-wt {
+  color: var(--bg, #0b0b0c);
+  background: var(--fg);
+  box-shadow: 0 0 0 2.5px var(--fg);
+}
+/* Selected words: one band across them, spaces too. */
+.ve-w.sel {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.ve-w-fix {
+  font: inherit;
+  color: var(--fg);
+  padding: 0 3px;
+  margin-right: 4px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  outline: 1.5px solid var(--accent);
+  border: 0;
+}
+.ve-script-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* One line, one height whether it shows the count or a selection, so the
+     words above never move under the pointer (a double-click's second
+     click). */
+  height: 40px;
+  overflow: hidden;
+  padding: 0 8px 0 14px;
+  border-top: var(--hair) solid var(--line);
+  font-size: 12px;
+  color: var(--fg-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ve-script-how {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--fg-4);
+  cursor: help;
+}
+.ve-script-how:hover,
+.ve-script-how:focus-visible {
+  color: var(--fg-2);
+  background: var(--surface-3);
+}
+.ve-script-how .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-script-foot .sp {
+  flex: 1;
+}
+.ve-script-foot .btn {
+  height: 26px;
+  padding: 0 10px;
+  gap: 5px;
+  font-size: 12px;
+}
+.ve-script-foot .btn .i {
+  width: 12px;
+  height: 12px;
+}
+.ve-script-hint {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--fg-4);
+}
+.ve-script-hint b {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fg-3);
+}
+.ve-style-view {
+  padding: 12px 10px 16px;
+}
+.ve-style-view .ve-script-hint {
+  margin: 12px 4px 0;
+}
+
+/* Looks as previews (CaptionLooks.jsx): in the tab, the panel and the
+   inspector. Two classes, over .menu button's rules in the panel. */
+.ve-looks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ve-looks .ve-look {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-height: 0;
+  padding: 5px 5px 7px;
+  border-radius: 9px;
+  text-align: left;
+  color: var(--fg-2);
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+  transition:
+    background 0.15s,
+    outline-color 0.15s;
+}
+.ve-looks .ve-look:hover {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.ve-looks .ve-look.on {
+  color: var(--fg);
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
+}
+.ve-look-pre {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9;
+  border-radius: 5px;
+}
+.ve-look-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 3px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.ve-look-name em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--fg-4);
+}
+.ve-look small {
+  padding: 0 3px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--fg-4);
+}
+.ve-looks-in {
+  min-width: 0;
+}
+/* The captions' inspector: two columns the full width (its icons sit in
+   the section headers), the same space either side. */
+.ve-cap-insp {
+  display: contents;
+}
+.ve-cap-insp .fz-sec {
+  padding-right: 14px;
+}
+.ve-cap-insp .fz-b {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.ve-cap-insp .fz-acts .fz-link {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+}
+.ve-cap-insp .fz-acts .fz-link:hover {
+  background: var(--surface-3);
+}
+/* A stretch of time with the captions elsewhere (CaptionsPanel.jsx
+   PositionSection): its times over where they sit then, the one playing
+   lit. */
+.ve-cap-insp .ve-place {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  margin: 2px -6px 0;
+  padding: 2px 6px 6px;
+  border-radius: 8px;
+}
+.ve-cap-insp .ve-place.now {
+  background: var(--surface-2);
+}
+.ve-place-h {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+}
+.ve-place-t {
+  font-size: 11.5px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.ve-place-t:hover,
+.ve-place.now .ve-place-t {
+  color: var(--fg);
+}
+/* Who transcribes (CaptionServices.jsx): each service a row, its name and
+   price over its benchmarks, the one picked lit. Two classes, over .menu
+   button's rules in the panel. */
+.ve-svc {
+  align-self: stretch;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+.ve-svc-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 8px;
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.ve-svc-how {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  cursor: help;
+}
+.ve-svc-how:hover,
+.ve-svc-how:focus-visible {
+  color: var(--fg-2);
+  background: var(--surface-3);
+}
+.ve-svc-how .i {
+  width: 13px;
+  height: 13px;
+}
+.ve-svc-list {
+  display: grid;
+  gap: 2px;
+}
+.ve-svc .ve-svc-row {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 9px;
+  row-gap: 1px;
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--fg-3);
+  text-align: left;
+  background: none;
+}
+.ve-svc .ve-svc-row:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.ve-svc .ve-svc-row.on {
+  background: var(--surface-3);
+}
+.ve-svc .ve-svc-row:disabled {
+  opacity: 0.4;
+}
+.ve-svc-row i {
+  grid-row: 1 / 3;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--fg-4);
+}
+.ve-svc-row.on i {
+  box-shadow: inset 0 0 0 4px var(--accent);
+}
+.ve-svc-row b {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--fg-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ve-svc-row.on b {
+  color: var(--fg);
+}
+.ve-svc-row > span {
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.ve-svc-row small {
+  grid-column: 2 / 4;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--fg-4);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.ve-svc-note {
+  margin: 2px 8px 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--fg-4);
+}
+/* On the timeline: what a cut of the selected words takes out. */
+.ve-cutband {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bad, #ff5d5d) 16%, transparent);
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--bad, #ff5d5d) 70%, transparent),
+    inset -1px 0 0 color-mix(in srgb, var(--bad, #ff5d5d) 70%, transparent);
+}
+
+/* Tighten (TightenPanel.jsx): Remove pauses and filler words, each cut
+   listed with a tick, its time, what's cut and how much shorter. */
+.ve-tight-panel {
+  width: 380px;
+  max-width: calc(100vw - 24px);
+}
+.ve-tight-b .fz-seg {
+  width: 100%;
+}
+.ve-tight-set {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.ve-tight-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ve-tight-list {
+  list-style: none;
+  margin: 0 -6px;
+  padding: 0;
+  max-height: min(320px, 42vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ve-tight-list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+}
+.ve-tight-list li:hover {
+  background: var(--surface-2);
+}
+.ve-tight-list li:not(.on) .ve-tight-row {
+  color: var(--fg-4);
+}
+.ve-tight-b .ve-tight-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  background: none;
+}
+.ve-tight-b .ve-tight-tick[aria-checked='true'] .fz-box {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--accent-ink);
+}
+.ve-tight-b .ve-tight-row {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 8px 7px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--fg);
+  background: none;
+}
+.ve-tight-at,
+.ve-tight-cut {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-3);
+}
+.ve-tight-what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ve-tight-what s {
+  text-decoration-color: color-mix(
+    in srgb,
+    var(--bad, #ff5d5d) 80%,
+    transparent
+  );
+  text-decoration-thickness: 1.5px;
+  font-weight: 500;
+}
+.ve-tight-dim {
+  color: var(--fg-3);
+}
+.ve-tight-who {
+  margin-right: 6px;
+  color: var(--fg-3);
+  font-weight: 500;
+}
+.ve-tight-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ve-tight-b .ve-tight-kinds button {
+  flex: none;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font-size: 12px;
+  color: var(--fg-3);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.ve-tight-b .ve-tight-kinds button.on {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+/* On the timeline: what Tighten would cut. */
+.ve-tightband {
+  z-index: 4;
+}
+
+/* A clip's media: replace or generate (ClipMedia.jsx). The file it shows
+   as a row the inspector's width, its run while one is made, and Replace
+   and Generate sharing a row, each half of it. */
+.ve-media {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ve-media-pic {
+  width: 64px;
+  height: 40px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--fg-4);
+  overflow: hidden;
+}
+.ve-media-pic > .i {
+  width: 16px;
+  height: 16px;
+}
+.ve-media-pic > .ve-media-play {
+  width: 14px;
+  height: 14px;
+  padding: 3px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+}
+.ve-media-who {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.ve-media-who b {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg);
+}
+.ve-media-who small {
+  font-size: 11px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.ve-media-run {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 4px 0 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: var(--fg-2);
+  background: var(--surface-2);
+}
+.ve-media-run .spin {
+  width: 12px;
+  height: 12px;
+}
+.ve-media-show {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--fg-2);
+}
+.ve-media-show:hover {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.ve-media-acts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.ve-media-acts button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--fg-2);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 var(--hair) transparent;
+  transition:
+    box-shadow 0.12s,
+    background 0.12s;
+}
+.ve-media-acts button:hover:not(:disabled) {
+  color: var(--fg);
+  box-shadow: inset 0 0 0 var(--hair) var(--line-3);
+}
+.ve-media-acts button.on {
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ve-media-acts button:disabled {
+  opacity: 0.5;
+}
+.ve-media-acts .i {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.ve-media-prompt {
+  resize: vertical;
+  min-height: 76px;
+}
+.ve-media-go .i {
+  width: 13px;
+  height: 13px;
+}
+.ve-media-pair {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.ve-media-run small {
+  font-size: inherit;
+  color: var(--fg-4);
+}
+
+/* The Insert tab (InsertTab.jsx): a search, then sections as Figma's
+   assets are, each a grid of previews two to a row. */
+.ve-ins-search {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 8px 8px 4px;
+}
+.ve-ins-search .i {
+  position: absolute;
+  left: 16px;
+  width: 13px;
+  height: 13px;
+  color: var(--fg-4);
+  pointer-events: none;
+}
+.ve-ins-search input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px 0 28px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--surface-2);
+  font: 12px var(--f-ui);
+  color: var(--fg);
+}
+.ve-ins-search input::placeholder {
+  color: var(--fg-4);
+}
+.ve-ins-search input:focus {
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ve-ins-search input::-webkit-search-cancel-button {
+  filter: grayscale(1) opacity(0.6);
+}
+.ve-ins-b {
+  padding: 0 8px 12px;
+}
+.ve-ins-sec + .ve-ins-sec {
+  border-top: var(--hair) solid var(--line);
+}
+.ve-ins-h {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: calc(100% + 16px);
+  height: 34px;
+  margin: 0 -8px;
+  padding: 0 10px 0 6px;
+  font-size: 12px;
+  color: var(--fg-2);
+  background: var(--surface);
+  text-align: left;
+}
+.ve-ins-h .i {
+  width: 12px;
+  height: 12px;
+  color: var(--fg-4);
+}
+.ve-ins-h b {
+  font-weight: 600;
+}
+.ve-ins-h span {
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-4);
+}
+.ve-ins-h:hover b,
+.ve-ins-h:hover .i {
+  color: var(--fg);
+}
+.ve-ins-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 0 12px;
+}
+.ve-ins-tile {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+  padding: 5px 5px 7px;
+  border-radius: 9px;
+  color: var(--fg-2);
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+  cursor: grab;
+  user-select: none;
+  transition:
+    background 0.15s,
+    outline-color 0.15s;
+}
+.ve-ins-tile:hover {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.ve-ins-tile:active {
+  cursor: grabbing;
+}
+:where(html[data-tabbing]) .ve-ins-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ve-ins-tile.on {
+  color: var(--fg);
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
+}
+.ve-ins-tile.g-shapes,
+.ve-ins-tile.g-transitions,
+.ve-ins-tile.g-text {
+  cursor: pointer;
+}
+.ve-ins-tile[draggable='true'] {
+  cursor: grab;
+}
+.ve-ins-pre {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #16181d;
+}
+.ve-ins-cv {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ve-ins-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+/* An HTML scene playing in its tile: its page, framed by nothing. */
+.ve-ins-scene {
+  border: 0;
+  display: block;
+  background: transparent;
+}
+/* Scenes by family in Insert: a family's name where its scenes start. */
+.ve-ins-fam {
+  grid-column: 1 / -1;
+  padding: 6px 2px 0;
+  font-size: 11px;
+  color: var(--fg-3);
+}
+.ve-ins-fam:first-child {
+  padding-top: 0;
+}
+/* An HTML scene's words and colours in the inspector (SceneSection.jsx). */
+.ve-scene-f {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ve-scene-l {
+  font-size: 11px;
+  color: var(--fg-3);
+}
+.ve-scene-hint {
+  font-size: 11px;
+  color: var(--fg-4, var(--fg-3));
+}
+/* A slot's picture: a small picture of it, its name, Choose or Replace. */
+.ve-scene-pic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ve-scene-pic-i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 26px;
+  overflow: hidden;
+  border-radius: 5px;
+  color: var(--fg-3);
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.ve-scene-pic-i img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ve-scene-pic-i .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-scene-pic-n {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--fg-2);
+}
+/* A graphic on a soft checkerboard, as a transparent picture shows. */
+.ve-ins-gfx {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 4% 6%;
+  background:
+    repeating-conic-gradient(
+        rgba(255, 255, 255, 0.045) 0 25%,
+        transparent 0 50%
+      )
+      0 0 / 12px 12px,
+    linear-gradient(#2a2f39, #17191e);
+}
+/* A voice to record: its microphone, on the dark a placeholder's drawn on. */
+.ve-ins-voice {
+  background: linear-gradient(#2a2f39, #17191e);
+  color: rgba(255, 255, 255, 0.72);
+}
+.ve-ins-voice .i {
+  width: 28%;
+  height: 28%;
+  stroke-width: 1.4;
+}
+.ve-ins-gfx img {
+  width: calc(100% * var(--s, 1));
+  height: calc(100% * var(--s, 1));
+  min-height: 0;
+  object-fit: contain;
+  pointer-events: none;
+}
+.ve-ins-len {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.ve-ins-len .i {
+  width: 9px;
+  height: 9px;
+}
+.ve-ins-on {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--btn-ink);
+  background: var(--accent);
+}
+.ve-ins-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 3px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.ve-ins-name small {
+  margin-left: auto;
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-4);
+}
+/* Upload, first in graphics and B-roll: a quiet well saying what it
+   takes, lit while files are dragged over it; the file going up shows
+   under a veil with how far it's got, a bar along its foot. */
+.ve-ins-tile.ve-ins-up {
+  cursor: pointer;
+}
+.ve-ins-up .ve-ins-pre {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 var(--hair) var(--line-2);
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+}
+.ve-ins-up-in {
+  display: grid;
+  justify-items: center;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--fg-2);
+}
+.ve-ins-up-in small {
+  font-size: 10px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-4);
+}
+.ve-ins-up-ic {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 5px;
+  border-radius: 50%;
+  color: var(--fg-2);
+  background: var(--surface-3);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+.ve-ins-up-ic .i {
+  width: 12px;
+  height: 12px;
+}
+.ve-ins-up:hover .ve-ins-up-ic {
+  color: var(--btn-ink);
+  background: var(--btn);
+}
+.ve-ins-tile.ve-ins-up.over {
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
+}
+.ve-ins-up.over .ve-ins-pre {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow: none;
+}
+.ve-ins-up.over .ve-ins-up-in {
+  color: var(--fg);
+}
+.ve-ins-up.over .ve-ins-up-ic {
+  color: var(--accent-ink, #0b0c10);
+  background: var(--accent);
+}
+.ve-ins-tile.ve-ins-up.busy {
+  cursor: progress;
+}
+.ve-ins-up.busy:hover {
+  background: var(--surface-2);
+}
+.ve-ins-up.busy .ve-ins-pre {
+  background: #16181d;
+  box-shadow: none;
+}
+.ve-ins-up-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 11, 13, 0.55);
+}
+.ve-ins-up-pct {
+  position: relative;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.ve-ins-up-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 7px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.ve-ins-up-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #fff;
+  transition: width 0.2s linear;
+}
+/* How far isn't known: a stretch sweeping along. */
+.ve-ins-up-bar.wait i {
+  width: 36%;
+  animation: ve-ins-up-wait 1.1s var(--ease) infinite;
+}
+@keyframes ve-ins-up-wait {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 280% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ve-ins-up-bar.wait i {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}
+
+/* Shapes on the stage: sides to size, a line's two ends; the pen. */
+.ve-sel.k-shape.is-line {
+  outline: 0;
+}
+.ve-h.t,
+.ve-h.b,
+.ve-h.l,
+.ve-h.r {
+  width: 7px;
+  height: 7px;
+  margin: -4px 0 0 -4px;
+}
+.ve-h.t {
+  left: 50%;
+  top: 0;
+  cursor: ns-resize;
+}
+.ve-h.b {
+  left: 50%;
+  top: 100%;
+  cursor: ns-resize;
+}
+.ve-h.l {
+  left: 0;
+  top: 50%;
+  cursor: ew-resize;
+}
+.ve-h.r {
+  left: 100%;
+  top: 50%;
+  cursor: ew-resize;
+}
+.ve-h.p0,
+.ve-h.p1 {
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  cursor: crosshair;
+}
+.ve-h.p0 {
+  left: 0;
+}
+.ve-h.p1 {
+  left: 100%;
+}
+.ve-ghost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ve-stage.is-pen .ve-frame {
+  cursor: crosshair;
+}
+.ve-stroke {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ve-stroke polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ve-penbar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 5px 0 10px;
+  border-radius: 10px;
+  color: var(--fg-2);
+  background: var(--surface);
+  box-shadow:
+    0 0 0 var(--hair) var(--line-2),
+    0 8px 24px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ve-penbar > .i {
+  width: 14px;
+  height: 14px;
+  color: var(--fg-3);
+}
+.ve-penbar-l {
+  margin: 0 4px 0 2px;
+  font-weight: 500;
+}
+.ve-penbar-sep {
+  width: var(--hair);
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line-2);
+}
+.ve-pen-c {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.ve-pen-c::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.ve-pen-c.on {
+  box-shadow: inset 0 0 0 1.5px var(--fg);
+}
+.ve-pen-w {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+.ve-pen-w i {
+  width: 14px;
+  border-radius: 4px;
+  background: var(--fg-2);
+}
+.ve-pen-w:hover {
+  background: var(--surface-3);
+}
+.ve-pen-w.on {
+  background: var(--surface-3);
+}
+.ve-pen-w.on i {
+  background: var(--fg);
+}
+.ve-pen-done {
+  margin-left: 2px;
+}
+
+/* Shapes on the timeline, and a transition dragged onto a cut. */
+.ve-clip.k-shape {
+  --k: var(--c3, #82c1ee);
+}
+.ve-clip.k-shape .ve-clip-name {
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--fg);
+  text-shadow: none;
+}
+.ve-dropghost.k-shape {
+  --k: var(--c3, #82c1ee);
+}
+.ve-cut.is-drop {
+  opacity: 1;
+  color: var(--btn-ink);
+  background: var(--accent);
+  scale: 1.25;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+/* Every HTML scene's look at once (VideoInspector's ScenesLook);
+   not the captions' looks, .ve-looks. */
+.ve-scene-looks {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.ve-scene-look {
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.ve-scene-look > span {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  transition: box-shadow 0.15s;
+}
+.ve-scene-look i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.ve-scene-look:hover > span {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+.ve-scene-look.on > span,
+:where(html[data-tabbing]) .ve-scene-look:focus-visible > span {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--fg);
+}
+
+/* A screen take's cursor styles and colours (ScreenLook.jsx). */
+.ve-cur-styles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.ve-cur-style {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--fg-3);
+  cursor: pointer;
+}
+.ve-cur-pic {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 11;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #9a9ca3, #6f7178);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 12%, transparent);
+}
+.ve-cur-pic svg {
+  display: block;
+}
+.ve-cur-style small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ve-cur-style:hover small {
+  color: var(--fg-2);
+}
+.ve-cur-style.on .ve-cur-pic {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+.ve-cur-style.on small {
+  color: var(--fg);
+}
+.ve-cur-colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 2px 0;
+}
+.ve-cur-colour {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent);
+  cursor: pointer;
+}
+.ve-cur-colour.on {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+
+/* Studio Sound in the inspector (ClipClean.jsx), its spinner beside its words. */
+.ve-clean-going {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-2);
+}
+
+/* A clip's motion path on the frame (Stage.jsx PathEdit): the line it
+   goes along in the accent, a dot every tenth of a second, its points
+   (the one at the playhead filled), a rounded one's handles. */
+.ve-path {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.ve-path-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.6));
+}
+.ve-path-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+  cursor: copy;
+}
+.ve-path-tick {
+  fill: var(--accent);
+  opacity: 0.85;
+}
+.ve-path-arm {
+  stroke: #fff;
+  stroke-width: 1;
+  opacity: 0.8;
+}
+.ve-path-pt,
+.ve-path-hd {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 2;
+  pointer-events: auto;
+  cursor: move;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+.ve-path-pt.on {
+  fill: var(--accent);
+  stroke: #fff;
+}
+.ve-path-hd {
+  stroke-width: 1.5;
+}
+/* Several picked: a thin ring round each, and a line round them all with
+   its corners and turn handle (Stage.jsx sizeMany). */
+.ve-sel.is-many {
+  box-shadow:
+    0 0 0 1.5px var(--accent),
+    0 0 0 3px rgba(0, 0, 0, 0.35);
+}
+.ve-sel.is-box {
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 0 0 2px rgba(0, 0, 0, 0.3);
+}
+/* A group's bar on its lane, and a layer's mark. */
+.ve-clip.k-group {
+  --k: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+  cursor: grab;
+}
+.ve-clip-name .i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  stroke-width: 1.6;
+}
+.ve-clip.k-group .ve-clip-name {
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--fg);
+  text-shadow: none;
+}
+/* A group in groups: theirs before its name. */
+.ve-clip-in {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
+  font-weight: 400;
+}
+.ve-clip.on .ve-clip-in {
+  color: inherit;
+  opacity: 0.7;
+}
+/* What's in a group picked (a group in it too). */
+.ve-clip.is-kin {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+/* Seen through a matte, and the matte (trackMattes.js): a mark on both,
+   the matte's frames dimmed, as it isn't drawn. */
+.ve-clip-matte {
+  flex: none;
+  display: flex;
+  pointer-events: auto;
+}
+.ve-clip.is-matte {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    rgba(0, 0, 0, 0.22) 6px 7px
+  );
+}
+.ve-clip.is-matte .ve-strip,
+.ve-clip.is-matte .ve-pic {
+  opacity: 0.55;
+}
+/* The inspector's stacked animations: each one's kind and name over its
+   settings, and a group's layers. */
+.ve-anim {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 10px;
+  border-top: var(--hair) solid var(--line);
+}
+.ve-anim:first-of-type {
+  border-top: 0;
+  padding-top: 2px;
+}
+.ve-anim-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--fg-3);
+}
+.ve-anim-h b {
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.ve-anim-h span {
+  flex: 1;
+  min-width: 0;
+}
+.ve-anim-g {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ve-layer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.ve-layer > .lv-ellipsis {
+  flex: 1;
+  min-width: 0;
+}
+.ve-layer .i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--fg-3);
+}
+.ve-path-btn {
+  justify-content: center;
+  gap: 6px;
+}
+.ve-path-btn.on {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* An HTML scene's twirl at the start of its bar (Timeline.jsx): expanded
+   into its layers, or collapsed back into the one clip (sceneFold.js). */
+.ve-clip-name .ve-twirl {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  margin: 0 -1px 0 -3px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.ve-clip-name .ve-twirl:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.ve-clip-name .ve-twirl:disabled {
+  cursor: default;
+  background: none;
+}
+.ve-clip-name .ve-twirl .i {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.2;
+  transition: rotate 0.16s ease;
+}
+.ve-clip-name .ve-twirl.is-open .i {
+  rotate: 90deg;
+}
+.ve-clip-name .ve-twirl .spin {
+  width: 9px;
+  height: 9px;
+}
+/* An expanded scene's layers, under its group's bar. */
+.ve-row.is-inner .ve-head {
+  padding-left: 37px;
+}
+
+/* Check takes, in the inspector (TakeCheck.jsx). */
+.ve-shape-copy {
+  grid-column: 1 / -1;
+}
+.ve-check-go {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.ve-check {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ve-check li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  row-gap: 6px;
+  align-items: baseline;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.ve-check-at {
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.14));
+  color: inherit;
+  font-size: 11px;
+}
+.ve-check-at:hover {
+  background: var(--surface-3, rgba(127, 127, 127, 0.24));
+}
+.ve-check-fix {
+  grid-column: 2;
+  justify-self: start;
+}
+/* Closed, how many things Check takes finds, on the Takes header. */
+.ve-takes-count {
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.14));
+  color: var(--fg-1, inherit);
+  font: inherit;
+  font-size: 11px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ve-takes-count:hover {
+  background: var(--surface-3, rgba(127, 127, 127, 0.24));
+}
+
+/* A camera burned into a recording, being lifted out (LiftCamera.jsx): its box
+   on the frame, the rest dimmed round it. */
+.ve-lift-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 2;
+}
+.ve-lift {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--accent, #2f6bff);
+  box-shadow: 0 0 0 max(100vw, 100vh) rgba(0, 0, 0, 0.42);
+  cursor: move;
+  touch-action: none;
+}
+.ve-lift .ve-sel-tag {
+  max-width: none;
+  pointer-events: none;
+}
+.ve-lift .ve-h {
+  pointer-events: auto;
+}
+
+/* Markers (MarkersRuler.jsx, markers.js): a small flag on the ruler in its
+   colour, its stem to the ruler's foot, the one picked outlined with its
+   line down the lanes; double-clicked, its note typed there. Not the
+   playhead's head, a chapter's bar or a comment's number. */
+:is(.ve-mk, .ve-mk-dot, .ve-mk-swatch, .ve-mk-ic, .ve-mk-line).c-yellow {
+  --mk: var(--warn);
+}
+:is(.ve-mk, .ve-mk-dot, .ve-mk-swatch, .ve-mk-ic, .ve-mk-line).c-red {
+  --mk: var(--bad);
+}
+:is(.ve-mk, .ve-mk-dot, .ve-mk-swatch, .ve-mk-ic, .ve-mk-line).c-green {
+  --mk: var(--ok);
+}
+:is(.ve-mk, .ve-mk-dot, .ve-mk-swatch, .ve-mk-ic, .ve-mk-line).c-blue {
+  --mk: var(--c3);
+}
+:is(.ve-mk, .ve-mk-dot, .ve-mk-swatch, .ve-mk-ic, .ve-mk-line).c-pink {
+  --mk: var(--c2);
+}
+.ve-mk {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  z-index: 1;
+}
+.ve-mk::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--mk);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.ve-mk-flag {
+  all: unset;
+  position: absolute;
+  top: 0;
+  left: -3px;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  touch-action: none;
+}
+.ve-mk-flag svg {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  width: 11px;
+  height: 9px;
+  overflow: visible;
+}
+.ve-mk-flag path {
+  fill: var(--mk);
+  stroke: var(--surface);
+  stroke-width: 1;
+  transition: transform 0.12s var(--ease);
+  transform-origin: 0 0;
+}
+.ve-mk-flag:hover path {
+  transform: scale(1.15);
+}
+.ve-mk.on .ve-mk-flag path {
+  stroke: var(--fg);
+  stroke-width: 1.4;
+}
+.ve-mk.on::after {
+  opacity: 1;
+}
+.ve-mk-input {
+  position: absolute;
+  top: 2px;
+  left: 12px;
+  z-index: 3;
+  width: 168px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--mk);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.ve-mk-line {
+  position: absolute;
+  z-index: 4;
+  width: 1px;
+  background: color-mix(in srgb, var(--mk) 70%, transparent);
+  pointer-events: none;
+}
+.ve-mk-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mk);
+}
+.lv-menu .ve-mk-dot {
+  margin: 0 4px;
+}
+.ve-cap-item time .ve-mk-dot {
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+.fz-kind.ve-mk-ic {
+  color: var(--mk);
+  background: color-mix(in srgb, var(--mk) 14%, transparent);
+}
+.ve-mk-colors {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0 4px;
+}
+.ve-mk-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mk);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+}
+.ve-mk-swatch.on {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3.5px var(--fg-2);
+}
+
+/* The timeline's tools (Select, Slip, Roll) and what they show: the slip
+   cursor over clips, the roll cursor over a cut it can roll (marked), a
+   readout of how far, and the stage's two frames (SlipPeek.jsx). */
+.ve-tools {
+  display: flex;
+  gap: 2px;
+}
+.ve-tl-scroll.is-slip .ve-clip,
+.ve-tl-scroll.is-slip .ve-clip * {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 5v14M17 5v14M3 12h18M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5' stroke='black' stroke-width='4'/%3E%3Cpath d='M7 5v14M17 5v14M3 12h18M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5' stroke='white' stroke-width='1.6'/%3E%3C/g%3E%3C/svg%3E")
+      12 12,
+    ew-resize;
+}
+.ve-tl-scroll.is-roll-hit,
+.ve-tl-scroll.is-roll-hit * {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v16M9 6H6v12h3M15 6h3v12h-3M3.5 10 2 12l1.5 2M20.5 10 22 12l-1.5 2' stroke='black' stroke-width='4'/%3E%3Cpath d='M12 4v16M9 6H6v12h3M15 6h3v12h-3M3.5 10 2 12l1.5 2M20.5 10 22 12l-1.5 2' stroke='white' stroke-width='1.6'/%3E%3C/g%3E%3C/svg%3E")
+      12 12,
+    col-resize !important;
+}
+/* (A cut's transition button, a sound's volume line, keyframes and a
+   screen recording's zooms would take the press: trimming, they're out of
+   the way.) */
+.ve-tl-scroll:is(.is-slip, .is-roll) .ve-cut {
+  pointer-events: none;
+  opacity: 0.35;
+}
+.ve-tl-scroll:is(.is-slip, .is-roll)
+  :is(.ve-vol-hit, .ve-vol-key, .ve-key, .ve-zm-strip, .ve-zm) {
+  pointer-events: none;
+}
+.ve-roll-at {
+  position: absolute;
+  z-index: 5;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.ve-snapline.roll {
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.ve-snapline.roll.snapped {
+  background: #ff5ca8;
+}
+.ve-trim-tag {
+  position: absolute;
+  z-index: 7;
+  translate: -50% calc(-100% - 4px);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font: 600 11px/16px var(--f-mono);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.78);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ve-peek {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  background: #000;
+  pointer-events: none;
+}
+.ve-peek-side {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: #000;
+}
+.ve-peek-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ve-peek-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  translate: -50% 0;
+  display: flex;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ve-peek-tag time {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.72);
+}

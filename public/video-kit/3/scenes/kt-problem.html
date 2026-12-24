@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="2.00 snap · 2.34 swish · 2.50 thud">
+<title>Gives way</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  /* The chain: the steps of the old way as rigid links of type, joined by
+     arrows, hung across the frame. Each piece is placed by script. */
+  .world { position: absolute; inset: 0; }
+  .chain { position: absolute; left: 0; top: 0; width: 100cqw; height: 100cqh; }
+  .chain .src { display: none; }
+  .piece {
+    position: absolute; left: 0; top: 0; white-space: pre; transform-origin: 0 50%;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 4.6cqw; line-height: 1; color: var(--ink);
+  }
+  .piece.step > span { display: inline-block; }
+  /* A joint is the wait between two steps: an arrow whose shaft stretches. */
+  .piece.joint { height: 1em; color: var(--muted); }
+  .piece.joint .shaft { position: absolute; left: 0.24em; right: 0.3em; top: 0.56em; height: 0.085em; margin-top: -0.0425em; background: currentColor; border-radius: 0.05em; }
+  .piece.joint svg { position: absolute; right: 0.22em; top: 0.56em; width: 0.3em; height: 0.46em; margin-top: -0.23em; overflow: visible; }
+  .piece.joint path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .headline .ln { display: block; }
+  .headline .li { display: block; }
+  .headline.meas { visibility: hidden; }
+  .headline {
+    position: absolute; left: 50%; top: 0; margin: 0; width: 64cqw; transform: translateX(-50%); transform-origin: 50% 100%;
+    text-align: center; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 6.4cqw; line-height: 1.04;
+  }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="world">
+    <div class="chain"><p class="src" data-fil-text="steps" data-fil-label="The old way's steps">Script · Storyboard · Shoot · Edit · Redo</p></div>
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">The old way doesn’t hold.</h1>
+  </div>
+</main>
+<script>
+  // Gives way: the steps of the old way hang across the top of the frame
+  // like a garland, from two fixed points, rigid words joined by arrows.
+  // The arrows are the waits between steps: as each step is done it lights
+  // and the waits stretch, so the chain hangs lower and lower. Then it
+  // strains, the longest wait snaps (that arrow drops away), the others
+  // spring back short, and the two halves swing down from where they hang,
+  // overshoot, sway and come to rest as two rails down the frame's sides,
+  // sinking back as the headline rises between them, line by line.
+  (() => {
+    const D = 5000, T = (s) => Math.min(1, Math.max(0, s / 5));
+    const W = 100;
+    const stage = document.querySelector('.stage');
+    const chain = document.querySelector('.chain');
+    const src = chain.querySelector('.src');
+    const head = document.querySelector('.headline');
+    const steps = src.textContent.split(/\s+·\s+/).map((x) => x.trim()).filter(Boolean);
+    const pieces = [];
+    steps.forEach((s, i) => {
+      if (i) {
+        const j = document.createElement('span');
+        j.className = 'piece joint';
+        j.innerHTML = '<i class="shaft"></i><svg viewBox="0 0 9 10" aria-hidden="true"><path d="M1.5 1.2 7.5 5 1.5 8.8"/></svg>';
+        chain.append(j); pieces.push({ el: j, joint: true, step: -1 });
+      }
+      const p = document.createElement('span');
+      p.className = 'piece step';
+      const inner = document.createElement('span');
+      inner.textContent = s;
+      p.append(inner);
+      chain.append(p); pieces.push({ el: p, joint: false, step: i });
+    });
+    const n = steps.length, P = pieces.length;
+    const anim = (el, kf) => el.animate(kf, { duration: D, fill: 'both' });
+    pieces.forEach((p) => {
+      p.move = anim(p.el, [{ transform: 'none' }, { transform: 'none' }]);
+      if (p.joint) p.size = anim(p.el, [{ width: '1em' }, { width: '1em' }]);
+    });
+    const SNAP = 2.0;
+    // Each step lights when it's done (the first as the scene opens), its
+    // wait with it; once the chain has given, they sink back.
+    const lit = steps.map((_, i) => (n === 1 ? 0 : (i * 1.0) / (n - 1)));
+    pieces.forEach((p, k) => {
+      const t = p.joint ? lit[pieces[k + 1].step] : lit[p.step];
+      anim(p.joint ? p.el : p.el.firstChild, [
+        { opacity: t ? 0.28 : 1, offset: 0 },
+        { opacity: t ? 0.28 : 1, offset: T(t) },
+        { opacity: 1, offset: T(t + 0.12) },
+        { opacity: 1, offset: T(SNAP + 0.15) },
+        { opacity: 0.46, offset: T(SNAP + 1.1) },
+        { opacity: 0.46, offset: 1 },
+      ]);
+    });
+    anim(document.querySelector('.world'), [
+      { transform: 'none', offset: 0 },
+      { transform: 'none', offset: T(2.6), easing: 'cubic-bezier(.4,0,.2,1)' },
+      { transform: 'scale(1.05)', offset: T(4.8) },
+      { transform: 'scale(1.05)', offset: 1 },
+    ]);
+    // The headline in two masked lines, built from the one marked element;
+    // a hidden copy finds where its lines break.
+    const words = head.textContent.trim().split(/\s+/).filter(Boolean);
+    const meas = head.cloneNode(false);
+    meas.removeAttribute('data-fil-text'); meas.removeAttribute('data-fil-label');
+    meas.classList.add('meas'); meas.setAttribute('aria-hidden', 'true');
+    const ms = words.map((w, i) => { const x = document.createElement('span'); x.textContent = w; meas.append(x); if (i < words.length - 1) meas.append(' '); return x; });
+    head.after(meas);
+    head.textContent = '';
+    const lines = [0, 1].map(() => { const o = document.createElement('span'), x = document.createElement('span'); o.className = 'ln'; x.className = 'li'; o.append(x); head.append(o); return x; });
+    // The headline falls in as the halves make their first swing, lands
+    // with weight (a squash, one small bounce) and settles.
+    const dropA = anim(head, [{ transform: 'translateX(-50%)' }, { transform: 'translateX(-50%)' }]);
+
+    const fit = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      const H = stage.getBoundingClientRect().height / u;
+      // The two points it hangs from, and how long the waits get.
+      let xa = 7.5, xb = 92.5, S = xb - xa;
+      const ya = H * 0.27;
+      const J0 = 1.25, J1 = 2.3;
+      // The chain as big as lets it hang a little slack between them.
+      let fs = 5.8;
+      const stepLen = () => pieces.reduce((a, p) => a + (p.joint ? 0 : p.el.offsetWidth / u), 0);
+      for (let k = 0; k < 40; k++) {
+        pieces.forEach((p) => { p.el.style.fontSize = fs + 'cqw'; });
+        if (stepLen() + (n - 1) * J0 * fs <= S * 1.08) break;
+        fs *= 0.96;
+      }
+      pieces.forEach((p) => { if (p.joint) p.el.style.width = J0 * fs + 'cqw'; });
+      // A short chain hangs between nearer points, with the same slack.
+      { const len0 = stepLen() + (n - 1) * J0 * fs; if (len0 < S * 1.08) { S = len0 / 1.08; xa = W / 2 - S / 2; xb = W / 2 + S / 2; } }
+      const base = pieces.map((p) => (p.joint ? J0 * fs : p.el.offsetWidth / u));
+      const hgt = fs;
+      pieces.forEach((p) => { p.el.style.top = ya - hgt * 0.56 + 'cqw'; });
+      // The wait that gives: the arrow nearest the middle by length.
+      let brk = -1, bestD = Infinity, run = 0;
+      const B = base.reduce((a, b) => a + b, 0);
+      pieces.forEach((p, k) => { if (p.joint) { const d = Math.abs(run + base[k] / 2 - B / 2); if (d < bestD) { bestD = d; brk = k; } } run += base[k]; });
+      // How stretched the waits are at time t: a little at the start, more
+      // with every step done, then straining; after it gives they spring back.
+      const stretch = (t) => {
+        // A creep that never stops while it holds, a step for each step done.
+        let e = 0.04 + 0.16 * Math.pow(Math.min(t, SNAP) / SNAP, 1.6);
+        lit.slice(1).forEach((tl) => {
+          if (t < tl) return;
+          const d = t - tl;
+          e += (0.7 / Math.max(1, n - 1)) * (1 - Math.exp(-d / 0.14) * Math.cos((2 * Math.PI * d) / 0.42));
+        });
+        if (t > SNAP - 0.6 && t < SNAP) { const k = (t - (SNAP - 0.6)) / 0.6; e += 0.1 * k * k + 0.025 * k * Math.sin(t * 95); }
+        if (t >= SNAP) { const d = t - SNAP, e0 = stretch(SNAP - 1e-4); e = e0 * Math.exp(-d / 0.07) * Math.cos((2 * Math.PI * d) / 0.3); }
+        return e;
+      };
+      // The weakest wait gives first: in the last moments it alone pulls out long.
+      const weak = (t) => (t > SNAP - 0.55 && t < SNAP ? 1.1 * Math.pow((t - (SNAP - 0.55)) / 0.55, 2.2) : 0);
+      const lens = (t) => { const e = stretch(t); return base.map((l, k) => (pieces[k].joint ? l * (1 + e * (J1 / J0 - 1) / 0.85 + (k === brk ? weak(t) : 0)) : l)); };
+      // The chain hanging between its two points, its links laid end to end:
+      // the sag that makes it span them exactly.
+      const hang = (t) => {
+        const L = lens(t);
+        const tot = L.reduce((a, b) => a + b, 0);
+        const mids = [];
+        L.reduce((a, l) => { mids.push((a + l / 2) / tot); return a + l; }, 0);
+        const span = (A) => L.reduce((a, l, k) => a + l * Math.cos(A * (1 - 2 * mids[k])), 0);
+        let lo = 0, hi = 1.45;
+        if (span(0) <= S) hi = 0;
+        for (let i = 0; i < 32 && hi > 0; i++) { const m = (lo + hi) / 2; if (span(m) > S) lo = m; else hi = m; }
+        const A = (lo + hi) / 2;
+        let x = xa, y = ya;
+        return { L, at: mids.map((m, k) => { const g = A * (1 - 2 * m); const o = { x, y, g, sc: 1 }; x += L[k] * Math.cos(g); y += L[k] * Math.sin(g); return o; }) };
+      };
+      const snapAt = hang(SNAP - 1e-4);
+      // After it gives: each half swings from its own point like a
+      // pendulum, after a flick of recoil, its bend letting go, trailing a
+      // little; it sinks back to a rail as it swings, both rails one length.
+      const Ll = base.slice(0, brk).reduce((a, b) => a + b, 0), Lr = base.slice(brk + 1).reduce((a, b) => a + b, 0);
+      const R = Math.min(H - ya - 9, 0.66 * Math.max(Ll, Lr));
+      const sl = Math.min(1, R / Ll), sr = Math.min(1, R / Lr);
+      const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3));
+      const g0 = snapAt.at[0].g;
+      const th = (d) => Math.PI / 2 + (g0 - Math.PI / 2) * Math.exp(-d / 0.62) * Math.cos((2 * Math.PI * d) / 1.5) - 0.3 * Math.sin(Math.PI * Math.min(1, d / 0.2)) * Math.exp(-d / 0.12);
+      const halves = (t) => {
+        const d = t - SNAP, L = lens(t);
+        const a = th(d), da = (th(d + 0.001) - a) / 0.001, relax = Math.exp(-d / 0.3), k = ease(d / 1.1);
+        const scL = 1 + (sl - 1) * k, scR = 1 + (sr - 1) * k;
+        const out = [];
+        let x = xa, y = ya, r = 0;
+        for (let i = 0; i < brk; i++) {
+          const g = a + (snapAt.at[i].g - snapAt.at[0].g) * relax - 0.0035 * da * (r + L[i] / 2) / 10;
+          out[i] = { x, y, g, sc: scL };
+          x += scL * L[i] * Math.cos(g); y += scL * L[i] * Math.sin(g); r += L[i];
+        }
+        x = xb; y = ya; r = 0;
+        for (let i = P - 1; i > brk; i--) {
+          const g = -a + (snapAt.at[i].g - snapAt.at[P - 1].g) * relax + 0.0035 * da * (r + L[i] / 2) / 10;
+          x -= scR * L[i] * Math.cos(g); y -= scR * L[i] * Math.sin(g);
+          out[i] = { x, y, g, sc: scR };
+          r += L[i];
+        }
+        return { L, at: out };
+      };
+      const times = [];
+      for (let t = 0; t <= 5.0001; t += 0.04) times.push(+t.toFixed(3));
+      const rad = 180 / Math.PI;
+      const frames = times.map((t) => (brk < 0 || t < SNAP ? hang(t) : halves(t)));
+      const tf = (x, y, g, sc) => `translate(${x.toFixed(3)}cqw, ${(y - ya).toFixed(3)}cqw) rotate(${(g * rad).toFixed(2)}deg)${sc !== 1 ? ` scale(${sc.toFixed(4)})` : ''}`;
+      pieces.forEach((p, k) => {
+        if (k === brk) {
+          // The wait that gives: it drops straight out, turning, fading.
+          p.move.effect.setKeyframes(times.map((t, i) => {
+            let { x, y, g } = t < SNAP ? frames[i].at[k] : snapAt.at[k];
+            let rot = g * rad, o = 1;
+            if (t >= SNAP) { const d = t - SNAP; o = Math.max(0, 1 - d / 0.1); }
+            const sc = t >= SNAP ? 1 + Math.min(1, (t - SNAP) / 0.1) * 0.5 : 1;
+            return { transform: `translate(${x.toFixed(3)}cqw, ${(y - ya).toFixed(3)}cqw) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)}, ${(1 / sc).toFixed(3)})`, opacity: o, offset: T(t) };
+          }));
+          p.size.effect.setKeyframes(times.map((t, i) => ({ width: (t < SNAP ? frames[i].L[k] : snapAt.L[k]).toFixed(3) + 'cqw', offset: T(t) })));
+          return;
+        }
+        p.move.effect.setKeyframes(times.map((t, i) => { const f = frames[i].at[k]; return { transform: tf(f.x, f.y, f.g, f.sc), offset: T(t) }; }));
+        if (p.joint) p.size.effect.setKeyframes(times.map((t, i) => ({ width: frames[i].L[k].toFixed(3) + 'cqw', offset: T(t) })));
+      });
+      // The weak wait flickers as it pulls out.
+      // The weak wait flickers as it pulls out, then bursts where it is.
+      if (brk >= 0 && !pieces[brk].flick) {
+        const f = [{ opacity: 1, offset: 0 }, { opacity: 1, offset: T(SNAP - 0.4) }];
+        for (let t = SNAP - 0.36; t < SNAP - 0.06; t += 0.05) f.push({ opacity: ((t * 100) | 0) % 2 ? 0.45 : 1, offset: T(t) });
+        f.push({ opacity: 1, offset: T(SNAP - 0.02) }, { opacity: 0, offset: T(SNAP + 0.1) }, { opacity: 0, offset: 1 });
+        pieces[brk].flick = [...pieces[brk].el.children].map((c) => anim(c, f));
+      }
+      // The headline: as big as fits between the rails, two lines at most,
+      // each its own mask, at the frame's optical middle.
+      let hs = 9.5;
+      for (let k = 0; k < 50; k++) {
+        meas.style.fontSize = hs + 'cqw';
+        const tops = [...new Set(ms.map((x) => x.offsetTop))];
+        const wide = Math.max(...tops.map((tp) => { const r = ms.filter((x) => x.offsetTop === tp); return r[r.length - 1].offsetLeft + r[r.length - 1].offsetWidth - r[0].offsetLeft; })) / u;
+        if (tops.length <= 2 && wide <= 62 && meas.scrollWidth <= meas.clientWidth + 1) break;
+        hs *= 0.96;
+      }
+      head.style.fontSize = hs + 'cqw';
+      const groups = [];
+      ms.forEach((x, i) => { const g = groups.find((r) => r.top === x.offsetTop); if (g) g.w.push(i); else groups.push({ top: x.offsetTop, w: [i] }); });
+      lines.forEach((x, k) => { x.textContent = groups[k] ? groups[k].w.map((i) => words[i]).join(' ') : ''; x.parentNode.style.display = groups[k] ? '' : 'none'; });
+      const hh = head.offsetHeight / u;
+      const top = (brk >= 0 ? ya + R / 2 : H * 0.48) - hh / 2;
+      head.style.top = top + 'cqw';
+      const from = -13;
+      const X = 'translateX(-50%)';
+      const t0 = SNAP + 0.12, t1 = SNAP + 0.5;
+      dropA.effect.setKeyframes([
+        { transform: `${X} translateY(${from.toFixed(2)}cqw)`, opacity: 0, offset: 0 },
+        { transform: `${X} translateY(${from.toFixed(2)}cqw)`, opacity: 0, offset: T(t0), easing: 'cubic-bezier(.55,0,.9,.55)' },
+        { transform: `${X} translateY(${(from * 0.8).toFixed(2)}cqw)`, opacity: 1, offset: T(t0 + (t1 - t0) * 0.42), easing: 'cubic-bezier(.55,0,.9,.55)' },
+        { transform: `${X} translateY(0.5cqw) scaleY(.93)`, offset: T(t1), easing: 'cubic-bezier(.2,.7,.4,1)' },
+        { transform: `${X} translateY(-1.1cqw) scaleY(1.01)`, offset: T(t1 + 0.16), easing: 'cubic-bezier(.6,0,.8,.5)' },
+        { transform: `${X} translateY(0.15cqw) scaleY(.99)`, offset: T(t1 + 0.3), easing: 'cubic-bezier(.2,.7,.4,1)' },
+        { transform: X, offset: T(t1 + 0.46) },
+        { transform: X, offset: 1 },
+      ]);
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

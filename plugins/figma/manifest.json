@@ -1,0 +1,13 @@
+{
+  "name": "Fil",
+  "id": "fil-page-to-figma",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["*"],
+    "reasoning": "A page copied from Fil shows pictures from wherever they're kept (Fil's library, or the web): the plugin downloads each one to put it in the design."
+  }
+}

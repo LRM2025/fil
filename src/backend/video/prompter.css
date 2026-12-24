@@ -1,0 +1,772 @@
+/* The teleprompter (Prompter.jsx): dark whatever the theme, as a
+   teleprompter's glass is, near the top of the screen by the camera. It
+   sits in recHost (beside the page's <body>, left out of This tab's
+   recordings), where it can be dragged (Prompter.jsx usePagePlace). */
+.fp {
+  --ps: 34px;
+  --pw: 640px;
+  --fp-ink: #f5f5f4;
+  --fp-dim: rgba(245, 245, 244, 0.34);
+  --fp-mute: rgba(245, 245, 244, 0.56);
+  --fp-line: rgba(255, 255, 255, 0.1);
+  --fp-hi: #ffd84d;
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 2147483000;
+  width: min(var(--pw), calc(100vw - 24px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  color: var(--fp-ink);
+  background: rgba(14, 14, 15, 0.97);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow:
+    0 0 0 1px var(--fp-line),
+    0 18px 60px rgba(0, 0, 0, 0.45);
+  font:
+    500 13px/1.3 Inter,
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  container-type: inline-size;
+  animation: fp-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.fp[hidden] {
+  display: none;
+}
+@keyframes fp-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+/* Its grip, along its top: dragged, it moves the panel (Prompter.jsx
+   useMove; its controls' bar does too, where there's no control); a double
+   click puts it back. Faded while a take records, as the controls are. */
+.fp-grip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  height: 12px;
+  cursor: grab;
+  touch-action: none;
+}
+.fp-grip::after {
+  content: '';
+  width: 36px;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.2);
+  transition:
+    background-color 0.2s ease,
+    opacity 0.2s ease;
+}
+.fp-grip:hover::after,
+.fp.is-drag .fp-grip::after {
+  background: rgba(255, 255, 255, 0.5);
+}
+.fp.is-run:not(:hover, .is-drag) .fp-grip::after {
+  opacity: 0;
+}
+.fp.is-drag,
+.fp.is-drag * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* The script, scrolled under the reading line; while a take records, as
+   tall as the whole panel was, the controls over its foot. */
+.fp-view {
+  position: relative;
+  height: calc(var(--ps) * 1.36 * 4 + 28px);
+  flex: none;
+  overflow: hidden;
+  cursor: ns-resize;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 14%,
+    #000 72%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 14%,
+    #000 72%,
+    transparent 100%
+  );
+}
+.fp.is-mirror .fp-view {
+  transform: scaleX(-1);
+}
+/* Eye contact: narrow, read near its top, under the camera (Prompter.jsx
+   useUnderCamera; the line prompterView.jsx EYES_READ_LINES down), the
+   lines after it fading out by the third so the eyes stay up there, as
+   tall as that while a take records; what it's doing in a strip of its
+   own under them. */
+.fp.is-eyes {
+  --fp-lines: calc(var(--ps) * 1.36 * 3.3);
+}
+.fp.is-eyes .fp-view {
+  height: calc(var(--fp-lines) + 30px);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 calc(var(--ps) * 0.4),
+    #000 calc(var(--ps) * 1.36 * 2.3),
+    transparent var(--fp-lines)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 calc(var(--ps) * 0.4),
+    #000 calc(var(--ps) * 1.36 * 2.3),
+    transparent var(--fp-lines)
+  );
+}
+.fp.is-eyes .fp-mark {
+  top: calc(var(--ps) * 1.36 * 0.8 + var(--ps) * 0.68 - 6px);
+}
+.fp.is-eyes .fp-state {
+  top: calc(var(--fp-lines) + 4px);
+}
+.fp-col {
+  position: relative;
+  /* A heading's margin kept inside, where its words are measured from. */
+  display: flow-root;
+  padding: 0 28px 60vh;
+  will-change: transform;
+}
+.fp-col p {
+  margin: 0;
+  font-size: var(--ps);
+  line-height: 1.36;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.fp-col .fp-h {
+  margin-top: calc(var(--ps) * 0.4);
+  font-size: max(12px, calc(var(--ps) * 0.42));
+  line-height: 1.6;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fp-mute);
+}
+.fp-gap {
+  height: calc(var(--ps) * 0.7);
+}
+.fp-w {
+  border-radius: 0.18em;
+  transition:
+    color 0.25s ease,
+    background-color 0.25s ease;
+  cursor: pointer;
+}
+.fp-w[data-r] {
+  color: var(--fp-dim);
+}
+.fp-w[data-now] {
+  color: #111;
+  background: var(--fp-hi);
+  box-shadow: 0 0 0 0.08em var(--fp-hi);
+}
+.fp-dir {
+  color: var(--fp-mute);
+  font-style: italic;
+  font-weight: 500;
+}
+/* Where the eyes go: a caret at the reading line. */
+.fp-mark {
+  position: absolute;
+  left: 8px;
+  top: calc(28% + var(--ps) * 0.68 - 6px);
+  width: 0;
+  height: 0;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-left: 8px solid var(--fp-hi);
+  opacity: 0.9;
+  pointer-events: none;
+}
+.fp-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px;
+  text-align: center;
+  color: var(--fp-mute);
+  cursor: default;
+}
+.fp-empty b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fp-ink);
+}
+
+/* Its controls: shown before a take, faded while it records (back on
+   hover). */
+.fp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--fp-line);
+  transition: opacity 0.2s ease;
+  user-select: none;
+}
+.fp.is-run .fp-view {
+  height: var(--run-h, calc(var(--ps) * 1.36 * 4 + 28px));
+}
+/* While it scrolls through a take, no blur behind it: its glass is 97%
+   dark, so it never showed, yet scrolling made the page blur what's behind
+   it again every frame. */
+.fp.is-run {
+  backdrop-filter: none;
+}
+.fp.is-eyes.is-run .fp-view {
+  height: calc(var(--fp-lines) + 30px);
+}
+.fp.is-run .fp-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  opacity: 0;
+  background: #0e0e0f;
+}
+.fp.is-run:hover .fp-bar,
+.fp.is-run:has(:focus-visible) .fp-bar {
+  opacity: 1;
+}
+.fp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.fp-sp {
+  flex: 1;
+}
+.fp button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--fp-ink);
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.fp button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+.fp button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.fp button .i {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.5;
+  flex: none;
+}
+.fp button.fp-ic {
+  width: 28px;
+  padding: 0;
+}
+.fp button.on,
+.fp button.on:hover:not(:disabled) {
+  color: #111;
+  background: var(--fp-ink);
+}
+.fp button.fp-go {
+  color: #111;
+  background: var(--fp-hi);
+  font-weight: 600;
+}
+.fp-doc {
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fp-mute);
+}
+/* A clip's own words (the video editor's Record it again): named, not
+   edited. */
+.fp-timed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.fp-timed .i {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.5;
+  flex: none;
+}
+/* Following your voice: a switch with its price. */
+.fp-follow[aria-checked] {
+  padding: 0 10px 0 6px;
+}
+.fp-knob {
+  position: relative;
+  width: 26px;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: background-color 0.2s ease;
+  flex: none;
+}
+.fp-knob::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s ease;
+}
+.fp-follow[aria-checked='true'] .fp-knob {
+  background: var(--fp-hi);
+}
+.fp-follow[aria-checked='true'] .fp-knob::after {
+  transform: translateX(10px);
+  background: #111;
+}
+.fp-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--fp-mute);
+  font-variant-numeric: tabular-nums;
+}
+.fp-price .i {
+  width: 12px !important;
+  height: 12px !important;
+}
+.fp-set {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 120px;
+  min-width: 0;
+  color: var(--fp-mute);
+}
+.fp-set .i {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.5;
+  flex: none;
+}
+.fp-set input[type='range'] {
+  flex: 1;
+  min-width: 48px;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.fp-set input[type='range']::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    90deg,
+    var(--fp-ink) var(--v, 50%),
+    rgba(255, 255, 255, 0.16) var(--v, 50%)
+  );
+}
+.fp-set input[type='range']::-webkit-slider-thumb {
+  background: #fff;
+}
+.fp-set input[type='range']::-moz-range-track {
+  background: rgba(255, 255, 255, 0.16);
+}
+.fp-set input[type='range']::-moz-range-progress {
+  background: var(--fp-ink);
+}
+.fp-set input[type='range']::-moz-range-thumb {
+  background: #fff;
+}
+.fp-set output {
+  min-width: 28px;
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--fp-mute);
+}
+.fp-state {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 50%;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 11.5px;
+  color: var(--fp-mute);
+  background: rgba(14, 14, 15, 0.92);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.fp-state i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fp-mute);
+  flex: none;
+}
+.fp-state.is-on i {
+  background: #4ade80;
+  animation: fp-pulse 1.4s ease-in-out infinite;
+}
+.fp-state.is-warn {
+  color: #fbbf24;
+}
+.fp-state.is-warn i {
+  background: #fbbf24;
+}
+/* In time, a long wait before the next word: how long, in a corner of its
+   own, the words to come dimmed until it's time. */
+.fp.is-wait .fp-col {
+  opacity: 0.45;
+}
+.fp-wait {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 2px 11px 3px;
+  border-radius: 12px;
+  background: rgba(14, 14, 15, 0.94);
+  pointer-events: none;
+}
+.fp-wait b {
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fp-hi);
+}
+.fp-wait span {
+  font-size: 12.5px;
+  color: var(--fp-mute);
+}
+.fp.is-eyes .fp-wait {
+  top: calc(var(--fp-lines) - 8px);
+  bottom: auto;
+}
+.fp.is-mirror .fp-wait {
+  transform: scaleX(-1);
+}
+@keyframes fp-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.fp-note {
+  width: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--fp-mute);
+}
+
+/* Writing or picking the script. */
+.fp-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 4px;
+}
+.fp-edit textarea {
+  width: 100%;
+  min-height: calc(var(--ps) * 1.36 * 3);
+  max-height: 46vh;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  resize: vertical;
+  font:
+    500 15px/1.45 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--fp-ink);
+  background: rgba(255, 255, 255, 0.07);
+  outline: none;
+}
+.fp-edit textarea:focus {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+.fp-edit textarea::placeholder {
+  color: var(--fp-dim);
+}
+.fp-docs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--fp-mute);
+}
+.fp-docs button {
+  max-width: 220px;
+}
+.fp-docs button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fp-from {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--fp-mute);
+  background: rgba(255, 255, 255, 0.05);
+}
+.fp-from b {
+  color: var(--fp-ink);
+  font-weight: 600;
+}
+
+/* Asking before following your voice, which costs money. */
+.fp-ask {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  padding: 16px 20px;
+  background: #0e0e0f;
+}
+.fp-ask b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.fp-ask p {
+  margin: 0;
+  max-width: 520px;
+  color: var(--fp-mute);
+  line-height: 1.45;
+}
+.fp-ask .fp-row {
+  gap: 8px;
+}
+
+/* How it reads (its bar): Scroll, In time (a clip's own words), Learn. */
+.fp-modes {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.fp .fp-modes button {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--fp-mute);
+  background: transparent;
+}
+.fp .fp-modes button:hover:not(:disabled) {
+  color: var(--fp-ink);
+  background: transparent;
+}
+.fp .fp-modes button.on,
+.fp .fp-modes button.on:hover:not(:disabled) {
+  color: #111;
+  background: var(--fp-ink);
+}
+/* Its look, folded under Text. */
+.fp-look {
+  padding-top: 4px;
+}
+/* A camera recorder's teleprompter, in its header: Off, Read, Learn. */
+.fp-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.fp-mode > .i {
+  width: 14px;
+  height: 14px;
+  margin: 0 4px 0 6px;
+  color: var(--fg-3);
+}
+.fp-mode button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--fg-3);
+  background: transparent;
+  cursor: pointer;
+}
+.fp-mode button:hover:not(:disabled) {
+  color: var(--fg);
+}
+.fp-mode button.on {
+  color: var(--fg);
+  background: var(--surface-3);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    inset 0 0 0 var(--hair) var(--line-2);
+}
+.fp-mode button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* A recorder's switch for it (its header). */
+.fp-toggle.btn {
+  gap: 6px;
+}
+.fp-toggle.btn .i {
+  width: 14px;
+  height: 14px;
+}
+.fp-toggle[aria-pressed='true'] {
+  color: var(--fg);
+  background: var(--surface-2, rgba(127, 127, 127, 0.14));
+}
+/* A recorder's dialog makes room for it beside it: under it at the top of
+   the window, or on the side it's been moved to (Prompter.jsx
+   usePagePlace). */
+:root .ve-rec-scrim {
+  padding: max(24px, calc(var(--fil-prompter-top, 0px) + 20px))
+    max(16px, calc(var(--fil-prompter-right, 0px) + 20px))
+    max(24px, calc(var(--fil-prompter-bottom, 0px) + 20px))
+    max(16px, calc(var(--fil-prompter-left, 0px) + 20px));
+}
+/* Narrow (a phone, or set narrow): the controls wrap, the settings two a
+   row. */
+/* Learn (PrompterLearn.jsx): the line to learn, whole, as big as the
+   script (a long one smaller), read through once, its controls under it;
+   while a take counts in and records, only its first words, a cue under
+   the camera. */
+.fp-learn {
+  display: flow-root;
+  padding: 16px 24px 4px;
+}
+.fp.is-mirror .fp-learn {
+  transform: scaleX(-1);
+}
+.fp-learn-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--fp-mute);
+  white-space: nowrap;
+}
+.fp-learn-h b {
+  font-weight: 600;
+  color: var(--fp-ink);
+}
+.fp-learn-h > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fp-learn .fp-h {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fp-mute);
+}
+.fp-learn-w {
+  margin-top: 6px;
+}
+.fp-learn-w p {
+  margin: 0;
+  font-size: max(18px, calc(var(--ps) * var(--lk, 1)));
+  line-height: 1.36;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.fp-learn-w .fp-w {
+  cursor: default;
+  transition: color 0.15s ease;
+}
+.fp-learn-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+.fp-learn-foot button small {
+  font-weight: 500;
+  color: var(--fp-mute);
+}
+.fp-learn-foot button.on small {
+  color: rgba(0, 0, 0, 0.55);
+}
+
+@container (max-width: 560px) {
+  .fp-col {
+    padding: 0 18px 60vh;
+  }
+  .fp-row {
+    flex-wrap: wrap;
+  }
+  .fp-doc {
+    max-width: 110px;
+  }
+  /* The row of settings (fp-look; a :has(.fp-set) rule here had Chrome
+     restyle every button in an open editor on each change in it). */
+  .fp-row.fp-look {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 14px;
+  }
+  .fp-row.fp-look > button {
+    justify-self: start;
+  }
+}

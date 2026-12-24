@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="1.80 thud · 2.33 whoosh-soft · 2.90 ding">
+<title>Days to minutes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+    --hair: 0.09cqw;
+  }
+  .stage::before {
+    content: ''; position: absolute; inset: 0;
+    background-image: radial-gradient(circle at center, color-mix(in srgb, var(--ink) 11%, transparent) 0.075cqw, transparent 0.1cqw);
+    background-size: 1.6cqw 1.6cqw; background-position: 0.8cqw 0.8cqw;
+  }
+  .src { display: none; }
+  .cam { position: absolute; inset: 0; transform-origin: 40% 72%; }
+  .old { position: absolute; inset: 0; }
+
+  .headline {
+    position: absolute; left: 8.5cqw; top: 7cqw; margin: 0; width: 83cqw;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 6.4cqw; line-height: 1.04;
+  }
+  .headline .ln { display: block; width: max-content; white-space: nowrap; }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.3em -0.2em -0.28em -0.2em); }
+  .headline .wi { display: inline-block; }
+
+  /* Night: a quiet column through the by-hand row; the moon sits on its thread. */
+  .night { position: absolute; display: none; }
+  .moon { position: absolute; width: 2.2cqw; height: 2.2cqw; margin: -1.1cqw 0 0 -1.1cqw; color: var(--muted); }
+  .moon::before { content: ''; position: absolute; inset: -0.5cqw; border-radius: 50%; background: color-mix(in srgb, var(--ink) 4%, var(--bg)); }
+  :root[data-mode="light"] .moon::before { background: color-mix(in srgb, var(--ink) 5%, var(--bg)); }
+  .moon svg { position: relative; width: 100%; height: 100%; display: block; }
+  .day { position: absolute; white-space: nowrap; transform: translateY(-50%);
+    font-family: var(--font-mono); font-size: 1.3cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .day b { font-weight: 500; color: var(--ink); position: absolute; left: 0; top: 0; opacity: 0; }
+  .tick { position: absolute; width: var(--hair); height: 1cqw; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  .axis { position: absolute; height: var(--hair); background: color-mix(in srgb, var(--ink) 18%, transparent); }
+  .lane { position: absolute; height: var(--hair); background: color-mix(in srgb, var(--ink) 16%, transparent); }
+
+  /* The right-hand column: each row's name, and by hand's total. */
+  .tot { position: absolute; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5cqw; transform: translateY(-50%); white-space: nowrap; }
+  .tot .rl { position: relative; display: flex; align-items: center; gap: 0.7cqw;
+    font-family: var(--font-mono); font-size: 1.35cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .tot .rl i { width: 0.72cqw; height: 0.72cqw; border-radius: 50%; background: color-mix(in srgb, var(--ink) 40%, transparent); }
+  .tot .rl .hi { position: absolute; inset: 0; display: flex; align-items: center; gap: 0.7cqw; color: var(--ink); opacity: 0; }
+  .tot .rl .hi i { background: color-mix(in srgb, var(--ink) 80%, transparent); }
+  .tot.fil .rl .hi i { background: var(--accent); }
+  .tot.fil { align-items: flex-start; }
+  .val { display: inline-block; clip-path: inset(-0.3em -0.2em -0.3em -0.4em); line-height: 1;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 4.4cqw; color: var(--ink); }
+  .val b { display: inline-block; font-weight: inherit; }
+  .fval { position: absolute; transform: translateY(-50%); white-space: nowrap; background: var(--bg); padding: 0 1cqw 0 0.6cqw; z-index: 6; }
+
+  /* A step: first its slot in the plan, then the work filling it. */
+  .slot, .card { position: absolute; left: 0; top: 0; box-sizing: border-box; border-radius: 1cqw;
+    display: flex; align-items: center; gap: 0.65cqw; padding-left: 1.1cqw; white-space: nowrap; overflow: hidden;
+    font-family: var(--font-mono); font-size: 1.45cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
+  .slot { background: var(--bg); border: 0.1cqw dashed color-mix(in srgb, var(--ink) 26%, transparent); color: color-mix(in srgb, var(--ink) 52%, transparent); }
+  .slot i, .card i { flex: none; width: 0.72cqw; height: 0.72cqw; border-radius: 50%; }
+  .slot i { box-shadow: inset 0 0 0 0.1cqw color-mix(in srgb, var(--ink) 40%, transparent); }
+  .card { background: color-mix(in srgb, var(--k) 22%, var(--card)); box-shadow: inset 0 0 0 0.1cqw color-mix(in srgb, var(--k) 50%, transparent), 0 0.6cqw 1.6cqw -0.6cqw color-mix(in srgb, var(--bg) 80%, transparent); color: var(--ink); z-index: 3; }
+  :root[data-mode="light"] .card { background: color-mix(in srgb, var(--k) 12%, var(--card)); box-shadow: inset 0 0 0 0.1cqw color-mix(in srgb, var(--k) 55%, transparent), 0 0.5cqw 1.2cqw -0.5cqw color-mix(in srgb, var(--ink) 22%, transparent); }
+  .card i { background: var(--k); }
+  .card .nm, .slot .nm { overflow: hidden; }
+  .card.bare .nm, .slot.bare .nm { display: none; }
+  .cursor { position: absolute; left: 0; top: 0; width: 0.24cqw; margin-left: -0.12cqw; border-radius: 0.12cqw; background: var(--ink); opacity: 0; z-index: 4;
+    box-shadow: 0 0 1.4cqw color-mix(in srgb, var(--ink) 50%, transparent); }
+  .cursor::before { content: ''; position: absolute; left: 50%; top: -0.55cqw; width: 1.1cqw; height: 1.1cqw; margin-left: -0.55cqw; border-radius: 50%; background: var(--ink); }
+
+  /* With Fil: a faint track for the same three days; the work lands at its very start. */
+  .ftrack { position: absolute; border-radius: 1.2cqw; background: color-mix(in srgb, var(--ink) 4%, transparent); box-shadow: inset 0 0 0 var(--hair) color-mix(in srgb, var(--ink) 12%, transparent); }
+  .fbar { position: absolute; border-radius: 1.2cqw; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); z-index: 7; }
+  .ghost { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; opacity: 0; z-index: 6; }
+  .chip { position: absolute; left: 0; top: 0; box-sizing: border-box; border-radius: 0.7cqw; background: var(--k); z-index: 6; }
+  .chip i { display: none; }
+  .pulse { position: absolute; border-radius: 1.2cqw; box-shadow: 0 0 0 0.14cqw var(--accent); opacity: 0; z-index: 7; }
+  .badge { position: absolute; width: 2.9cqw; height: 2.9cqw; margin: -1.45cqw 0 0 -1.45cqw; z-index: 8; }
+  .glow { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, transparent), transparent); opacity: 0; z-index: 1; }
+  :root[data-mode="light"] .glow { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 18%, transparent), transparent); }
+  .badge .bd { position: absolute; inset: 0; border-radius: 50%; background: var(--accent); }
+  .badge svg { position: absolute; inset: 0.68cqw; width: 1.54cqw; height: 1.54cqw; overflow: visible; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam">
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Every step of a film. Done before lunch.</h1>
+    <div class="chart"><div class="old"></div></div>
+  </div>
+  <p class="src" data-fil-text="rows" data-fil-label="Rows">By hand · With Fil</p>
+  <p class="src" data-fil-text="values" data-fil-label="Times">3 days · 20 min</p>
+  <p class="src" data-fil-text="tasks" data-fil-label="Steps">Script · Boards · Shoot · Voice · Edit · Fixes</p>
+  <p class="src" data-fil-text="day" data-fil-label="Day">Day</p>
+</main>
+<script>
+  // The headline's first sentence and the line of time come in; a bright cursor
+  // walks the by-hand row, filling the plan's steps day after day, a moon for
+  // each night, and lands on "3 days". Then each step lets go a chip of its
+  // colour; the chips arc down one after another and settle into Fil's row, a
+  // short accent bar at the very start of day one on a track as long as the
+  // three days. Its check comes on, "20 min" lands beside it and the second
+  // sentence arrives; the by-hand row dims (still legible) and the camera eases
+  // in toward the bar. The empty days are the punchline.
+  (() => {
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const OUT = 'cubic-bezier(.2,.8,.2,1)', SPRING = 'cubic-bezier(.3,1.4,.5,1)';
+    const play = (el, frames, delay, duration, easing = OUT) => el.animate(frames, { delay, duration, easing, fill: 'both' });
+    const list = (k) => $(`[data-fil-text="${k}"]`).textContent.split(' · ').map((s) => s.trim()).filter(Boolean);
+    const el = (cls, parent, html) => { const e = document.createElement('div'); e.className = cls; if (html) e.innerHTML = html; parent.append(e); return e; };
+    const stage = $('.stage'), chart = $('.chart'), cam = $('.cam'), old = $('.old');
+    const T = (ms) => Math.min(1, Math.max(0, ms / 5000));
+    const f3 = (v) => +v.toFixed(3);
+    const mono = (kf) => { let o = 0; kf.forEach((k) => { k.offset = Math.max(o, Math.min(1, k.offset)); o = k.offset; }); return kf; };
+
+    const rows = list('rows').slice(0, 3), vals = list('values'), tasks = list('tasks').slice(0, 9);
+    if (!tasks.length) tasks.push('');
+    const dayWord = $('[data-fil-text="day"]').textContent.trim();
+    const N = Math.max(2, rows.length);
+    const label = (k) => (rows.length < 2 ? (k === N - 1 ? rows[0] || '' : '') : rows[k] || '');
+    const value = (k) => (rows.length < 2 ? (k === N - 1 ? vals[vals.length - 1] || '' : vals[0] || '') : vals[k] || '');
+    const TONES = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
+    const light = document.documentElement.getAttribute('data-mode') === 'light';
+
+    // ——— Time (ms) ———
+    const S = 420, WK = 360, NT = 150;
+    const SEG = [[S, S + WK], [S + WK + NT, S + 2 * WK + NT], [S + 2 * WK + 2 * NT, S + 3 * WK + 2 * NT]];
+    const DONE = SEG[2][1];
+    const nT = tasks.length;
+    const COMP = DONE + 80, PEEL = DONE + 380, STEP = 0, FLY = 760;
+    const LANDED = PEEL + (nT - 1) * STEP + FLY;
+    const CHECK = LANDED - 40, SAY = LANDED + 260, PUNCH = LANDED + 520, DIM = LANDED + 120;
+
+    // ——— Rows ———
+    const R = [];
+    for (let k = 0; k < N; k++) {
+      const fil = k === N - 1;
+      const lane = fil ? null : el('lane', old);
+      const tot = el(fil ? 'tot fil' : 'tot', chart, '<span class="rl"><i></i><span class="t"></span><span class="hi"><i></i><span class="t"></span></span></span><span class="val"><b></b></span>');
+      $$('.t', tot).forEach((t) => { t.textContent = label(k); });
+      $('.val b', tot).textContent = value(k);
+      R.push({ k, fil, lane, tot });
+    }
+    const hand = R[0], fil = R[N - 1], mids = R.slice(1, N - 1);
+
+    // The plan: each step's slot, by day; the work that fills it; the chip it lets go.
+    const perDay = [0, 1, 2].map((d) => Math.floor(nT / 3) + (d < nT % 3 ? 1 : 0));
+    const ghost = el('ghost', chart);
+    const steps = [];
+    let ti = 0;
+    perDay.forEach((cnt, d) => {
+      for (let j = 0; j < cnt; j++, ti++) {
+        const html = `<i></i><span class="nm"></span>`;
+        const slot = el('slot', old, html); $('.nm', slot).textContent = tasks[ti];
+        const card = el('card', old, html); $('.nm', card).textContent = tasks[ti];
+        const chip = el('chip', ghost); chip.style.setProperty('--k', TONES[ti % 3]);
+        card.style.setProperty('--k', TONES[ti % 3]);
+        const [a, b] = SEG[d];
+        steps.push({ i: ti, d, j, cnt, slot, card, chip, t0: a + (b - a) * j / cnt, t1: a + (b - a) * (j + 1) / cnt });
+      }
+    });
+    const midSteps = [];
+    mids.forEach((row) => tasks.forEach((name, i) => {
+      const slot = el('slot bare', old, '<i></i><span class="nm"></span>');
+      const card = el('card bare', old, '<i></i><span class="nm"></span>');
+      card.style.setProperty('--k', TONES[i % 3]);
+      const [a, b] = SEG[0];
+      midSteps.push({ i, row, slot, card, t0: a + (b - a) * i / nT, t1: a + (b - a) * (i + 1) / nT });
+    }));
+    const nights = [0, 1].map(() => {
+      const n = el('night', old);
+      const m = el('moon', old, '<svg viewBox="0 0 20 20"><path d="M13.6 3.2a7.4 7.4 0 1 0 3.2 11.4A6.2 6.2 0 0 1 13.6 3.2z" fill="currentColor"/></svg>');
+      return { n, m };
+    });
+    old.prepend(...nights.map((x) => x.n));
+    const axis = el('axis', chart);
+    const days = [0, 1, 2].map((d) => {
+      const t = el('tick', chart);
+      const l = document.createElement('span'); l.className = 'day';
+      l.innerHTML = '<span></span><b></b>'; $('span', l).textContent = `${dayWord} ${d + 1}`; $('b', l).textContent = `${dayWord} ${d + 1}`;
+      chart.append(l);
+      return { t, l };
+    });
+    const cursor = el('cursor', old);
+    const ftrack = el('ftrack', chart), fbar = el('fbar', chart), pulse = el('pulse', chart), glow = el('glow', chart);
+    chart.prepend(ftrack);
+    const badge = el('badge', chart, '<i class="bd"></i><svg viewBox="0 0 20 20"><path d="M4.4 10.6 L8.4 14.4 L15.8 6.4" fill="none" stroke="var(--accent-ink)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1"/></svg>');
+
+    // ——— The headline: two lines, the first at once, the second with Fil ———
+    const h = $('.headline');
+    const text = h.textContent.trim();
+    let parts = text.split(/(?<=[.!?])\s+/);
+    if (parts.length < 2) { const w = text.split(/\s+/); const half = Math.ceil(w.length / 2); parts = [w.slice(0, half).join(' '), w.slice(half).join(' ')]; }
+    else parts = [parts[0], parts.slice(1).join(' ')];
+    h.textContent = '';
+    const spans = [];
+    parts.forEach((p, li) => {
+      const ln = document.createElement('span'); ln.className = 'ln'; h.append(ln);
+      p.split(/\s+/).filter(Boolean).forEach((w, j) => {
+        const o = document.createElement('span'), x = document.createElement('span');
+        o.className = 'w'; x.className = 'wi'; x.textContent = w; o.append(x);
+        if (j) ln.append(' ');
+        ln.append(o); spans.push({ o, x, late: li === 1, j });
+      });
+    });
+    const lns = $$('.ln', h);
+
+    // ——— Animations that don't depend on layout ———
+    spans.forEach((s) => {
+      const t0 = s.late ? PUNCH + s.j * 60 : s.j * 40;
+      s.x.animate([{ transform: 'translateY(145%)' }, { transform: 'none' }], { delay: t0, duration: s.late ? 480 : 440, easing: OUT, fill: 'both' });
+    });
+    // The line of time comes in under it, then the plan's slots.
+    axis.style.transformOrigin = '0 50%';
+    play(axis, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 0, 520, 'cubic-bezier(.3,0,.2,1)');
+    days.flatMap((d) => [d.t, d.l]).forEach((e, j) => play(e, [{ opacity: 0 }, { opacity: 1 }], 60 + j * 40, 300, OUT));
+    steps.forEach((s, j) => play(s.slot, [{ opacity: 0 }, { opacity: 1 }], 200 + j * 35, 300, OUT));
+    midSteps.forEach((s, j) => play(s.slot, [{ opacity: 0 }, { opacity: 1 }], 200 + j * 20, 300, OUT));
+    play(hand.tot, [{ opacity: 0 }, { opacity: 1 }], DONE - 140, 300, OUT);
+    mids.forEach((r) => play(r.tot, [{ opacity: 0 }, { opacity: 1 }], 320, 360, OUT));
+    ftrack.style.transformOrigin = '0 50%';
+    play(ftrack, [{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(1)', opacity: 1 }], 80, 560, 'cubic-bezier(.3,0,.2,1)');
+    const FILL = 'cubic-bezier(.45,0,.25,1)';
+    midSteps.forEach((s) => {
+      play(s.card, [{ clipPath: 'inset(0 100% 0 0 round 1cqw)' }, { clipPath: 'inset(0 0% 0 0 round 1cqw)' }], s.t0, Math.max(40, s.t1 - s.t0 - 24), FILL);
+    });
+    steps.forEach((s) => {
+      play(s.card, [{ clipPath: 'inset(0 100% 0 0 round 1cqw)' }, { clipPath: 'inset(0 0% 0 0 round 1cqw)' }], s.t0, Math.max(40, s.t1 - s.t0 - 24), FILL);
+      // the done row folds into a by-hand bar: words go, each card becomes its colour
+      s.card.animate([{ backgroundColor: 'color-mix(in srgb, var(--k) 22%, var(--card))', opacity: 1 }, { backgroundColor: 'var(--k)', opacity: 1, offset: 0.3 }, { backgroundColor: 'var(--k)', opacity: 1, offset: 0.55 }, { backgroundColor: 'color-mix(in srgb, var(--ink) 9%, var(--card))', opacity: 1 }],
+        { delay: COMP + 40, duration: PEEL + 640 - COMP, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' });
+      play(s.slot, [{ opacity: 1 }, { opacity: 0 }], COMP, 200, OUT);
+    });
+    hand.lane && play(hand.lane, [{ opacity: 1 }, { opacity: 0 }], COMP, 200, OUT);
+    nights.forEach(({ n, m }, k) => {
+      const a = SEG[k][1];
+      play(n, [{ opacity: 0 }, { opacity: 1 }], a - 40, 220, OUT);
+      play(m, [{ opacity: 0 }, { opacity: 1 }], a - 20, 160, OUT);
+      play($('svg', m), [{ opacity: 0, transform: 'translateY(40%) scale(.5) rotate(-50deg)' }, { opacity: 1, transform: 'none' }], a + 10, 520, SPRING);
+    });
+    days.forEach(({ l }, d) => {
+      play($('b', l), [{ opacity: 0 }, { opacity: 1 }], d === 0 ? S - 80 : SEG[d][0] - 60, 200, OUT);
+      play($('b', l), [{ opacity: 1 }, { opacity: 0 }], SEG[d][1] + 40, 260, OUT);
+    });
+    play($('.val b', hand.tot), [{ transform: 'translateY(130%)' }, { transform: 'none' }], DONE - 30, 560, OUT);
+    mids.forEach((row) => play($('.val b', row.tot), [{ transform: 'translateY(130%)' }, { transform: 'none' }], SEG[0][1], 520, OUT));
+    [hand, ...mids].forEach((row) => {
+      play($('.val', row.tot), [{ color: 'var(--ink)' }, { color: 'var(--muted)' }], DIM, 700, OUT);
+      play($('.hi', row.tot), [{ opacity: 0 }, { opacity: 1 }], row === hand ? DONE - 140 : S - 120, 300, OUT);
+      $('.hi', row.tot).animate([{ opacity: 1 }, { opacity: 0 }], { delay: DIM, duration: 600, easing: OUT, fill: 'forwards' });
+    });
+    play($('.hi', fil.tot), [{ opacity: 0 }, { opacity: 1 }], SAY, 320, OUT);
+    // Fil's bar: it fills as each chip lands; then its check and its time.
+    play(pulse, [{ opacity: 0, transform: 'scale(1)' }, { opacity: 0.9, transform: 'scale(1.06)', offset: 0.1 }, { opacity: 0, transform: 'scale(1.9)' }], LANDED, 900, OUT);
+    play($('.bd', badge), [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], CHECK, 480, SPRING);
+    play($('path', badge), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], CHECK + 120, 340, OUT);
+    play($('.val b', fil.tot), [{ transform: 'translateY(130%)' }, { transform: 'none' }], SAY + 40, 560, OUT);
+    play(fil.tot, [{ opacity: 0 }, { opacity: 1 }], SAY, 300, OUT);
+    // the rest of Fil's track goes: the time it didn't take
+    ftrack.animate([{ opacity: 1 }, { opacity: 0 }], { delay: LANDED + 80, duration: 600, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' });
+    // By hand steps back (still legible); the camera eases toward Fil's bar.
+    const chipsO = steps.map((st) => st.chip.animate([{ opacity: 0 }, { opacity: 0, offset: 0.999 }, { opacity: 1 }], { duration: PEEL, fill: 'both' }));
+    cam.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.022)' }], { duration: 5000, easing: 'linear', fill: 'both' });
+    play(cursor, [{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], S - 100, DONE - S + 240, 'linear');
+
+    // ——— Layout-dependent animations, made once, keyed in fit() ———
+    const blank = (e, prop, v) => e.animate([{ [prop]: v }, { [prop]: v }], { duration: 5000, fill: 'both' });
+    const cursorMove = blank(cursor, 'transform', 'none');
+    const fbarA = blank(fbar, 'transform', 'scaleX(0)');
+    const ghostA = blank(ghost, 'transform', 'none'), ghostO = blank(ghost, 'opacity', '0');
+    const foldA = steps.map((st) => [blank(st.card, 'top', '0'), blank(st.card, 'height', '0')]);
+    const moonA = nights.map(({ m }) => blank(m, 'translate', '0 0')), totA = blank(hand.tot, 'translate', '0 0'), chartA = blank(chart, 'translate', '0 0');
+
+    const fit = () => {
+      const W = stage.getBoundingClientRect().width;
+      if (!(W > 0)) return;
+      const u = W / 100;
+      const X0 = 8.5, XR = 91.5;
+      const LH = N === 2 ? 9 : 6.4, FH = 3;
+      // Headline: as big as fits, each line on one line, clear of the rows.
+      { const cs = getComputedStyle(document.documentElement), fam = cs.getPropertyValue('--font-display').replace(/sans-serif/gi, '');
+        if (/serif/i.test(fam)) stage.style.setProperty('--display-track', '0em'); else stage.style.removeProperty('--display-track'); }
+      let fs = 6.4;
+      for (let k = 0; k < 40; k++) {
+        h.style.fontSize = fs + 'cqw';
+        if (lns.every((l) => l.offsetWidth <= h.clientWidth + 1)) break;
+        fs *= 0.96;
+      }
+      const hh = h.offsetHeight / u;
+      const chartH = 4.8 + (N === 2 ? LH : LH * (N - 1) + 2.2 * (N - 2)) + 5 + FH + 3.4 + 2.4;
+      const htop = Math.max(5.5, (56.25 - hh - chartH) / 2);
+      h.style.top = htop + 'cqw';
+      const hb = htop + hh;
+      const first = hb + 4.8;
+      const midTop = (k) => first + LH + 2.2 + (k - 1) * (LH + 2.2);
+      hand.top = first;
+      mids.forEach((r) => { r.top = midTop(r.k); });
+      const lastHand = N === 2 ? first + LH : midTop(N - 2) + LH;
+      fil.top = lastHand + 5;
+      const axisY = fil.top + FH + 3.4;
+      // The column on the right decides where the line of time ends.
+      const colW = Math.max(...R.filter((r) => !r.fil).map((r) => r.tot.offsetWidth / u));
+      const XEND = XR - colW - 6;
+      const NW = 5.2, WD = (XEND - X0 - 2 * NW) / 3, GAP = 0.5;
+      const segX = [0, 1, 2].map((d) => X0 + d * (WD + NW));
+      const xAt = (ms) => {
+        if (ms <= SEG[0][0]) return X0;
+        for (let d = 0; d < 3; d++) {
+          const [a, b] = SEG[d];
+          if (ms <= b) return segX[d] + WD * Math.max(0, (ms - a) / (b - a));
+          if (d < 2 && ms < SEG[d + 1][0]) return segX[d] + WD + NW * (ms - b) / (SEG[d + 1][0] - b);
+        }
+        return XEND;
+      };
+      R.forEach((row) => {
+        if (row.lane) Object.assign(row.lane.style, { left: X0 + 'cqw', width: XEND - X0 + 'cqw', top: row.top + LH / 2 + 'cqw' });
+        const cy = row.fil ? row.top + FH / 2 : row.top + LH / 2;
+        Object.assign(row.tot.style, { right: 100 - XR + 'cqw', top: cy + 'cqw' });
+      });
+      // Nights run through the by-hand rows only.
+      const nTop = hand.top - 1.2, nBot = lastHand + 1.2;
+      nights.forEach(({ n, m }, k) => {
+        const x = segX[k] + WD;
+        Object.assign(n.style, { left: x + 0.5 + 'cqw', width: NW - 1 + 'cqw', top: nTop + 'cqw', height: nBot - nTop + 'cqw' });
+        Object.assign(m.style, { left: x + NW / 2 + 'cqw', top: hand.top + LH / 2 + 'cqw' });
+      });
+      Object.assign(axis.style, { left: X0 + 'cqw', width: XEND - X0 + 'cqw', top: axisY + 'cqw' });
+      days.forEach(({ t, l }, d) => {
+        Object.assign(t.style, { left: segX[d] + 'cqw', top: axisY - 0.5 + 'cqw' });
+        Object.assign(l.style, { left: segX[d] + 0.8 + 'cqw', top: axisY + 1.6 + 'cqw' });
+      });
+      steps.forEach((s) => {
+        const cw = (WD - GAP * (s.cnt - 1)) / s.cnt;
+        s.x = segX[s.d] + s.j * (cw + GAP); s.w = cw;
+        const box = { left: s.x + 'cqw', top: hand.top + 'cqw', width: cw + 'cqw', height: LH + 'cqw' };
+        Object.assign(s.slot.style, box); Object.assign(s.card.style, box);
+        const tight = $('.nm', s.slot).scrollWidth / u + 2.7 > cw;
+        s.slot.classList.toggle('bare', tight); s.card.classList.toggle('bare', tight);
+      });
+      midSteps.forEach((s) => {
+        const cw = (WD - 0.3 * (nT - 1)) / nT;
+        const box = { left: X0 + s.i * (cw + 0.3) + 'cqw', top: s.row.top + 'cqw', width: cw + 'cqw', height: LH + 'cqw', paddingLeft: Math.max(0.2, cw / 2 - 0.36) + 'cqw' };
+        Object.assign(s.slot.style, box); Object.assign(s.card.style, box);
+      });
+      Object.assign(cursor.style, { top: hand.top - 1 + 'cqw', height: LH + 2 + 'cqw' });
+      // the cursor rides each card's fill (same easing) and drifts slower through the nights
+      const ck = [{ offset: 0, transform: `translateX(${f3(X0)}cqw)` }];
+      steps.forEach((st) => { const cwid = st.w; ck.push({ offset: T(st.t0), transform: `translateX(${f3(st.x)}cqw)`, easing: FILL }, { offset: T(Math.max(st.t0 + 40, st.t1 - 24)), transform: `translateX(${f3(st.x + cwid)}cqw)`, easing: 'cubic-bezier(.4,0,.6,1)' }); });
+      ck.push({ offset: 1, transform: `translateX(${f3(XEND)}cqw)` });
+      cursorMove.effect.setKeyframes(mono(ck));
+      // Fil's row: the track runs the three days; the bar is its first minutes.
+      const BW = 4.6;
+      Object.assign(ftrack.style, { left: X0 + 'cqw', width: XEND - X0 + 'cqw', top: fil.top + 'cqw', height: FH + 'cqw' });
+      Object.assign(fbar.style, { left: X0 + 'cqw', width: BW + 'cqw', top: fil.top + 'cqw', height: FH + 'cqw' });
+      Object.assign(pulse.style, { left: X0 - 0.4 + 'cqw', width: BW + 0.8 + 'cqw', top: fil.top - 0.4 + 'cqw', height: FH + 0.8 + 'cqw' });
+      Object.assign(badge.style, { left: X0 + BW + 2.2 + 'cqw', top: fil.top + FH / 2 + 'cqw' });
+      Object.assign(fil.tot.style, { left: X0 + BW + 4.6 + 'cqw', right: 'auto', top: fil.top + FH / 2 + 'cqw' });
+      Object.assign(glow.style, { left: X0 - 6 + 'cqw', width: BW + 16 + 'cqw', top: fil.top + FH / 2 - 6 + 'cqw', height: '12cqw' });
+      fbarA.effect.setKeyframes([{ transform: 'scaleX(0)' }, { transform: 'scaleX(0)' }]);
+      // The fold: the done row closes into a bar at its own foot (by hand, three days of it);
+      // then a copy of that bar drops onto Fil's track, holds a breath, and snaps shut into
+      // Fil's bar at the start of day one. By hand's bar stays, dimmed, for the comparison.
+      const barTop = hand.top + LH - FH, FOLD = 'cubic-bezier(.6,0,.2,1)';
+      steps.forEach((st, k) => {
+        const [tA, hA] = foldA[k];
+        tA.effect.setKeyframes(mono([{ offset: 0, top: hand.top + 'cqw' }, { offset: T(COMP + 60), top: hand.top + 'cqw', easing: FOLD }, { offset: T(COMP + 400), top: barTop + 'cqw' }, { offset: 1, top: barTop + 'cqw' }]));
+        hA.effect.setKeyframes(mono([{ offset: 0, height: LH + 'cqw' }, { offset: T(COMP + 60), height: LH + 'cqw', easing: FOLD }, { offset: T(COMP + 400), height: FH + 'cqw' }, { offset: 1, height: FH + 'cqw' }]));
+        Object.assign(st.chip.style, { left: st.x - X0 + 'cqw', top: 0, width: st.w + 'cqw', height: FH + 'cqw' });
+      });
+      const down = (LH - FH) / 2;
+      moonA.forEach((a) => a.effect.setKeyframes(mono([{ offset: 0, translate: '0 0' }, { offset: T(COMP + 60), translate: '0 0', easing: FOLD }, { offset: T(COMP + 400), translate: `0 ${f3(down)}cqw` }, { offset: 1, translate: `0 ${f3(down)}cqw` }])));
+      totA.effect.setKeyframes(mono([{ offset: 0, translate: '0 0' }, { offset: T(COMP + 60), translate: '0 0', easing: FOLD }, { offset: T(COMP + 400), translate: `0 ${f3(down)}cqw` }, { offset: 1, translate: `0 ${f3(down)}cqw` }]));
+      const up = (LH - FH) * 0.6;
+      chartA.effect.setKeyframes(mono([{ offset: 0, translate: '0 0' }, { offset: T(COMP + 60), translate: '0 0', easing: FOLD }, { offset: T(COMP + 460), translate: `0 ${f3(-up)}cqw` }, { offset: 1, translate: `0 ${f3(-up)}cqw` }]));
+      ghost.style.left = X0 + 'cqw'; ghost.style.top = barTop + 'cqw';
+      const span = XEND - X0, sx = BW / span, dy = fil.top - barTop;
+      const g = (x, y, a, b) => `translate(${f3(x)}cqw, ${f3(y)}cqw) scale(${f3(a)}, ${f3(b)})`;
+      ghostA.effect.setKeyframes(mono([
+        { offset: 0, transform: g(0, 0, 1, 1) }, { offset: T(PEEL), transform: g(0, 0, 1, 1), easing: 'cubic-bezier(.55,0,.8,.45)' },
+        { offset: T(PEEL + 280), transform: g(0, dy + FH * 0.08, 1, 0.84), easing: 'cubic-bezier(.3,0,.4,1)' },
+        { offset: T(PEEL + 400), transform: g(0.3, dy, 1.012, 1), easing: 'cubic-bezier(.75,0,.2,1)' },
+        { offset: T(PEEL + FLY - 80), transform: g(-0.2, dy, sx * 0.82, 1.04), easing: 'cubic-bezier(.3,0,.3,1)' },
+        { offset: T(PEEL + FLY), transform: g(0, dy, sx, 1) }, { offset: 1, transform: g(0, dy, sx, 1) },
+      ]));
+      ghostO.effect.setKeyframes([{ offset: 0, opacity: 1 }, { offset: 1, opacity: 1 }]);
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

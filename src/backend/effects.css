@@ -1,0 +1,89 @@
+/* Effects in an inspector (EffectsSection.jsx): Design's effect rows, each
+   with its sliders under it when it's open. */
+.fx-row {
+  border-radius: 6px;
+  transition: opacity 0.12s;
+}
+.fx-row .fz-eff-set {
+  cursor: grab;
+  touch-action: none;
+}
+.fx-row .fz-eff-kind .fx-val {
+  margin-left: auto;
+  padding-left: 6px;
+  font-size: 11px;
+  color: var(--fg-4);
+  font-variant-numeric: tabular-nums;
+}
+.fx-row .fz-eff-kind .fx-val + .i {
+  margin-left: 2px;
+}
+.fx-row.fx-dragging {
+  opacity: 0.45;
+}
+.fx-row.fx-drop-before {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+.fx-row.fx-drop-after {
+  box-shadow: 0 2px 0 var(--accent);
+}
+.fx-set {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--fz-h);
+  gap: 4px 6px;
+  padding: 2px 0 6px;
+}
+/* What the effect is, to make it another. */
+.fx-type {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  height: var(--fz-h);
+  padding: 0 8px 0 0;
+  font-size: 12px;
+  color: var(--fg-3);
+  text-align: left;
+  border-radius: 6px;
+}
+.fx-type b {
+  font-weight: 400;
+  color: var(--fg);
+}
+.fx-type .i {
+  width: 11px;
+  height: 11px;
+  color: var(--fg-4);
+}
+.fx-type:hover b {
+  color: var(--fg);
+}
+.fx-row .fz-eff-kind {
+  cursor: pointer;
+}
+.fx-row.off .fx-set {
+  opacity: 0.5;
+}
+.fz-label.fx-hint {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--fg-4);
+  white-space: normal;
+}
+/* Its sliders: each filled from its left, as the studio's are, with a
+   short name and value so the track has the room. */
+.fx-set .fx-slide {
+  grid-template-columns: 56px minmax(0, 1fr) 44px;
+  gap: 10px;
+}
+.fx-set .fx-slide > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The Edit tab's Effects (ImageTools.jsx): the picture, nothing to draw. */
+.lv-fx-frame {
+  cursor: default;
+}

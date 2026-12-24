@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.26 drop · 0.86 snap · 2.82 ting · 3.56 sparkle">
+<title>Cut together</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+    --hair: 0.09cqw;
+    /* Footage keeps its own light and dark in either mode (aliases, not new colours). */
+    --lo: var(--bg); --hi: var(--ink);
+  }
+  :root[data-mode="light"] .stage { --lo: var(--ink); --hi: var(--card); }
+  .stage::before {
+    content: ''; position: absolute; inset: 0;
+    background-image: radial-gradient(circle at center, color-mix(in srgb, var(--ink) 11%, transparent) 0.075cqw, transparent 0.1cqw);
+    background-size: 1.6cqw 1.6cqw; background-position: 0.8cqw 0.8cqw;
+  }
+  .src { display: none; }
+  .cam { position: absolute; inset: 0; transform-origin: 50% 46%; }
+
+  /* The editor's two lanes. */
+  .lane { position: absolute; border-radius: 1.2cqw; box-sizing: border-box;
+    background: color-mix(in srgb, var(--ink) 3%, var(--bg)); box-shadow: inset 0 0 0 var(--hair) var(--line); }
+  .wave { position: absolute; left: 0.6cqw; top: 0.55cqw; bottom: 0.55cqw; border-radius: 0.7cqw; overflow: hidden;
+    background: color-mix(in srgb, var(--c3) 12%, var(--card)); box-shadow: inset 0 0 0 var(--hair) color-mix(in srgb, var(--c3) 34%, transparent); }
+  .wave svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .wave .wv { position: absolute; top: 0; bottom: 0; right: 0.4cqw; left: 0; }
+  .wave .base path { fill: color-mix(in srgb, var(--c3) 62%, var(--ink)); opacity: 0.5; }
+  .wave .played path { fill: var(--accent); }
+  .wave .nm { position: absolute; left: 0.7cqw; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 0.45cqw;
+    padding: 0.36cqw 0.7cqw; border-radius: 0.45cqw; background: var(--card); box-shadow: inset 0 0 0 var(--hair) color-mix(in srgb, var(--c3) 34%, transparent); white-space: nowrap; z-index: 2;
+    font-family: var(--font-mono); font-size: 1.1cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+  .wave .nm .sdur { color: var(--muted); margin-left: 0.3cqw; }
+  .ed { position: absolute; inset: 0; }
+  .wave .nm i { width: 0.5cqw; height: 0.5cqw; border-radius: 50%; background: var(--c3); }
+
+  /* A clip: its name on a header bar, a still from its scene below. */
+  .clip { position: absolute; left: 0; top: 0; border-radius: 0.8cqw; overflow: hidden; --k: var(--c1);
+    background: color-mix(in srgb, var(--k) 38%, var(--lo));
+    box-shadow: inset 0 0 0 0.1cqw color-mix(in srgb, var(--k) 60%, transparent), 0 1.2cqw 2.4cqw -1cqw color-mix(in srgb, var(--bg) 70%, transparent); }
+    :root[data-mode="light"] .clip { background: color-mix(in srgb, var(--k) 22%, var(--card)); }
+  :root[data-mode="light"] .clip .lbl { color: var(--ink); }
+  :root[data-mode="light"] .clip { box-shadow: inset 0 0 0 0.1cqw color-mix(in srgb, var(--k) 60%, transparent), 0 1cqw 2cqw -1cqw color-mix(in srgb, var(--ink) 30%, transparent); }
+  .strip { position: absolute; left: 0.25cqw; right: 0.25cqw; top: 2.4cqw; bottom: 0.25cqw; border-radius: 0.2cqw 0.2cqw 0.6cqw 0.6cqw; overflow: hidden; container-type: size; }
+  .fr { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 55%; }
+  .fr i, .fr div, .fr svg { position: absolute; display: block; }
+  .clip .on { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 0.2cqw var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); opacity: 0; }
+  .clip .lbl { position: absolute; left: 0; right: 0; top: 0; height: 2.4cqw; box-sizing: border-box; display: flex; align-items: center; gap: 0.45cqw; padding: 0 0.65cqw;
+    font-family: var(--font-mono); font-size: 1.1cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--hi); white-space: nowrap; }
+  .clip .lbl span { overflow: hidden; text-overflow: ellipsis; }
+  .clip .lbl i { flex: none; width: 0.5cqw; height: 0.5cqw; border-radius: 50%; background: var(--k); }
+  .clip .lbl.hi { background: var(--accent); color: var(--accent-ink); opacity: 0; }
+  .clip .lbl.hi i { background: var(--accent-ink); }
+  .seam { position: absolute; width: 0.26cqw; margin-left: -0.13cqw; border-radius: 0.13cqw; background: var(--accent); opacity: 0; z-index: 30;
+    box-shadow: 0 0 1.2cqw color-mix(in srgb, var(--accent) 70%, transparent); }
+
+  /* The cut, once it's one film: an outline drawn behind the playhead. */
+  .film { position: absolute; box-sizing: border-box; border-radius: 1.05cqw; box-shadow: 0 0 0 0.16cqw var(--accent), 0 0 1.2cqw color-mix(in srgb, var(--accent) 16%, transparent); }
+  .sweep { position: absolute; overflow: hidden; border-radius: 0.8cqw; z-index: 31; pointer-events: none; }
+  .sweep i { position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--hi) 22%, transparent), transparent); transform: translateX(-30%); opacity: 0.9; }
+  :root[data-mode="light"] .wave { background: color-mix(in srgb, var(--c3) 16%, var(--card)); }
+  .fglow { position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0.2cqw var(--accent), 0 0 2.2cqw color-mix(in srgb, var(--accent) 20%, transparent); opacity: 0; }
+
+  .ph { position: absolute; left: 0; top: 0; width: 0.16cqw; margin-left: -0.08cqw; background: var(--accent); border-radius: 0.1cqw; z-index: 40; }
+  .ph::before { content: ''; position: absolute; left: 50%; top: -0.2cqw; width: 1.4cqw; height: 1.7cqw; margin-left: -0.7cqw;
+    border-radius: 0.3cqw 0.3cqw 0.55cqw 0.55cqw; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%); }
+
+  /* The cut's end: its length, then its export, which costs nothing. */
+  .chip { position: absolute; display: flex; align-items: center; gap: 0.7cqw; height: 4.6cqw; padding: 0 1.2cqw 0 0.9cqw; box-sizing: border-box; border-radius: 2.3cqw; white-space: nowrap;
+    background: var(--card); box-shadow: inset 0 0 0 var(--hair) color-mix(in srgb, var(--ink) 22%, transparent);
+    font-family: var(--font-mono); font-size: 1.65cqw; font-weight: 500; letter-spacing: 0.02em; color: var(--ink); transform-origin: 100% 50%; z-index: 45;
+    box-shadow: inset 0 0 0 0.16cqw var(--accent), 0 1cqw 2.4cqw -0.6cqw color-mix(in srgb, var(--bg) 80%, transparent); }
+  .chip .ring { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 0.16cqw var(--accent); opacity: 0; }
+  .chip .ico { position: relative; width: 2.1cqw; height: 2.1cqw; flex: none; }
+  .chip .ico svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .chip .play { fill: none; }
+  .chip .arc { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+  .chip .bd { fill: var(--accent); }
+  .chip .chk { fill: none; stroke: var(--accent-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .dur { position: absolute; transform: translateY(-50%); white-space: nowrap; font-family: var(--font-mono); font-size: 1.4cqw; font-weight: 500; letter-spacing: 0.04em; color: var(--muted); }
+  .chip .tx { position: relative; display: block; height: 1.3em; overflow: hidden; }
+  .chip .tx span { display: block; line-height: 1.3em; }
+  .chip .tx .b { position: absolute; left: 0; top: 0; }
+
+  .headline {
+    position: absolute; left: 50%; top: 0; margin: 0; width: 84cqw;
+    transform: translate(-50%, 0); text-align: center; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 7cqw; line-height: 1.04;
+  }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.3em -0.3em -0.3em -0.3em); }
+  .headline .wi { display: inline-block; }
+  .headline .ln { display: block; width: max-content; margin: 0 auto; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam">
+    <div class="ed">
+    <div class="lane v"></div>
+    <div class="lane s"><div class="wave"><div class="wv"><svg class="base" preserveAspectRatio="none"><path></path></svg><svg class="played" preserveAspectRatio="none"><path></path></svg></div><span class="nm"><i></i><span data-fil-text="sound" data-fil-label="Sound name">Score</span><span class="sdur" data-fil-text="duration" data-fil-label="Duration">0:45</span></span></div></div>
+    <div class="clips"></div>
+    <div class="film"><i class="fglow"></i></div>
+    <div class="sweep"><i></i></div>
+    <div class="chip"><span class="ico"><svg viewBox="0 0 20 20"><circle class="bd" cx="10" cy="10" r="9.2"/><path class="chk" d="M5.8 10.4 L8.8 13.2 L14.4 7.2" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"/></svg></span><span data-fil-text="cost" data-fil-label="Export cost">No cost</span></div>
+    <i class="ph"></i>
+    </div>
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Cut together, free.</h1>
+  </div>
+  <p class="src" data-fil-text="clips" data-fil-label="Clips">Hook · Problem · Turn · How · Proof · Close</p>
+</main>
+<script>
+  // Six stills hover over an empty track and drop in, gaps between them;
+  // one magnetic pull closes the gaps and the track tightens around the cut.
+  // The playhead runs it, a flash at every cut, each clip lighting as it
+  // plays and an outline drawn behind it until the cut is one film. At its
+  // end the length chip exports it: the ring fills, the check comes on and
+  // its length turns to what it cost, as the headline's last word lands.
+  // The playhead bows out, the film glows up, the camera eases in.
+  (() => {
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const OUT = 'cubic-bezier(.2,.8,.2,1)', MOVE = 'cubic-bezier(.65,0,.35,1)', SPRING = 'cubic-bezier(.3,1.35,.5,1)';
+    const play = (el, frames, delay, duration, easing = OUT) => el.animate(frames, { delay, duration, easing, fill: 'both' });
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const bez = (x1, y1, x2, y2) => (x) => {
+      let t = x;
+      for (let k = 0; k < 14; k++) {
+        const cx = 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t * t * (1 - t) + t ** 3 - x;
+        const dx = 3 * x1 * (1 - t) ** 2 + 6 * (x2 - x1) * t * (1 - t) + 3 * (1 - x2) * t * t;
+        if (Math.abs(cx) < 1e-7 || !dx) break;
+        t = Math.min(1, Math.max(0, t - cx / dx));
+      }
+      return 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3;
+    };
+    const T = (ms) => Math.min(1, Math.max(0, ms / 5000));
+    const mono = (kf) => { let o = 0; kf.forEach((k) => { k.offset = Math.max(o, Math.min(1, k.offset)); o = k.offset; }); return kf; };
+
+    const stage = $('.stage'), cam = $('.cam');
+    const names = $('[data-fil-text="clips"]').textContent.split(' · ').map((s) => s.trim()).filter(Boolean).slice(0, 8);
+    if (!names.length) names.push('');
+    const n = names.length;
+    const TONES = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
+
+    // Each clip's still, drawn in the brand: a frame from its scene.
+    const NODE = (x, y, w, h, dot) => `<i style="left:${x}cqh;top:${y}cqh;width:${w}cqh;height:${h}cqh;border-radius:3cqh;background:color-mix(in srgb, var(--lo) 91%, var(--hi));box-shadow:inset 0 0 0 0.7cqh color-mix(in srgb, var(--hi) 16%, transparent), 0 3cqh 6cqh -2cqh color-mix(in srgb, var(--lo) 80%, transparent)"></i>`
+      + `<i style="left:${x + 4}cqh;top:${y + 4.4}cqh;width:4.4cqh;height:4.4cqh;border-radius:50%;background:${dot}"></i>`
+      + `<i style="left:${x + 11}cqh;top:${y + 5}cqh;width:${w * 0.4}cqh;height:3cqh;border-radius:2cqh;background:color-mix(in srgb, var(--hi) 55%, transparent)"></i>`
+      + `<i style="left:${x + 4}cqh;top:${y + 13}cqh;width:${w - 8}cqh;height:${h - 17}cqh;border-radius:1.8cqh;background:color-mix(in srgb, ${dot} 34%, color-mix(in srgb, var(--lo) 91%, var(--hi)))"></i>`;
+    const LOOKS = [
+      // the hook: first light over the hills
+      () => `<i style="inset:0;background:linear-gradient(180deg, color-mix(in srgb, var(--c2) 42%, var(--lo)) 0%, color-mix(in srgb, var(--c1) 62%, var(--lo)) 70%)"></i>`
+        + `<i style="left:50%;top:56%;width:34cqh;height:34cqh;margin:-17cqh 0 0 -17cqh;border-radius:50%;background:radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c1) 40%, var(--hi)), color-mix(in srgb, var(--c1) 85%, var(--hi)) 70%);box-shadow:0 0 14cqh color-mix(in srgb, var(--c1) 60%, transparent)"></i>`
+        + `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="inset:0;width:100%;height:100%"><path d="M0 70 C 18 60, 30 64, 46 70 S 78 58, 100 66 L100 100 L0 100 Z" fill="color-mix(in srgb, var(--c2) 30%, var(--lo))"/><path d="M0 82 C 22 74, 40 80, 60 84 S 86 78, 100 80 L100 100 L0 100 Z" fill="color-mix(in srgb, var(--lo) 90%, var(--c2))"/></svg>`,
+      // the problem: too many windows open
+      () => `<i style="inset:0;background:linear-gradient(160deg, color-mix(in srgb, var(--k) 30%, color-mix(in srgb, var(--lo) 91%, var(--hi))), color-mix(in srgb, var(--k) 8%, color-mix(in srgb, var(--lo) 91%, var(--hi))))"></i>`
+        + [[-46, 26, -8], [-22, 12, 5], [-2, 36, -3], [-40, 54, 7]].map(([x, y, r], j) => `<i style="left:calc(50% + ${x}cqh);top:${y}%;width:52cqh;height:36cqh;border-radius:2.4cqh;transform:rotate(${r}deg);background:color-mix(in srgb, color-mix(in srgb, var(--lo) 91%, var(--hi)) ${84 - j * 7}%, var(--hi));box-shadow:0 2cqh 6cqh -2cqh color-mix(in srgb, var(--lo) 85%, transparent), inset 0 7cqh 0 color-mix(in srgb, var(--hi) 12%, transparent)"></i>`).join(''),
+      // the turn: a door of light in a dark room, someone in it
+      () => `<i style="inset:0;background:radial-gradient(90% 70% at 50% 40%, color-mix(in srgb, var(--k) 26%, var(--lo)), color-mix(in srgb, var(--lo) 92%, var(--k)))"></i>`
+        + `<i style="left:50%;top:14%;width:28cqh;height:56cqh;margin-left:-14cqh;border-radius:1cqh;background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 45%, var(--hi)), color-mix(in srgb, var(--accent) 80%, var(--hi)));box-shadow:0 0 16cqh color-mix(in srgb, var(--accent) 45%, transparent)"></i>`
+        + `<i style="left:0;right:0;top:70%;bottom:0;background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 40%, transparent), transparent 80%);clip-path:polygon(38% 0, 62% 0, 92% 100%, 8% 100%)"></i>`
+        + `<i style="left:50%;top:37%;width:6.4cqh;height:6.4cqh;margin-left:-3.2cqh;border-radius:50%;background:color-mix(in srgb, var(--lo) 92%, var(--k))"></i>`
+        + `<i style="left:50%;top:44%;width:11cqh;height:26cqh;margin-left:-5.5cqh;border-radius:5cqh 5cqh 1cqh 1cqh;background:color-mix(in srgb, var(--lo) 92%, var(--k))"></i>`,
+      // how: three nodes on one thread
+      () => `<i style="inset:0;background:color-mix(in srgb, var(--k) 12%, color-mix(in srgb, var(--lo) 91%, var(--hi)))"></i>`
+        + `<i style="inset:0;background-image:radial-gradient(circle, color-mix(in srgb, var(--hi) 22%, transparent) 0.6cqh, transparent 0.8cqh);background-size:9cqh 9cqh"></i>`
+        + `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="inset:0;width:100%;height:100%"><path d="M22 36 C 36 36, 32 66, 48 66 S 62 34, 78 34" fill="none" stroke="var(--accent)" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`
+        + `<div style="left:calc(50% - 44cqh);top:20cqh;width:0;height:0">${NODE(0, 0, 30, 34, 'var(--c1)')}</div>`
+        + `<div style="left:calc(50% - 15cqh);top:50cqh;width:0;height:0">${NODE(0, 0, 30, 34, 'var(--c2)')}</div>`
+        + `<div style="left:calc(50% + 16cqh);top:18cqh;width:0;height:0">${NODE(0, 0, 30, 34, 'var(--c3)')}</div>`,
+      // proof: a line that keeps rising
+      () => `<i style="inset:0;background:linear-gradient(180deg, color-mix(in srgb, var(--k) 12%, color-mix(in srgb, var(--lo) 91%, var(--hi))), color-mix(in srgb, var(--lo) 91%, var(--hi)))"></i>`
+        + `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="inset:0;width:100%;height:100%"><path d="M0 86 C 16 82, 24 74, 36 72 S 54 60, 64 50 S 82 30, 100 18 L100 100 L0 100 Z" fill="color-mix(in srgb, var(--k) 30%, transparent)"/><path d="M0 86 C 16 82, 24 74, 36 72 S 54 60, 64 50 S 82 30, 100 18" fill="none" stroke="color-mix(in srgb, var(--k) 80%, var(--hi))" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`
+        + `<i style="right:calc(10% - 3cqh);top:calc(26% - 3cqh);width:6cqh;height:6cqh;border-radius:50%;background:var(--hi);box-shadow:0 0 0 2.6cqh color-mix(in srgb, var(--hi) 18%, transparent)"></i>`,
+      // the close: the mark, lit, on its own
+      () => `<i style="inset:0;background:radial-gradient(70% 70% at 50% 46%, color-mix(in srgb, var(--k) 30%, color-mix(in srgb, var(--lo) 91%, var(--hi))), color-mix(in srgb, var(--lo) 70%, color-mix(in srgb, var(--lo) 91%, var(--hi))))"></i>`
+        + `<i style="left:50%;top:72%;width:44cqh;height:8cqh;margin-left:-22cqh;border-radius:50%;background:radial-gradient(closest-side, color-mix(in srgb, var(--lo) 70%, transparent), transparent)"></i>`
+        + `<svg viewBox="-10 -10 20 20" style="left:50%;top:46%;width:40cqh;height:40cqh;margin:-20cqh 0 0 -20cqh;overflow:visible"><path d="M0 -8.6 L7.4 -4.3 L0 0 L-7.4 -4.3 Z" fill="var(--c1)"/><path d="M-7.4 -4.3 L0 0 L0 8.6 L-7.4 4.3 Z" fill="var(--c2)"/><path d="M7.4 -4.3 L7.4 4.3 L0 8.6 L0 0 Z" fill="var(--c3)"/></svg>`,
+    ];
+
+    // The clips.
+    const wrap = $('.clips');
+    const clips = names.map((name, i) => {
+      const el = document.createElement('div');
+      el.className = 'clip';
+      el.style.setProperty('--k', TONES[i % 3]);
+      el.innerHTML = `<div class="strip"><div class="fr">${LOOKS[i % LOOKS.length]()}</div></div><i class="on"></i><span class="lbl"><i></i><span></span></span><span class="lbl hi"><i></i><span></span></span>`;
+      $$('.lbl span', el).forEach((sp) => { sp.textContent = name; });
+      wrap.append(el);
+      return { el, i, w: 0.8 + rnd() * 0.5, lift: 6.2 + rnd() * 2.2, rot: (rnd() - 0.5) * 5 };
+    });
+    const seams = clips.slice(1).map(() => { const s = document.createElement('i'); s.className = 'seam'; wrap.append(s); return s; });
+    const seamAnims = seams.map((s) => s.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 5000, fill: 'both' }));
+
+    // The score: it builds, hits, and tails off.
+    (() => {
+      const N = 260, top = [], bot = [];
+      for (let j = 0; j <= N; j++) {
+        const x = j / N;
+        const env = 0.16 + 0.84 * Math.min(1, Math.pow(x / 0.62, 1.6)) * (x > 0.8 ? Math.max(0.25, 1 - (x - 0.8) / 0.24) : 1) + (Math.abs(x - 0.62) < 0.012 ? 0.3 : 0);
+        const a = 3 + 44 * Math.min(1, env) * (0.55 + 0.45 * rnd()) * (0.75 + 0.25 * Math.sin(j * 0.6));
+        top.push(`${(x * 1000).toFixed(1)} ${(50 - a).toFixed(1)}`); bot.push(`${(x * 1000).toFixed(1)} ${(50 + a).toFixed(1)}`);
+      }
+      const d = 'M' + top.join(' L') + ' L' + bot.reverse().join(' L') + ' Z';
+      $$('.wave svg').forEach((sv) => { sv.setAttribute('viewBox', '0 0 1000 100'); $('path', sv).setAttribute('d', d); });
+    })();
+
+    // The headline: the words after its last comma (or its last word) wait for the export.
+    const h = $('.headline');
+    const words = h.textContent.trim().split(/\s+/).filter(Boolean);
+    let p0 = words.length - 1;
+    for (let j = words.length - 2; j >= 0; j--) if (/,$/.test(words[j])) { p0 = j + 1; break; }
+    if (words.length < 2) p0 = words.length;
+    h.textContent = '';
+    // Two lines, each centred on its own: what happens, then what it cost.
+    const lns = [document.createElement('span'), document.createElement('span')];
+    lns.forEach((l) => { l.className = 'ln'; h.append(l); });
+    const spans = words.map((w, i) => {
+      const o = document.createElement('span'), x = document.createElement('span');
+      o.className = 'w'; x.className = 'wi'; x.textContent = w; o.append(x);
+      const ln = lns[i >= p0 ? 1 : 0];
+      if (ln.childNodes.length) ln.append(' ');
+      ln.append(o);
+      return { o, x, pay: i >= p0 };
+    });
+
+    // ——— Timing (ms) ———
+    // The clips fly in from above the frame, straight into their places, one after another.
+    const DROP0 = -260, FALL = 520, DSTEP = Math.min(100, 560 / Math.max(1, n - 1));
+    const drops = clips.map((c) => DROP0 + c.i * DSTEP);
+    const lands = drops.map((t) => t + FALL);
+    const LANDED = Math.max(...lands);
+    const HL = 1460, WAVE0 = 820, WAVE1 = 1260, FLAT = 1500;
+    const PH0 = 1520, PH = 1240, PH_END = PH0 + PH, PH_EASE = [0.55, 0, 0.25, 1];
+    const DONE = PH_END + 50;
+    const PAY = DONE + 200;
+
+    // Layout-dependent animations, made once and keyed in fit().
+    const blank = (el, prop, v = 'none') => el.animate([{ [prop]: v }, { [prop]: v }], { duration: 5000, fill: 'both' });
+    const moves = clips.map((c) => blank(c.el, 'transform'));
+    const ons = clips.map((c) => blank($('.on', c.el), 'opacity', '0'));
+    const his = clips.map((c) => blank($('.lbl.hi', c.el), 'opacity', '0'));
+    const ph = $('.ph'), film = $('.film'), chip = $('.chip');
+    const lv = $('.lane.v'), ls = $('.lane.s');
+    const phMove = blank(ph, 'transform');
+    phMove.effect.updateTiming({ delay: PH0, duration: PH, easing: `cubic-bezier(${PH_EASE})` });
+    const filmDraw = blank(film, 'clipPath', 'inset(0 100% 0 0)');
+    const played = $('.wave .played');
+    const playedA = blank(played, 'clipPath', 'inset(0 100% 0 0)');
+    const blinks = clips.map((c) => blank($('.strip', c.el), 'filter', 'brightness(1)'));
+    const rises = spans.map(({ x }) => blank(x, 'transform'));
+    const edA = blank($('.ed'), 'transform');
+    const f3 = (v) => +v.toFixed(3);
+
+    // Fixed animations.
+    // The score is laid in under the cut, then the playhead arrives.
+    $('.wave .base').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { delay: WAVE0, duration: WAVE1 - WAVE0, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+    play($('.wave .nm'), [{ opacity: 0, transform: 'translate(-0.6cqw, -50%)' }, { opacity: 1, transform: 'translate(0, -50%)' }], WAVE0 - 120, 360, OUT);
+    play($('.wave'), [{ opacity: 0 }, { opacity: 1 }], WAVE0 - 140, 260, OUT);
+    play(ph, [{ opacity: 0, clipPath: 'inset(0 -1cqw 100% -1cqw)' }, { opacity: 1, clipPath: 'inset(0 -1cqw 0 -1cqw)' }], PH0 - 260, 300, OUT);
+    ph.animate([{ opacity: 1 }, { opacity: 0 }], { delay: DONE + 120, duration: 420, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' });
+    // As the playhead reaches the end, the cut is exported: a badge pops onto its corner with what it cost.
+    play(chip, [{ opacity: 0, transform: 'translateY(-1.6cqw) scale(.4)' }, { opacity: 1, transform: 'none' }], DONE - 20, 560, SPRING);
+    $('.bd', chip).style.transformOrigin = '10px 10px';
+    play($('.bd', chip), [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], DONE + 40, 420, SPRING);
+    play($('.chk', chip), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], DONE + 150, 320, OUT);
+    // Then the clips step back so the line is the last thing said.
+    // Then one light sweep across the finished cut.
+    play($('.sweep i'), [{ transform: 'translateX(0)' }, { transform: 'translateX(360%)' }], DONE + 700, 1100, 'cubic-bezier(.45,0,.4,1)');
+    // Slow life: the stills drift as footage does; the film glows up; one slow push-in.
+    $$('.clip .fr').forEach((f, j) => play(f, [{ transform: 'scale(1.02)' }, { transform: `scale(1.12) translateX(${j % 2 ? -2 : 2}%)` }], 0, 5000, 'linear'));
+    play($('.fglow'), [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 0.35 }], DONE, 4900 - DONE, 'cubic-bezier(.45,0,.55,1)');
+    cam.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.055)' }], { duration: 5000, easing: 'linear', fill: 'both' });
+
+    const fit = () => {
+      const W = stage.getBoundingClientRect().width;
+      if (!(W > 0)) return;
+      const u = W / 100;
+      const PAD = 0.7, GAP = 0.4, CUT = 68;
+      // Headline: each line on one line, as big as fits.
+      let fs = 7;
+      for (let k = 0; k < 40; k++) {
+        h.style.fontSize = fs + 'cqw';
+        if (lns.every((l) => l.scrollWidth <= Math.min(h.clientWidth, 0.78 * 69.4 * u) + 1)) break;
+        fs *= 0.96;
+      }
+      const hh = h.offsetHeight / u;
+      // The chip shows its length, then its cost: as wide as the wider.
+      // The group, centred on the headline's axis: the chip over the lanes' end, the lanes, the headline.
+      const laneF = CUT + 2 * PAD;
+      const LX = 50 - laneF / 2, x0 = LX + PAD;
+      const CHH = 0, CG = 0, PG = 1.4, PH2 = 4.6, VH = 12.4, CH = VH - 2 * PAD, SH = 5.4, G1 = 1.2, G2 = PG + PH2 + 2.6;
+      const groupH = CHH + CG + VH + G1 + SH + G2 + hh;
+      const top = (56.25 - groupH) / 2;
+      const VT = top + CHH + CG, ST = VT + VH + G1;
+      h.style.top = ST + SH + G2 + 'cqw';
+      Object.assign(lv.style, { left: LX + 'cqw', width: laneF + 'cqw', top: VT + 'cqw', height: VH + 'cqw' });
+      Object.assign(ls.style, { left: LX + 'cqw', width: laneF + 'cqw', top: ST + 'cqw', height: SH + 'cqw' });
+      // Clips: their share of the cut.
+      const sum = clips.reduce((a, c) => a + c.w, 0);
+      const room = CUT - GAP * (n - 1);
+      let x = x0;
+      clips.forEach((c) => { c.fw = (c.w / sum) * room; c.fx = x; x += c.fw + GAP; });
+      const cutEnd = x - GAP;
+      Object.assign(chip.style, { right: (100 - (cutEnd + 0.9)) + 'cqw', left: 'auto', top: ST + SH + PG + 'cqw' });
+      Object.assign($('.sweep').style, { left: x0 + 'cqw', top: VT + PAD + 'cqw', width: cutEnd - x0 + 'cqw', height: CH + 'cqw' });
+      Object.assign($('.wave').style, { left: PAD + 'cqw', width: (cutEnd - x0) + 'cqw' });
+      const nmW = $('.wave .nm').offsetWidth / u, wvL = nmW + 1.1;
+      $('.wave .wv').style.left = wvL + 'cqw';
+      const sx = x0 + wvL, ex = cutEnd - 0.4;
+      // The outline is drawn exactly as far as the playhead has gone (its glow never cut).
+      const fW = cutEnd - x0 + 0.7;
+      Object.assign(film.style, { left: x0 - 0.35 + 'cqw', top: VT + PAD - 0.35 + 'cqw', width: fW + 'cqw', height: CH + 0.7 + 'cqw' });
+      const ci = (r) => `inset(-9cqw ${r.toFixed(3)}cqw -9cqw -9cqw)`;
+      filmDraw.effect.setKeyframes([
+        { offset: 0, clipPath: ci(fW + 9.5) }, { offset: T(PH0 - 1), clipPath: ci(fW + 9.5) },
+        { offset: T(PH0), clipPath: ci(fW - 0.35), easing: `cubic-bezier(${PH_EASE})` },
+        { offset: T(PH_END), clipPath: ci(0.35), easing: OUT }, { offset: T(PH_END + 260), clipPath: ci(-9) }, { offset: 1, clipPath: ci(-9) },
+      ]);
+      const tr = (px, py, r = 0, sy = 1) => `translate(${px.toFixed(3)}cqw, ${py.toFixed(3)}cqw)` + (r ? ` rotate(${r.toFixed(2)}deg)` : '') + (sy !== 1 ? ` scale(${(2 - sy).toFixed(3)}, ${sy.toFixed(3)})` : '');
+      const above = -7;
+      clips.forEach((c, i) => {
+        Object.assign(c.el.style, { width: c.fw + 'cqw', height: CH + 'cqw', top: VT + PAD + 'cqw', transformOrigin: '50% 100%' });
+        const t0 = drops[i], land = lands[i];
+        const fallE = bez(0.5, 0, 0.75, 0.35), p0 = t0 < 0 ? fallE(-t0 / FALL) : 0;
+        moves[i].effect.setKeyframes(mono([
+          { offset: 0, transform: tr(c.fx, above * (1 - p0), c.rot * 2 * (1 - p0)) },
+          ...(t0 > 0 ? [{ offset: T(t0), transform: tr(c.fx, above, c.rot * 2), easing: 'cubic-bezier(.5,0,.75,.35)' }] : [{ offset: 0, transform: tr(c.fx, above * (1 - p0), c.rot * 2 * (1 - p0)), easing: 'cubic-bezier(.3,.5,.7,1)' }]),
+          { offset: T(land), transform: tr(c.fx, 0, 0, 0.94), easing: 'cubic-bezier(.2,.7,.3,1)' },
+          { offset: T(land + 110), transform: tr(c.fx, -0.6, 0, 1.01), easing: 'cubic-bezier(.6,0,.6,1)' },
+          { offset: T(land + 230), transform: tr(c.fx, 0) },
+          { offset: 1, transform: tr(c.fx, 0) },
+        ]));
+      });
+      // The playhead runs the cut; each clip lights while it plays.
+      Object.assign(ph.style, { left: x0 + 'cqw', top: VT - 1.4 + 'cqw', height: ST + SH - VT + 1.4 - 0.5 + 'cqw' });
+      // the line breaks where it crosses the clips' name bars
+      { const g0 = 1.4 + PAD - 0.1, g1 = 1.4 + PAD + 2.5; ph.style.background = `linear-gradient(180deg, var(--accent) 0 ${f3(g0)}cqw, transparent ${f3(g0)}cqw ${f3(g1)}cqw, var(--accent) ${f3(g1)}cqw)`; }
+      phMove.effect.setKeyframes([{ transform: 'translateX(0)' }, { transform: `translateX(${(cutEnd - x0).toFixed(3)}cqw)` }]);
+      const pe = bez(...PH_EASE);
+      const pass = (xx) => { const fr = (xx - x0) / (cutEnd - x0); let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (pe(m) < fr) lo = m; else hi = m; } return PH0 + lo * PH; };
+      const pk = [{ offset: 0, clipPath: 'inset(0 100% 0 0)' }];
+      for (let k = 0; k <= 40; k++) {
+        const t = PH0 + PH * k / 40, px = x0 + (cutEnd - x0) * pe(k / 40);
+        const r = Math.max(0, Math.min(100, (ex - px) / (ex - sx) * 100));
+        pk.push({ offset: T(t), clipPath: `inset(0 ${r.toFixed(2)}% 0 0)` });
+      }
+      pk.push({ offset: 1, clipPath: 'inset(0 0% 0 0)' });
+      playedA.effect.setKeyframes(mono(pk));
+      clips.forEach((c, i) => {
+        const a = pass(c.fx + 0.05), b = i === n - 1 ? PH_END : pass(c.fx + c.fw + GAP / 2);
+        blinks[i].effect.setKeyframes(mono([{ offset: 0, filter: 'brightness(1)' }, { offset: T(a - 10), filter: 'brightness(1)' }, { offset: T(a + 20), filter: 'brightness(1.45)' }, { offset: T(a + 240), filter: 'brightness(1)' }, { offset: 1, filter: 'brightness(1)' }]));
+        const fade = Math.min(35, (b - a) / 3);
+        const lit = mono([{ offset: 0, opacity: 0 }, { offset: T(a - fade), opacity: 0 }, { offset: T(a + fade), opacity: 1 }, { offset: T(b), opacity: 1 }, { offset: T(b + 60), opacity: 0 }, { offset: 1, opacity: 0 }]);
+        ons[i].effect.setKeyframes(lit);
+        his[i].effect.setKeyframes(lit.map((k) => ({ ...k })));
+      });
+      // Where two clips meet, a spark, as the second lands.
+      seams.forEach((s, j) => {
+        const c = clips[j + 1];
+        Object.assign(s.style, { left: c.fx - GAP / 2 + 'cqw', top: VT + PAD - 1 + 'cqw', height: CH + 2 + 'cqw' });
+        const t = Math.max(lands[j], lands[j + 1]);
+        seamAnims[j].effect.setKeyframes(mono([{ offset: 0, opacity: 0, transform: 'scaleY(.4)' }, { offset: T(t - 20), opacity: 0, transform: 'scaleY(.4)' }, { offset: T(t + 50), opacity: 1, transform: 'scaleY(1)' }, { offset: T(t + 360), opacity: 0, transform: 'scaleY(1)' }, { offset: 1, opacity: 0, transform: 'scaleY(1)' }]));
+      });
+      // The headline: line one as the clips settle; "free." with the export.
+      let b2 = 0;
+      spans.forEach((s, i) => {
+        const t0 = s.pay ? PAY + b2++ * 70 : HL + i * 70;
+        rises[i].effect.setKeyframes([{ offset: 0, transform: 'translateY(160%)' }, { offset: T(t0), transform: 'translateY(160%)', easing: OUT }, { offset: T(t0 + 600), transform: 'none' }, { offset: 1, transform: 'none' }]);
+      });
+      // The editor starts centred in the frame and rises to make room for the headline.
+      const dy = (G2 + hh) / 2;
+      $('.ed').style.transformOrigin = `50% ${f3(ST + SH)}cqw`;
+      edA.effect.setKeyframes([{ offset: 0, transform: 'perspective(110cqw) rotateX(20deg) scale(.95)', easing: 'cubic-bezier(.3,0,.25,1)' }, { offset: T(FLAT), transform: 'perspective(110cqw) rotateX(0deg) scale(1)' }, { offset: 1, transform: 'perspective(110cqw) rotateX(0deg) scale(1)' }]);
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,2255 @@
+/* Recording in the video editor (Recorder.jsx, record.js): the recorder
+   over the editor, a placeholder's face on the timeline, and its Record
+   button on the frame. */
+
+.ve-rec-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: color-mix(in srgb, #000 46%, transparent);
+  backdrop-filter: blur(2px);
+}
+/* Opened from the canvas over the video editor (a clip recorded again on
+   your phone, rerecord.js): over it. */
+.ve-rec-scrim.ve-rec-over {
+  z-index: 90;
+}
+/* While a take's got ready or recorded over the editor (recBusy.js), the
+   canvas under the editor isn't drawn: through the editor's 94% and the
+   recorder's black it was about 3% of what shows, blurred twice, yet the
+   page painted all of it again every frame (9,000 elements on a long-form
+   canvas), and the editor's blur, with nothing left to blur, is off. */
+html.fil-rec-editor .lv-board {
+  visibility: hidden;
+}
+html.fil-rec-editor .scrim.lv-editor {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ve-rec {
+  --fz-h: 28px;
+  width: min(760px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--surface);
+  outline: var(--hair) solid var(--line-2);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
+}
+.ve-rec-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 8px 0 16px;
+  font-size: 13px;
+}
+/* A long stretch recorded a part at a time (RecordAgain.jsx PartsBar):
+   how many are recorded, its parts in a few rows that scroll (a whole
+   video's 59 leave the camera its room), how long they are, and the part's
+   takes to choose from. */
+.ve-rec-parts {
+  display: grid;
+  gap: 8px;
+  padding: 0 16px 10px;
+}
+.ve-rec-parts-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ve-rec-parts-row .sp {
+  flex: 1;
+}
+.ve-rec-done {
+  display: grid;
+  gap: 5px;
+  min-width: 150px;
+  font-size: 12px;
+}
+.ve-rec-done b {
+  font-weight: 500;
+  color: var(--fg);
+}
+.ve-rec-done i {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--fg) calc(var(--p) * 100%),
+    var(--line) 0
+  );
+}
+.ve-rec-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ve-rec-next .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-rec-next:hover {
+  background: var(--surface-2);
+}
+.ve-rec-next:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+/* Parts in one line: how many are recorded, a stepper for the one being
+   recorded, its takes, and every part as a thin strip under it (recorded,
+   this one, to record), the list of them folded under All parts. */
+.ve-rec-done {
+  min-width: 120px;
+}
+.ve-rec-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 2px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12px;
+}
+.ve-rec-step .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.ve-rec-step .icon-btn .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-rec-step b {
+  padding: 0 4px 0 6px;
+  font-weight: 500;
+  color: var(--fg);
+}
+.ve-rec-step small {
+  padding-right: 6px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.ve-rec-parts-row .ve-rec-takes {
+  display: inline-flex;
+}
+.ve-rec-parts-row > .icon-btn.on {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+.ve-rec-strip {
+  display: flex;
+  gap: 1px;
+  height: 6px;
+}
+.ve-rec-strip button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: var(--surface-3);
+  cursor: pointer;
+}
+.ve-rec-strip button.is-done {
+  background: color-mix(in srgb, var(--fg) 55%, transparent);
+}
+.ve-rec-strip button.on {
+  margin: -2px 0;
+  background: var(--fg);
+}
+.ve-rec-strip button:disabled {
+  cursor: default;
+}
+.ve-rec-part-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+  /* Two rows and a half: the half says there are more. */
+  max-height: 113px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.ve-rec-part {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-2);
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ve-rec-part b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  color: var(--fg-2);
+}
+.ve-rec-part b .i {
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+}
+.ve-rec-part small {
+  color: var(--fg-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+/* Recorded: its take in, a quiet fill. */
+.ve-rec-part.is-done {
+  border-color: transparent;
+  background: var(--surface-2);
+}
+.ve-rec-part.is-done b {
+  color: var(--fg);
+}
+.ve-rec-part.on {
+  border-color: var(--fg-2);
+  background: var(--surface-2);
+}
+.ve-rec-part.on b {
+  color: var(--fg);
+}
+.ve-rec-part:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.ve-rec-takes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ve-rec-takes button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ve-rec-takes button small {
+  color: var(--fg-3);
+}
+.ve-rec-takes button.on {
+  border-color: transparent;
+  background: var(--fg);
+  color: var(--bg);
+}
+.ve-rec-takes button.on small {
+  color: inherit;
+  opacity: 0.7;
+}
+.ve-rec-h > .i {
+  width: 16px;
+  height: 16px;
+  color: var(--fg-2);
+}
+.ve-rec-h b {
+  font-weight: 600;
+}
+.ve-rec-for {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-3);
+}
+
+/* What the camera sees: mirrored, as a camera app shows it. */
+.ve-rec-view {
+  container: rec-view / inline-size;
+  position: relative;
+  margin: 0 12px;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0b0c0f;
+  isolation: isolate;
+}
+.ve-rec-live,
+.ve-rec-take {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #0b0c0f;
+}
+.ve-rec-live {
+  transform: scaleX(-1);
+}
+.ve-rec-live.off {
+  visibility: hidden;
+}
+/* The picture with its look, over the <video> (CamLook.jsx). */
+.ve-rec-looked {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.ve-rec-looked.is-mirror {
+  transform: scaleX(-1);
+}
+.ve-rec-looked.off {
+  visibility: hidden;
+}
+/* Cut out with nothing behind them yet: nothing shows there. */
+.ve-rec-looked.is-open {
+  background: repeating-conic-gradient(#1b1d22 0 25%, #121317 0 50%) 0 0 / 18px
+    18px;
+}
+/* Its controls, on the picture whatever the theme: at its edge, away from
+   the face, and gone during a take. */
+.ve-look-open {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(14, 15, 18, 0.55);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity 0.14s;
+}
+.ve-look-open .i {
+  width: 15px;
+  height: 15px;
+}
+.ve-look-open:hover {
+  opacity: 1;
+}
+.ve-look-open.off {
+  visibility: hidden;
+  opacity: 0;
+}
+/* A look is on. */
+.ve-look-open.on::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+}
+.ve-look {
+  --fg: #f5f5f6;
+  --fg-3: rgba(255, 255, 255, 0.58);
+  --line: rgba(255, 255, 255, 0.1);
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  width: 244px;
+  max-height: calc(100% - 20px);
+  border-radius: 12px;
+  background: rgba(14, 15, 18, 0.84);
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 10px 28px rgba(0, 0, 0, 0.36);
+  color: var(--fg);
+  font-size: 12px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(6px);
+  transition:
+    opacity 0.14s,
+    transform 0.14s,
+    visibility 0s linear 0.14s;
+}
+.ve-look.on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.14s,
+    transform 0.14s;
+}
+.has-player .ve-look {
+  max-height: calc(100% - 76px);
+}
+.ve-look-h,
+.ve-look-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.ve-look-h {
+  padding: 7px 7px 4px 7px;
+}
+.ve-look-foot {
+  padding: 3px 7px 7px;
+  border-top: 1px solid var(--line);
+}
+.ve-look-h .sp,
+.ve-look-foot .sp {
+  flex: 1;
+}
+.ve-look-tabs {
+  display: flex;
+  gap: 2px;
+}
+.ve-look-tabs button {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-3);
+  font: inherit;
+  cursor: pointer;
+}
+.ve-look-tabs button:hover {
+  color: var(--fg);
+}
+.ve-look-tabs button[aria-selected='true'] {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--fg);
+}
+.ve-look-btn {
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-3);
+  font: inherit;
+  cursor: pointer;
+}
+.ve-look-btn:hover:not(:disabled),
+.ve-look-btn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--fg);
+}
+.ve-look-btn:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.ve-look-btn.is-all {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--fg);
+}
+.ve-look-btn.is-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+}
+.ve-look-btn.is-x .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-look-body {
+  overflow-y: auto;
+  padding: 0 12px 10px;
+  scrollbar-width: thin;
+}
+.ve-look-sec + .ve-look-sec {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+.ve-look-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.ve-look-row > span {
+  font-size: 11.5px;
+  color: var(--fg-3);
+  user-select: none;
+}
+.ve-look-row.on > span {
+  color: var(--fg);
+}
+.ve-look-row output {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--fg-3);
+}
+.ve-look-row.on output {
+  color: var(--fg);
+}
+/* From its middle, where it's nothing done. */
+.ve-look-row input[type='range'] {
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.ve-look-row input[type='range']::-webkit-slider-runnable-track {
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.18) var(--a),
+    #fff var(--a),
+    #fff var(--b),
+    rgba(255, 255, 255, 0.18) var(--b)
+  );
+}
+.ve-look-row input[type='range']::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  background: #fff;
+}
+.ve-look-row input[type='range']::-moz-range-track {
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.18) var(--a),
+    #fff var(--a),
+    #fff var(--b),
+    rgba(255, 255, 255, 0.18) var(--b)
+  );
+}
+.ve-look-row input[type='range']::-moz-range-progress {
+  background: transparent;
+}
+.ve-look-row input[type='range']::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  background: #fff;
+}
+.ve-look-seg {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 2px;
+  margin: 2px 0 8px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.ve-look-seg button {
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-3);
+  font: inherit;
+  cursor: pointer;
+}
+.ve-look-seg button:hover {
+  color: var(--fg);
+}
+.ve-look-seg button.on {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--fg);
+}
+/* A filter, a shader: the camera through each. */
+.ve-look-sub {
+  display: block;
+  margin: 2px 0 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fg-3);
+}
+.ve-look-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 6px;
+  margin-bottom: 6px;
+}
+.ve-look-tile {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-3);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.ve-look-tile canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 120 / 68;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.ve-look-tile canvas.is-mirror {
+  transform: scaleX(-1);
+}
+.ve-look-tile span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ve-look-tile:hover,
+.ve-look-tile.on {
+  color: var(--fg);
+}
+.ve-look-tile.on canvas {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+/* What's behind someone cut out: nothing of its own, colours, pictures. */
+.ve-look-backs {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 6px;
+  margin-top: 2px;
+}
+.ve-look-back {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+  color: var(--fg-3);
+  cursor: pointer;
+}
+.ve-look-back img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ve-look-back.is-none {
+  background: repeating-conic-gradient(
+      color-mix(in srgb, currentColor 40%, transparent) 0 25%,
+      transparent 0 50%
+    )
+    0 0 / 10px 10px;
+}
+.ve-look-back.is-add {
+  display: grid;
+  place-items: center;
+}
+.ve-look-back.is-add .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-look-back.is-add .spin {
+  width: 12px;
+  height: 12px;
+}
+.ve-look-back.on {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+.ve-look-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--fg-3);
+}
+.ve-look-note.is-warn {
+  color: #ffb4a8;
+}
+.ve-look-wait {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ve-look-wait .spin {
+  width: 12px;
+  height: 12px;
+}
+:where(html[data-tabbing]) .ve-look-open:focus-visible,
+:where(html[data-tabbing]) .ve-look-btn:focus-visible,
+:where(html[data-tabbing]) .ve-look-tabs button:focus-visible,
+:where(html[data-tabbing]) .ve-look-seg button:focus-visible,
+:where(html[data-tabbing]) .ve-look-back:focus-visible,
+:where(html[data-tabbing]) .ve-look-tile:focus-visible,
+:where(html[data-tabbing]) .ve-look-row input[type='range']:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+/* Over a screen recording's take, at the far side from its camera. */
+.rn-take-stage .ve-look {
+  right: auto;
+  left: 10px;
+  background: #121317;
+}
+/* A small picture (a phone): held open, along its width. */
+@container rec-view (max-width: 480px) {
+  .ve-look {
+    left: 10px;
+    width: auto;
+  }
+}
+/* The circle or box the camera shows in: what's outside it dimmed. */
+.ve-rec-guide {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.s-circle .ve-rec-guide::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: calc(var(--d, 1) * 100%);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  outline: 1.5px solid rgba(255, 255, 255, 0.5);
+  outline-offset: -1.5px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45);
+}
+.s-round .ve-rec-guide::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  outline: 1.5px solid rgba(255, 255, 255, 0.35);
+  outline-offset: -1.5px;
+}
+
+/* The take said again, muted in the corner as it's recorded again, in step
+   (Recorder.jsx Original). */
+.ve-rec-orig {
+  position: absolute;
+  z-index: 2;
+  right: 12px;
+  bottom: 14px;
+  width: 26%;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+  box-shadow:
+    0 6px 24px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+.ve-rec-orig.off {
+  visibility: hidden;
+}
+.ve-rec-orig video {
+  display: block;
+  width: 100%;
+  max-height: 28cqi;
+  object-fit: contain;
+}
+.ve-rec-orig small {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.ve-rec-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  border: 0;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+}
+span.ve-rec-count {
+  cursor: default;
+}
+.ve-rec-count b {
+  font-size: 104px;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  animation: ve-rec-tick 1s ease-out both;
+}
+.ve-rec-count small {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+}
+@keyframes ve-rec-tick {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.2;
+    transform: scale(0.92);
+  }
+}
+.ve-rec-on {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px 0 10px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+}
+/* Past the original's length (a clip recorded again): said, in amber. */
+.ve-rec-on.is-late {
+  background: color-mix(in srgb, #f5a524 88%, #000);
+  color: #1a1206;
+}
+.ve-rec-prog.is-late::after {
+  background: #f5a524;
+}
+/* Paused (P): what's recorded so far held, a pause's bars for its dot. */
+.ve-rec-on.is-paused i {
+  width: 8px;
+  height: 9px;
+  border-radius: 0;
+  background: linear-gradient(
+    90deg,
+    currentColor 0 3px,
+    transparent 3px 5px,
+    currentColor 5px 8px
+  );
+  animation: none;
+}
+/* Recording, its pause beside the stop (P), in room kept on both sides
+   so the stop stays in the middle and nothing moves as a take starts. */
+.ve-rec-mid {
+  position: relative;
+  display: grid;
+  padding: 0 36px;
+}
+.ve-rec-pause {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+/* The teleprompter's Learn, a part at a time: the button says it (P) and
+   pauses it, a pause's bars while it records. */
+.ve-rec-btn.is-pause i {
+  inset: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.ve-rec-btn.is-pause i::before,
+.ve-rec-btn.is-pause i::after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  width: 6px;
+  border-radius: 2px;
+  background: #ff453a;
+}
+.ve-rec-btn.is-pause i::before {
+  left: 17px;
+}
+.ve-rec-btn.is-pause i::after {
+  right: 17px;
+}
+.ve-rec-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.ve-rec-keys > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ve-rec-keys .sp {
+  flex: 1;
+}
+.ve-rec-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font: 500 11px/1 var(--f-ui);
+  color: var(--fg-2);
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 var(--hair) var(--line-3);
+}
+.ve-rec-takes button .i {
+  width: 12px;
+  height: 12px;
+  align-self: center;
+  fill: currentColor;
+}
+/* The header: the part being recorded, then what it's of. */
+.ve-rec-now {
+  font-weight: 500;
+  color: var(--fg);
+  white-space: nowrap;
+}
+/* The options: the camera's shape and Setup, what Setup has set said
+   under them. */
+.ve-rec-bar .ve-rec-opts {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: end;
+  align-items: center;
+  gap: 4px 6px;
+}
+.ve-rec-shape {
+  width: auto;
+}
+.ve-rec-setup {
+  display: contents;
+}
+.ve-rec-setup .btn.on {
+  background: var(--surface-3);
+}
+.ve-rec-sum {
+  grid-column: 1 / -1;
+  justify-self: end;
+  font-size: 11.5px;
+  color: var(--fg-3);
+  text-align: right;
+}
+.ve-rec-pop {
+  position: fixed;
+  z-index: 200;
+  display: grid;
+  gap: 4px;
+  width: 248px;
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  outline: var(--hair) solid var(--line-2);
+  box-shadow: var(--pop-shadow);
+}
+.ve-rec-pop-h {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-3);
+}
+.ve-rec-pop .fz-seg {
+  --fz-h: 28px;
+  margin-bottom: 4px;
+}
+.ve-rec-pop .fz-check {
+  height: 28px;
+}
+.ve-rec-pop .rn-clean-voice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* A take recorded again, on review (TakeTrim.jsx): the take a little
+   smaller, its sound with the original's stretch over it, the part that
+   goes in between its ends, what's ticked and its buttons under it. */
+.ve-rec.is-trim .ve-rec-view {
+  aspect-ratio: auto;
+  height: clamp(180px, 34vh, 414px);
+}
+.ve-trim {
+  margin: 10px 12px 12px;
+  padding: 10px 12px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.ve-trim-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.ve-trim-h .ve-play {
+  width: 28px;
+  height: 28px;
+}
+.ve-trim-h b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ve-trim-h .sp {
+  flex: 1;
+}
+.ve-trim-reset {
+  margin-right: 2px;
+}
+.ve-trim-fit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--ok);
+}
+.ve-trim-fit .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.ve-trim-h > b {
+  white-space: nowrap;
+}
+.ve-trim-fit.is-off {
+  color: #f5a524;
+}
+.ve-trim-track {
+  position: relative;
+  height: 80px;
+  margin: 8px 6px 0;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+.ve-trim-wave {
+  position: absolute;
+  top: 24px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.ve-trim-wave i {
+  flex: 1;
+  min-width: 1px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--fg) 55%, transparent);
+}
+.ve-trim-track.is-wait .ve-trim-wave {
+  animation: ve-trim-wait 1.2s ease-in-out infinite;
+}
+@keyframes ve-trim-wait {
+  50% {
+    opacity: 0.6;
+  }
+}
+.ve-trim-out {
+  position: absolute;
+  top: 24px;
+  height: 40px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  pointer-events: none;
+}
+/* Where the part would have nothing: trimmed in, or past the take. */
+.ve-trim-gap {
+  position: absolute;
+  top: 24px;
+  height: 40px;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(245, 165, 36, 0.38) 0 3px,
+    transparent 3px 7px
+  );
+  pointer-events: none;
+}
+/* The part's stretch over the take, slid whole. */
+.ve-trim-win {
+  position: absolute;
+  top: 20px;
+  height: 48px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--fg);
+  cursor: grab;
+  box-sizing: border-box;
+}
+.ve-trim-track.is-sliding,
+.ve-trim-track.is-sliding .ve-trim-win {
+  cursor: grabbing;
+}
+.ve-trim-win.is-still {
+  cursor: default;
+}
+.ve-trim-lab {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 3px);
+  font-size: 10.5px;
+  color: var(--fg-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.ve-trim-now {
+  position: absolute;
+  top: 20px;
+  width: 1.5px;
+  height: 48px;
+  margin-left: -0.75px;
+  background: #ff453a;
+  pointer-events: none;
+}
+.ve-trim-hd {
+  position: absolute;
+  top: 20px;
+  width: 10px;
+  height: 48px;
+  margin-left: -5px;
+  border-radius: 4px;
+  background: var(--fg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: ew-resize;
+}
+.ve-trim-hd::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 16px;
+  width: 2px;
+  height: 16px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+}
+.ve-trim-at {
+  position: absolute;
+  top: 68px;
+  font-size: 10.5px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ve-trim-note {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+/* What's marked over a take checked on review (takeWords.js): fillers, words
+   said twice, a line said again and long pauses, each heard from a moment
+   before it with a click. */
+.ve-trim-mark {
+  position: absolute;
+  top: 57px;
+  height: 5px;
+  border-radius: 3px;
+  background: #f5a524;
+  cursor: pointer;
+}
+.ve-trim-mark.is-again {
+  background: #ff6b5e;
+}
+.ve-trim-mark.is-pause {
+  background: color-mix(in srgb, var(--fg) 38%, transparent);
+}
+.ve-trim-mark:hover {
+  filter: brightness(1.3);
+}
+.ve-trim-marks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: var(--fg-2);
+}
+.ve-trim-marks .ve-trim-to {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.ve-trim-marks .ve-rec-keep {
+  margin-left: auto;
+}
+.ve-rec-keep small {
+  margin-left: 2px;
+  font-size: 11px;
+  color: var(--fg-3);
+}
+.ve-rec-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--fg-3);
+}
+.ve-trim-f {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ve-trim-f .sp {
+  flex: 1;
+}
+.ve-trim-f .ve-rec-adds {
+  margin-top: 0;
+}
+.ve-trim-f .btn {
+  flex: none;
+}
+/* The take's review: its words, then the buttons, which never shrink;
+   a long take's Trim under its words. */
+.ve-rec-bar:has(.ve-rec-took) .btn {
+  flex: none;
+}
+.ve-rec-took .fz-check {
+  justify-self: start;
+  margin-top: 4px;
+}
+/* What goes in with a take (RecordAgain.jsx TakeAdds): Go to next part,
+   Studio Sound, Eye contact, Trim, each ticked with its price, then More
+   (Match the timing), a dot on it while that's ticked. */
+.ve-rec-adds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+  margin-top: 4px;
+}
+.ve-trim-h .ve-rec-adds {
+  margin-top: 0;
+}
+.ve-rec-adds .fz-check {
+  margin-top: 0;
+  white-space: nowrap;
+}
+.ve-rec-more {
+  display: inline-flex;
+  margin-left: -10px;
+}
+.ve-rec-more .icon-btn {
+  position: relative;
+}
+.ve-rec-more .icon-btn.on {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+.ve-rec-more .icon-btn.has::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fg);
+}
+.ve-rec-parts .ve-rec-every {
+  width: auto;
+  flex: none;
+}
+.ve-rec-took.is-off em {
+  font-style: normal;
+  color: #f5a524;
+}
+.ve-rec-on i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff453a;
+  animation: ve-rec-blink 1.2s ease-in-out infinite;
+}
+.ve-rec-on small {
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.62);
+}
+@keyframes ve-rec-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+.ve-rec-prog {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.16);
+}
+/* (Grown by a transform, not its width: a width moving all the time laid out
+   and painted the page again every frame of a take.) */
+.ve-rec-prog::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+  background: #ff453a;
+  transition: transform 0.1s linear;
+}
+.ve-rec-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Why it can't record yet, and what to do. */
+.ve-rec-said {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  color: var(--fg);
+  background: var(--surface-2);
+}
+.ve-rec-said-ic {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  color: var(--fg-2);
+  background: var(--surface-3);
+}
+.ve-rec-said-ic .i {
+  width: 20px;
+  height: 20px;
+}
+.ve-rec-said b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ve-rec-said p {
+  max-width: 380px;
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--fg-3);
+}
+.ve-rec-said-acts {
+  display: flex;
+  gap: 6px;
+}
+
+/* Its controls: devices, record, how long. */
+.ve-rec-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 12px 16px 8px;
+}
+.ve-rec-bar:has(.ve-rec-took) {
+  display: flex;
+}
+.ve-rec-bar .sp {
+  flex: 1;
+}
+.ve-rec-devs {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ve-rec-sel {
+  width: 100%;
+  min-width: 0;
+}
+.ve-rec-mic {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+/* The microphone's level, along the foot of its field. */
+.ve-rec-meter {
+  position: absolute;
+  left: 30px;
+  right: 24px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  pointer-events: none;
+}
+.ve-rec-meter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transform: scaleX(var(--lv, 0));
+  background: #30d158;
+  transition: transform 60ms linear;
+}
+.ve-rec-meter.off {
+  opacity: 0;
+}
+.ve-rec-btn {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 3px var(--fg);
+  cursor: pointer;
+}
+.ve-rec-btn i {
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: #ff453a;
+  transition:
+    inset 0.18s ease,
+    border-radius 0.18s ease;
+}
+.ve-rec-btn:hover:not(:disabled) i {
+  inset: 7px;
+}
+.ve-rec-btn.on i {
+  inset: 15px;
+  border-radius: 5px;
+}
+.ve-rec-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+:where(html[data-tabbing]) .ve-rec-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.ve-rec-opts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ve-rec .ve-rec-len button {
+  flex: none;
+  padding: 0 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ve-rec-cd {
+  flex: none;
+  height: var(--fz-h);
+  white-space: nowrap;
+}
+.ve-rec-cd:disabled,
+.ve-rec .fz-check:disabled,
+.ve-rec-len button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ve-rec-took {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.ve-rec-took b {
+  font-weight: 600;
+}
+.ve-rec-took small {
+  color: var(--fg-3);
+}
+.ve-rec-bar .btn {
+  white-space: nowrap;
+}
+.ve-rec-bar .btn .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-rec-use {
+  min-width: 112px;
+  justify-content: center;
+}
+.ve-rec-use .spin {
+  width: 12px;
+  height: 12px;
+}
+.ve-rec-note {
+  margin: 0;
+  padding: 0 16px 14px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+@media (max-width: 620px) {
+  .ve-rec-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ve-rec-opts {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .ve-rec-bar:has(.ve-rec-took) {
+    flex-wrap: wrap;
+  }
+}
+
+/* A placeholder still to be recorded, on the timeline. */
+.ve-clip.is-rec {
+  background:
+    repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--fg) 7%, transparent) 0 6px,
+      transparent 6px 12px
+    ),
+    color-mix(in srgb, var(--fg) 5%, var(--surface-2));
+  outline: 1px dashed color-mix(in srgb, var(--fg) 34%, transparent);
+  outline-offset: -1px;
+}
+.ve-rec-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--fg-2);
+  pointer-events: none;
+}
+.ve-rec-face .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-rec-face em {
+  font-style: normal;
+}
+
+/* A placeholder picked on the frame: its Record. */
+.ve-rec-go {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background: #1c1c1f;
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+}
+.ve-rec-go:hover {
+  background: #2a2a2e;
+}
+.ve-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff453a;
+}
+
+/* The inspector's Record section. */
+/* Where a camera put in over what's said reads its script (RecSection). */
+.ve-rec-script {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+}
+.ve-rec-sec {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ve-rec-sec .btn {
+  justify-content: center;
+}
+.ve-rec-sec .btn .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-rec-sec .ve-rec-dot {
+  width: 8px;
+  height: 8px;
+}
+
+/* The inspector's Takes (RecTakes.jsx): each take to play and star, the
+   one in the video lit, and the lines a take didn't say as written. */
+.ve-takes .ve-take .io {
+  cursor: default;
+}
+.ve-takes .ve-take .io:hover {
+  background: none;
+  color: var(--fg-2);
+}
+.ve-take.is-on .io,
+.ve-take.is-on .io:hover {
+  color: var(--fg);
+}
+.ve-take-play {
+  flex: none;
+  color: var(--fg-3);
+}
+.ve-take-play .i {
+  width: 13px;
+  height: 13px;
+}
+.ve-take-play[aria-pressed='true'] {
+  color: var(--fg);
+}
+.ve-take-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: #000;
+  object-fit: contain;
+  cursor: pointer;
+}
+.ve-take-wait {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.ve-lines-check {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+.ve-lines {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+}
+.ve-lines-h {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.ve-line {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.ve-line-t {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  color: var(--fg);
+}
+.ve-line-how {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.ve-line.is-missed .ve-line-how {
+  color: #ff453a;
+}
+.ve-line.is-different .ve-line-how {
+  color: #c98a00;
+}
+.ve-line-w {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.ve-line .btn {
+  justify-content: center;
+}
+.ve-line .btn .i {
+  width: 13px;
+  height: 13px;
+}
+.ve-line .ve-rec-dot {
+  width: 8px;
+  height: 8px;
+}
+
+/* Export's word on clips still to record. */
+.ve-export-todo {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--fg-2);
+}
+.ve-export-todo .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-top: 1px;
+}
+
+/* Recording a screen (ScreenRecorder.jsx). */
+.ve-rec-live.ve-rec-shared {
+  transform: none;
+}
+.ve-rec-pick {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  gap: 12px;
+  padding: 28px;
+  background: var(--surface-2);
+}
+.ve-rec-choice {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-height: 132px;
+  padding: 18px;
+  border: 0;
+  border-radius: 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--fg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 var(--hair) var(--line-2);
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+.ve-rec-choice:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--line-3);
+}
+:where(html[data-tabbing]) .ve-rec-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ve-rec-choice:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ve-rec-choice .i {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 6px;
+  color: var(--fg-2);
+}
+.ve-rec-choice b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.ve-rec-choice span {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+/* A narrow dialog: the two choices without their words. */
+@container rec-view (max-width: 520px) {
+  .ve-rec-pick {
+    gap: 8px;
+    padding: 14px;
+  }
+  .ve-rec-choice {
+    min-height: 0;
+    padding: 14px;
+  }
+  .ve-rec-choice span {
+    display: none;
+  }
+}
+.ve-rec-pick-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--fg-3);
+}
+/* The camera, recorded with the screen, in its corner. */
+.ve-rec-cam {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  width: 22%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+/* (Round in what shows, square to hover: a corner of a circle that's grown
+   under the pointer would be off it, and shrink it again.) */
+.ve-rec-cam > video,
+.ve-rec-cam > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ve-rec-cam > video {
+  transform: scaleX(-1);
+  background: #0b0c0f;
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.45),
+    0 0 0 1.5px rgba(255, 255, 255, 0.18);
+}
+.ve-rec-cam.can-look {
+  pointer-events: auto;
+}
+.ve-rec-cam > .ve-look-open {
+  top: 0;
+  right: 0;
+  width: 24px;
+  height: 24px;
+}
+/* Its look being set: large enough to judge, its controls beside it, solid as
+   they're over the choices rather than a picture. */
+.ve-rec-cam.is-look,
+.ve-rec-cam.is-small.is-look {
+  width: 34%;
+}
+.ve-rec-scr .ve-look {
+  top: 14px;
+  right: calc(34% + 24px);
+  max-height: calc(100% - 28px);
+  background: #121317;
+}
+.ve-rec-scr .has-player .ve-look {
+  max-height: calc(100% - 84px);
+}
+/* Beside the choices, out of their way. */
+.ve-rec-cam.is-small:not(.is-look) {
+  width: 13%;
+}
+.ve-rec-cam.is-small {
+  top: 14px;
+  bottom: auto;
+}
+/* In a take played back, clear of its player. */
+.ve-rec-cam.is-take {
+  bottom: 64px;
+}
+.ve-rec-cam.is-take > video {
+  transform: none;
+}
+/* A take's player, as the editor's transport, over the foot of the take. */
+.ve-rec-player {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  gap: 2px;
+  padding: 0 14px 0 4px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+.ve-rec-player .ve-time {
+  margin: 0 10px 0 6px;
+}
+.ve-rec-player input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+.ve-rec-take {
+  cursor: pointer;
+}
+/* The take's video, playing behind its drawing (ScreenRecorder.jsx). */
+.ve-rec-take-src {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+.ve-rec-scr .ve-rec-bar {
+  display: flex;
+  min-height: 62px;
+}
+/* The screen recorder's controls: one row of field-high controls (two
+   where it's narrow), what to record with, then how long. */
+.ve-rec-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  min-width: 0;
+}
+.ve-rec-microw {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.ve-rec-microw .ve-rec-mic {
+  flex: 0 1 auto;
+  width: 220px;
+  min-width: 120px;
+}
+.ve-rec-ctl .fz-check {
+  flex: none;
+  height: var(--fz-h);
+  white-space: nowrap;
+}
+.ve-rec-ctl .fz-check:disabled {
+  opacity: 0.5;
+}
+/* The one camera there is, by name, beside Camera. */
+.ve-rec-camname {
+  max-width: 160px;
+  color: var(--fg-3);
+}
+.ve-rec-camsel {
+  flex: 0 1 170px;
+  min-width: 110px;
+}
+.ve-rec-ctl .sp {
+  flex: 1 0 0;
+}
+.ve-rec-when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+}
+.ve-rec-sel.is-dim .fz-sel {
+  color: var(--fg-3);
+}
+/* Allow (the microphone not asked for yet), Asking…, Open Settings. */
+.ve-rec-allow {
+  flex: none;
+  gap: 6px;
+}
+.ve-rec-allow .spin {
+  width: 11px;
+  height: 11px;
+}
+.ve-rec-camwhy {
+  font-size: 11.5px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.ve-rec-note.is-warn {
+  color: var(--warn);
+}
+
+/* This tab being recorded: the editor stepped aside, a small bar at the
+   window's foot. */
+.ve-rec-away {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 2147483000;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 6px 0 14px;
+  border-radius: 20px;
+  font:
+    600 13px/1 Inter,
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(20, 20, 22, 0.92);
+  backdrop-filter: blur(10px);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.ve-rec-away .ve-rec-dot {
+  animation: ve-rec-blink 1.2s ease-in-out infinite;
+}
+.ve-rec-away small {
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.55);
+}
+.ve-rec-away-n {
+  font-size: 18px;
+  animation: ve-rec-tick 1s ease-out both;
+}
+.ve-rec-away button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 12px;
+  color: #111;
+  background: #fff;
+  cursor: pointer;
+}
+.ve-rec-away button .i {
+  width: 12px;
+  height: 12px;
+}
+@media (max-width: 620px) {
+  .ve-rec-pick {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+  .ve-rec-choice {
+    min-height: 0;
+  }
+}
+
+/* A screen take's zooms on its clip (ZoomStrip.jsx). */
+.ve-zm-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 14px;
+  z-index: 2;
+}
+.ve-zm {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: color-mix(in srgb, #bf5af2 72%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  cursor: grab;
+}
+.ve-zm::before,
+.ve-zm::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.7);
+  cursor: ew-resize;
+}
+.ve-zm::before {
+  left: 2px;
+}
+.ve-zm::after {
+  right: 2px;
+}
+.ve-zm.on {
+  background: #bf5af2;
+  box-shadow: inset 0 0 0 1.5px #fff;
+}
+.ve-zm b {
+  font-size: 9.5px;
+  font-weight: 700;
+  font-style: normal;
+  color: #fff;
+  pointer-events: none;
+}
+
+/* Its settings (ScreenLook.jsx). */
+.ve-scr-zooms {
+  display: grid;
+  gap: 2px;
+}
+.ve-scr-zoom {
+  display: grid;
+  grid-template-columns: 16px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  color: var(--fg-2);
+  background: transparent;
+  cursor: pointer;
+}
+.ve-scr-zoom:hover {
+  background: var(--surface-2);
+}
+.ve-scr-zoom.on {
+  color: var(--fg);
+  background: color-mix(in srgb, #bf5af2 16%, var(--surface-2));
+}
+.ve-scr-zoom .i {
+  width: 14px;
+  height: 14px;
+  color: #bf5af2;
+}
+.ve-scr-zoom span {
+  font-variant-numeric: tabular-nums;
+}
+.ve-scr-zoom small {
+  color: var(--fg-3);
+}
+.ve-scr-del,
+.ve-scr-auto {
+  justify-content: center;
+}
+.ve-scr-del .i,
+.ve-scr-auto .i {
+  width: 14px;
+  height: 14px;
+}
+.ve-scr-val {
+  min-width: 38px;
+  font-size: 11.5px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-2);
+}
+.ve-scr-bgs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.ve-scr-bg {
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 12%, transparent);
+  cursor: pointer;
+}
+.ve-scr-bg.none {
+  background: repeating-conic-gradient(
+      color-mix(in srgb, var(--fg) 10%, transparent) 0 25%,
+      transparent 0 50%
+    )
+    0 0 / 8px 8px;
+}
+.ve-scr-bg.on {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+.ve-scr-bg.blur {
+  display: grid;
+  place-items: center;
+  color: var(--fg-2);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--fg) 14%, var(--surface-2)),
+    color-mix(in srgb, var(--fg) 4%, var(--surface-2))
+  );
+}
+.ve-scr-bg.blur .i {
+  width: 14px;
+  height: 14px;
+}
+/* A row with its name and a choice (the zooms' speed). */
+.ve-scr-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.ve-scr-row > span {
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+/* Where a zoom looks, on a picture of the take: its view a box, the rest
+   dimmed (ScreenLook.jsx ZoomArea). */
+.ve-zarea {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--surface-3) no-repeat;
+  cursor: crosshair;
+  touch-action: none;
+}
+.ve-zarea-box {
+  position: absolute;
+  border: 1.5px solid #bf5af2;
+  border-radius: 3px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.45);
+  cursor: move;
+}
+.ve-zarea-box.follows {
+  border-style: dashed;
+}
+.ve-zarea-k {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid #bf5af2;
+  border-radius: 3px;
+  background: #fff;
+  cursor: nwse-resize;
+}
+.ve-zarea-tag {
+  position: absolute;
+  left: 6px;
+  bottom: 5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}

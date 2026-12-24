@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<title>One thread</title>
+<meta name="fil:sounds" content="0.42 pop-soft · 1.80 snap · 3.44 ting">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  [hidden] { display: none !important; }
+  .push { position: absolute; inset: 0; transform-origin: 50% 46%; }
+
+  /* The canvas the camera moves over, in cqw of the stage at its widest view. */
+  .world, .far { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; transform-origin: 0 0; }
+  .grid {
+    position: absolute; left: -60cqw; top: -40cqw; width: 220cqw; height: 136cqw;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 15%, transparent) 0.05cqw, transparent 0.085cqw);
+    background-size: 2.5cqw 2.5cqw; background-position: 1.25cqw 1.25cqw;
+  }
+  :root[data-mode="light"] .grid { background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 20%, transparent) 0.05cqw, transparent 0.085cqw); }
+  .threads { position: absolute; left: -60cqw; top: -40cqw; width: 220cqw; height: 136cqw; overflow: visible; }
+  .thread { fill: none; stroke: color-mix(in srgb, var(--accent) 88%, var(--bg)); stroke-width: 0.17; stroke-linecap: round; stroke-linejoin: round; }
+  .thread-ghost { fill: none; stroke: color-mix(in srgb, var(--accent) 18%, transparent); stroke-width: 0.85; stroke-linecap: round; }
+  .head { fill: none; stroke: color-mix(in srgb, var(--accent) 50%, var(--ink)); stroke-width: 0.26; stroke-linecap: round; }
+  .pulse { fill: none; stroke: color-mix(in srgb, var(--accent) 30%, var(--hl)); stroke-width: 0.62; stroke-linecap: round; }
+  .trail { fill: none; stroke: color-mix(in srgb, var(--accent) 70%, var(--hl)); stroke-width: 0.24; stroke-linecap: round; }
+  :root[data-mode="light"] .trail { stroke: var(--accent); }
+  :root[data-mode="light"] .pulse { stroke: color-mix(in srgb, var(--accent) 80%, var(--ink)); }
+  .burst { position: absolute; width: 2.6cqw; height: 2.6cqw; margin: -1.3cqw 0 0 -1.3cqw; border-radius: 50%; box-shadow: inset 0 0 0 0.1cqw var(--accent); opacity: 0; }
+  .tip { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  .tip::before {
+    content: ''; position: absolute; left: -2.2cqw; top: -2.2cqw; width: 4.4cqw; height: 4.4cqw; border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 42%, transparent) 0%, color-mix(in srgb, var(--accent) 12%, transparent) 32%, transparent 68%);
+  }
+  .tip::after {
+    content: ''; position: absolute; left: -0.32cqw; top: -0.32cqw; width: 0.64cqw; height: 0.64cqw; border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 70%, var(--ink)); box-shadow: 0 0 0 0.12cqw color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .spark { opacity: 0; }
+  .spark::before { left: -4cqw; top: -4cqw; width: 8cqw; height: 8cqw; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 60%, transparent) 0%, color-mix(in srgb, var(--accent) 18%, transparent) 30%, transparent 66%); }
+  .spark::after { left: -0.55cqw; top: -0.55cqw; width: 1.1cqw; height: 1.1cqw; background: color-mix(in srgb, var(--accent) 25%, var(--hl)); }
+
+  /* Node cards; every size inside scales with --s. */
+  .node { position: absolute; --s: 1; transform-origin: 50% 0; }
+  .node-in {
+    position: absolute; inset: 0; border-radius: calc(var(--s) * 1.05cqw);
+    background: var(--card); border: calc(var(--s) * 0.09cqw) solid var(--line);
+    box-shadow: 0 calc(var(--s) * 0.6cqw) calc(var(--s) * 1.8cqw) color-mix(in srgb, var(--bg) 75%, transparent);
+    transform-origin: 0 50%;
+  }
+  :root[data-mode="light"] .node-in { box-shadow: 0 calc(var(--s) * 0.4cqw) calc(var(--s) * 1.4cqw) color-mix(in srgb, var(--ink) 8%, transparent), 0 calc(var(--s) * 0.05cqw) calc(var(--s) * 0.15cqw) color-mix(in srgb, var(--ink) 6%, transparent); }
+  .node .flash { position: absolute; inset: 0; border-radius: calc(var(--s) * 1.05cqw); background: color-mix(in srgb, var(--accent) 24%, transparent); opacity: 0; pointer-events: none; }
+  :root[data-mode="light"] .node .ring { box-shadow: 0 0 calc(var(--s) * 1.2cqw) color-mix(in srgb, var(--accent) 18%, transparent) !important; }
+  .node .ring { position: absolute; inset: calc(var(--s) * -0.09cqw); border-radius: calc(var(--s) * 1.05cqw); border: calc(var(--s) * 0.13cqw) solid var(--accent); opacity: 0;
+    box-shadow: 0 0 calc(var(--s) * 2.2cqw) color-mix(in srgb, var(--accent) 40%, transparent); }
+  .node .bar {
+    position: absolute; left: 0; right: 0; top: 0; height: calc(var(--s) * 2.7cqw); display: flex; align-items: center; gap: calc(var(--s) * 0.65cqw);
+    padding: 0 calc(var(--s) * 1cqw); border-bottom: calc(var(--s) * 0.09cqw) solid var(--line); box-sizing: border-box;
+  }
+  .node .dot { position: relative; flex: none; width: calc(var(--s) * 0.62cqw); height: calc(var(--s) * 0.62cqw); border-radius: 50%; box-shadow: inset 0 0 0 calc(var(--s) * 0.09cqw) color-mix(in srgb, var(--muted) 70%, transparent); }
+  .node .dot i { position: absolute; inset: 0; border-radius: 50%; background: var(--dot); box-shadow: 0 0 calc(var(--s) * 0.7cqw) color-mix(in srgb, var(--dot) 55%, transparent); }
+  .node .name {
+    font-family: var(--font-mono); font-size: calc(var(--s) * 1.36cqw); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  }
+  .node .stat { margin-left: auto; flex: none; width: calc(var(--s) * 1.2cqw); height: calc(var(--s) * 1.2cqw); }
+  .node .stat svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .stat .trk { fill: none; stroke: color-mix(in srgb, var(--ink) 12%, transparent); stroke-width: 1.4; }
+  .stat .arc { fill: none; stroke: color-mix(in srgb, var(--ink) 60%, transparent); stroke-width: 1.4; stroke-linecap: round; }
+  .stat .chk { fill: none; stroke: color-mix(in srgb, var(--ink) 70%, transparent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .stat .okf { fill: var(--accent); opacity: 0; transform-origin: 5px 5px; }
+  .stat .okc { fill: none; stroke: var(--accent-ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+  .node .body { position: absolute; left: calc(var(--s) * 1cqw); right: calc(var(--s) * 1cqw); top: calc(var(--s) * 3.6cqw); bottom: calc(var(--s) * 1cqw); border-radius: calc(var(--s) * 0.5cqw); }
+  .port {
+    position: absolute; top: 50%; width: calc(var(--s) * 0.72cqw); height: calc(var(--s) * 0.72cqw); margin-top: calc(var(--s) * -0.36cqw); border-radius: 50%;
+    background: var(--card); box-shadow: inset 0 0 0 calc(var(--s) * 0.1cqw) color-mix(in srgb, var(--muted) 80%, transparent);
+  }
+  .port.in { left: calc(var(--s) * -0.41cqw); } .port.out { right: calc(var(--s) * -0.41cqw); }
+  .port i { position: absolute; inset: calc(var(--s) * 0.15cqw); border-radius: 50%; background: var(--accent); }
+  .idea { margin: 0; font-family: var(--font-text); font-weight: 500; font-size: calc(var(--s) * 1.2cqw); line-height: 1.34; letter-spacing: -0.01em; color: color-mix(in srgb, var(--ink) 92%, transparent); overflow: hidden; }
+  .rule { display: block; height: calc(var(--s) * 0.36cqw); border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 11%, transparent); margin-top: calc(var(--s) * 0.7cqw); }
+  .doc-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; }
+  .doc-foot i { width: calc(var(--s) * 1.1cqw); height: calc(var(--s) * 1.1cqw); border-radius: 50%; border: calc(var(--s) * 0.12cqw) solid var(--card); margin-right: calc(var(--s) * -0.35cqw); }
+  .doc-foot i:nth-child(1) { background: var(--c1); } .doc-foot i:nth-child(2) { background: var(--c2); } .doc-foot i:nth-child(3) { background: var(--c3); }
+  /* ART:BEGIN */
+  /* Pictures the nodes hold, each its own design, in the brand's colours.
+     --hl and --sh are the scene's own light and shade, by mode. All sizes
+     follow --aw, the picture's width. */
+  .stage { --hl: var(--ink); --sh: var(--bg); }
+  :root[data-mode="light"] .stage { --hl: var(--card); --sh: var(--ink); }
+  .art { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; --aw: 10cqw; }
+  .art p { margin: 0; }
+  /* Poster: big type over a colour field, a disc and a ring. */
+  .art.poster { background: color-mix(in srgb, var(--c1) 82%, var(--card)); }
+  .poster .po-c { position: absolute; width: 96%; aspect-ratio: 1; right: -40%; bottom: -34%; border-radius: 50%; background: var(--c2); }
+  .poster .po-r { position: absolute; width: 58%; aspect-ratio: 1; left: -16%; bottom: -14%; border-radius: 50%; box-shadow: inset 0 0 0 calc(var(--aw) * 0.014) color-mix(in srgb, var(--sh) 70%, transparent); }
+  .poster .po-t { position: absolute; left: 9%; top: 8%; right: 9%; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: calc(var(--aw) * 0.21); line-height: 0.94; color: var(--sh); overflow: hidden; }
+  .poster .po-m { position: absolute; right: 9%; top: 52%; font-family: var(--font-mono); font-size: calc(var(--aw) * 0.055); letter-spacing: 0.06em; color: color-mix(in srgb, var(--sh) 80%, transparent); }
+  .poster .po-l { position: absolute; left: 9%; bottom: 8%; width: 30%; height: calc(var(--aw) * 0.024); border-radius: 1cqw; background: color-mix(in srgb, var(--sh) 75%, transparent); }
+  .poster .po-l.s { bottom: 13%; width: 18%; }
+  /* Film: a letterboxed frame, a figure on a ridge flying a kite at dusk. */
+  .art.film { background: color-mix(in srgb, var(--sh) 92%, var(--c3)); }
+  .film .fl-sc { position: absolute; left: 0; right: 0; top: 11%; bottom: 11%; background: linear-gradient(180deg, color-mix(in srgb, var(--c3) 40%, var(--sh)) 0%, color-mix(in srgb, var(--c2) 55%, var(--sh)) 52%, color-mix(in srgb, var(--c1) 80%, var(--c2)) 100%); overflow: hidden; }
+  .film .fl-sc svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .fl-moon { fill: color-mix(in srgb, var(--c1) 35%, var(--hl)); }
+  .fl-far { fill: color-mix(in srgb, var(--c2) 40%, var(--sh)); }
+  .fl-near { fill: color-mix(in srgb, var(--sh) 88%, var(--c3)); }
+  .fl-fig { fill: color-mix(in srgb, var(--sh) 92%, var(--c2)); }
+  .fl-arm { fill: none; stroke: color-mix(in srgb, var(--sh) 92%, var(--c2)); stroke-width: 0.7; stroke-linecap: round; }
+  .fl-str { fill: none; stroke: color-mix(in srgb, var(--hl) 75%, transparent); stroke-width: 0.35; }
+  .fl-kite { fill: var(--c1); }
+  .fl-star { fill: color-mix(in srgb, var(--hl) 70%, transparent); }
+  .film .fl-cap { position: absolute; left: 50%; bottom: 15%; transform: translateX(-50%); white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis;
+    font-family: var(--font-text); font-weight: 500; font-size: calc(var(--aw) * 0.08); color: var(--hl); text-shadow: 0 0 calc(var(--aw) * 0.01) color-mix(in srgb, var(--sh) 80%, transparent); }
+  :root[data-mode="light"] .film .fl-cap { color: var(--card); }
+  .film .fl-pb { position: absolute; left: 4%; right: 4%; bottom: 4.5%; height: calc(var(--aw) * 0.012); border-radius: 1cqw; background: color-mix(in srgb, var(--hl) 22%, transparent); overflow: hidden; }
+  .film .fl-pb b { position: absolute; inset: 0; background: var(--accent); transform-origin: 0 50%; transform: scaleX(.3); }
+  /* A lit still life: a cylinder and a sphere on a ledge. */
+  .art.still { background: color-mix(in srgb, var(--c3) 26%, var(--card)); }
+  .still .st-fl { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: color-mix(in srgb, var(--c3) 44%, var(--card)); }
+  .still .st-row { position: absolute; left: 0; right: 0; bottom: 19%; height: 52%; display: flex; align-items: flex-end; justify-content: center; gap: 7%; }
+  .still .st-cy { position: relative; height: 100%; aspect-ratio: 0.46; border-radius: 50% / 11%;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c1) 50%, var(--sh)) 0%, var(--c1) 34%, color-mix(in srgb, var(--c1) 45%, var(--hl)) 50%, var(--c1) 64%, color-mix(in srgb, var(--c1) 55%, var(--sh)) 100%); }
+  .still .st-cy b { position: absolute; left: 0; right: 0; top: 0; height: 21%; border-radius: 50%; background: color-mix(in srgb, var(--c1) 55%, var(--hl)); }
+  .still .st-sp { position: relative; height: 56%; aspect-ratio: 1; border-radius: 50%; margin-bottom: -2%;
+    background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--c2) 30%, var(--hl)) 0%, var(--c2) 34%, color-mix(in srgb, var(--c2) 55%, var(--sh)) 88%); }
+  .still .st-s { position: absolute; left: 12%; right: 12%; bottom: 14%; height: 10%; border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--sh) 50%, transparent), transparent 70%); }
+  /* Social post: a name row, the picture, reactions. */
+  .art.post { background: var(--card); }
+  .post .so-hd { position: absolute; left: 7%; right: 7%; top: 5%; height: 10%; display: flex; align-items: center; gap: 4%; }
+  .post .so-av { flex: none; height: 100%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--c2) 40%, var(--hl)), var(--c2) 60%); }
+  .post .so-nm { font-family: var(--font-text); font-weight: 600; font-size: calc(var(--aw) * 0.065); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .post .so-hn { flex: none; margin-left: auto; width: 14%; height: 30%; border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+  .post .so-img { position: absolute; left: 7%; right: 7%; top: 19%; height: 58%; border-radius: calc(var(--aw) * 0.03); overflow: hidden; }
+  .post .so-ft { position: absolute; left: 7%; right: 7%; bottom: 6%; height: 10%; display: flex; align-items: center; gap: 4%; }
+  .post .so-re { display: flex; height: 80%; }
+  .post .so-re i { height: 100%; aspect-ratio: 1; border-radius: 50%; border: calc(var(--aw) * 0.008) solid var(--card); margin-right: -4%; }
+  .post .so-re i:nth-child(1) { background: var(--c1); } .post .so-re i:nth-child(2) { background: var(--c3); } .post .so-re i:nth-child(3) { background: var(--accent); }
+  .post .so-ft svg { height: 75%; width: auto; margin-left: 6%; }
+  .post .so-ht { fill: var(--c2); }
+  .post .so-bar { width: 22%; height: 28%; border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+  /* A site: nav, headline, a call to action, the product in a window. */
+  .art.page { background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+  .page .pg-nav { position: absolute; left: 5%; right: 5%; top: 6%; height: 7%; display: flex; align-items: center; gap: 4%; }
+  .page .pg-logo { flex: none; height: 100%; aspect-ratio: 1; border-radius: 30%; background: var(--accent); margin-right: auto; }
+  .page .pg-ln { width: 9%; height: 32%; border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 26%, transparent); }
+  .page .pg-cta { flex: none; height: 100%; aspect-ratio: 2.6; border-radius: 3cqw; box-shadow: inset 0 0 0 calc(var(--aw) * 0.006) var(--accent); }
+  .page .pg-hero { position: absolute; left: 5%; top: 24%; width: 46%; }
+  .page .pg-h { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: calc(var(--aw) * 0.085); line-height: 1; color: var(--ink); overflow: hidden; }
+  .page .pg-sub { display: block; width: 86%; height: calc(var(--aw) * 0.014); border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 20%, transparent); margin-top: calc(var(--aw) * 0.035); }
+  .page .pg-sub.s { width: 60%; margin-top: calc(var(--aw) * 0.022); }
+  .page .pg-btn { display: block; width: 38%; height: calc(var(--aw) * 0.065); border-radius: 3cqw; background: var(--accent); margin-top: calc(var(--aw) * 0.05); }
+  .page .pg-app { position: absolute; right: 5%; top: 22%; bottom: -6%; width: 42%; border-radius: calc(var(--aw) * 0.02); background: var(--card); box-shadow: 0 0 0 calc(var(--aw) * 0.004) var(--line), 0 calc(var(--aw) * 0.02) calc(var(--aw) * 0.05) color-mix(in srgb, var(--sh) 25%, transparent); overflow: hidden; }
+  .page .pg-bar { position: absolute; left: 0; right: 0; top: 0; height: 12%; display: flex; align-items: center; gap: 4%; padding-left: 6%; border-bottom: calc(var(--aw) * 0.004) solid var(--line); box-sizing: border-box; }
+  .page .pg-bar i { height: 30%; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .page .pg-side { position: absolute; left: 0; top: 12%; bottom: 0; width: 26%; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .page .pg-rows { position: absolute; left: 32%; right: 7%; top: 20%; display: flex; flex-direction: column; gap: calc(var(--aw) * 0.022); }
+  .page .pg-rows i { display: block; height: calc(var(--aw) * 0.05); border-radius: calc(var(--aw) * 0.01); }
+  .page .pg-rows i:nth-child(1) { background: color-mix(in srgb, var(--c1) 70%, var(--card)); }
+  .page .pg-rows i:nth-child(2) { background: color-mix(in srgb, var(--c2) 55%, var(--card)); width: 80%; }
+  .page .pg-rows i:nth-child(3) { background: color-mix(in srgb, var(--c3) 60%, var(--card)); width: 64%; }
+  /* A 3D model in its viewport: a lit capsule and a sphere on a turntable. */
+  .art.model { background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--c3) 22%, var(--card)) 0%, color-mix(in srgb, var(--c3) 8%, var(--card)) 70%); }
+  .model .md-pl { position: absolute; left: 14%; right: 14%; bottom: 13%; height: 16%; border-radius: 50%; background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 calc(var(--aw) * 0.006) color-mix(in srgb, var(--ink) 14%, transparent); }
+  .model .md-s { position: absolute; left: 24%; right: 22%; bottom: 17%; height: 9%; border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--sh) 45%, transparent), transparent 70%); }
+  .model .md-cap { position: absolute; left: 30%; bottom: 22%; width: 22%; height: 60%; border-radius: 999px; transform-origin: 50% 90%;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c3) 45%, var(--sh)) 0%, var(--c3) 30%, color-mix(in srgb, var(--c3) 35%, var(--hl)) 46%, var(--c3) 60%, color-mix(in srgb, var(--c3) 50%, var(--sh)) 100%); }
+  .model .md-cap b { position: absolute; left: 34%; top: 10%; width: 14%; height: 30%; border-radius: 999px; background: color-mix(in srgb, var(--hl) 70%, transparent); }
+  .model .md-sp { position: absolute; left: 56%; bottom: 21%; width: 22%; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle at 33% 30%, color-mix(in srgb, var(--c1) 30%, var(--hl)) 0%, var(--c1) 30%, color-mix(in srgb, var(--c1) 50%, var(--sh)) 92%); }
+  .model .md-gz { position: absolute; left: 7%; bottom: 7%; width: 12%; aspect-ratio: 1; }
+  .model .md-gz i { position: absolute; left: 0; bottom: 0; height: calc(var(--aw) * 0.008); width: 100%; transform-origin: 0 50%; border-radius: 1cqw; }
+  .model .md-gz i:nth-child(1) { background: var(--c2); } .model .md-gz i:nth-child(2) { background: var(--c3); transform: rotate(-90deg); } .model .md-gz i:nth-child(3) { background: var(--c1); transform: rotate(-35deg); width: 70%; }
+  .model .md-tag { position: absolute; right: 6%; top: 6%; font-family: var(--font-mono); font-size: calc(var(--aw) * 0.05); letter-spacing: 0.06em; color: var(--muted); }
+  /* A picture set: a portrait, a still life, arches in raking light. */
+  .art.set { display: flex; gap: 4%; background: none; }
+  .set > div { position: relative; flex: 1; border-radius: calc(var(--aw) * 0.025); overflow: hidden; }
+  .set svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .pt-bg { fill: color-mix(in srgb, var(--c2) 32%, var(--card)); }
+  .pt-halo { fill: color-mix(in srgb, var(--c1) 55%, var(--card)); }
+  .pt-rim { fill: var(--c1); }
+  .pt-bust { fill: color-mix(in srgb, var(--c2) 30%, var(--sh)); }
+  .ar-bg { fill: color-mix(in srgb, var(--accent) 34%, var(--card)); }
+  .ar-wall { fill: color-mix(in srgb, var(--accent) 58%, var(--card)); }
+  .ar-in { fill: color-mix(in srgb, var(--accent) 40%, var(--sh)); }
+  .ar-lit { fill: color-mix(in srgb, var(--c1) 50%, var(--hl)); }
+  .art.kite { background: linear-gradient(180deg, color-mix(in srgb, var(--c3) 38%, var(--sh)) 0%, color-mix(in srgb, var(--c2) 58%, var(--sh)) 62%, color-mix(in srgb, var(--c1) 72%, var(--c2)) 100%); }
+  .kite svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .kt-k { fill: var(--c1); } .kt-k2 { fill: color-mix(in srgb, var(--c1) 70%, var(--sh)); }
+  .kt-str { fill: none; stroke: color-mix(in srgb, var(--hl) 70%, transparent); stroke-width: 0.45; }
+  .kt-tail { fill: none; stroke: color-mix(in srgb, var(--c1) 80%, var(--hl)); stroke-width: 0.7; stroke-linecap: round; }
+  .kt-star { fill: color-mix(in srgb, var(--hl) 70%, transparent); }
+  .kt-hill { fill: color-mix(in srgb, var(--sh) 85%, var(--c2)); }
+  /* A sound: a waveform with a playhead. */
+  .art.sound { background: color-mix(in srgb, var(--c2) 14%, var(--card)); }
+  .sound svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .wv-a { fill: var(--c2); } .wv-b { fill: color-mix(in srgb, var(--c2) 35%, var(--card)); }
+  /* Being made: a quiet ground with light passing over it. */
+  .gen { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+  .gen .sw { position: absolute; top: 0; bottom: 0; left: 0; width: 60%; background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--hl) 26%, transparent), transparent); transform: translateX(-100%); }
+  :root[data-mode="light"] .gen .sw { background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--accent) 12%, transparent), transparent); }
+  .gen .pr { position: absolute; left: 6%; right: 6%; bottom: 7%; height: calc(var(--aw) * 0.016); border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+  .gen .pr b { position: absolute; inset: 0; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); }
+  .gen i { position: absolute; border-radius: calc(var(--aw) * 0.02); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  /* ART:END */
+  /* The finished site: a sticky bar over a page that scrolls to show the work
+     the thread brought it (the film, the pictures). */
+  .art.site { background: color-mix(in srgb, var(--accent) 7%, var(--card)); --bh: 10cqw; }
+  .site .sb { position: absolute; left: 0; right: 0; top: 0; height: 15%; display: flex; align-items: center; gap: 4%; padding: 0 5%; box-sizing: border-box; z-index: 2;
+    background: color-mix(in srgb, var(--accent) 7%, var(--card)); box-shadow: 0 calc(var(--aw) * 0.004) 0 color-mix(in srgb, var(--ink) 8%, transparent); }
+  .site .sb .lg { flex: none; height: 46%; aspect-ratio: 1; border-radius: 30%; background: var(--accent); margin-right: auto; }
+  .site .sb .ln { width: 9%; height: 16%; border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 26%, transparent); }
+  .site .sb .ct { flex: none; height: 46%; aspect-ratio: 2.6; border-radius: 3cqw; box-shadow: inset 0 0 0 calc(var(--aw) * 0.006) var(--accent); }
+  .site .sc { position: absolute; left: 0; right: 0; top: 15%; height: 100%; }
+  .site .hero { position: absolute; left: 6%; right: 6%; top: 0; height: 85%; }
+  .site .hero .pg-h { position: absolute; left: 0; top: 18%; width: 48%; margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: calc(var(--aw) * 0.1); line-height: 1; color: var(--ink); overflow: hidden; }
+  .site .hero .sub { position: absolute; left: 0; height: calc(var(--aw) * 0.014); border-radius: 1cqw; background: color-mix(in srgb, var(--ink) 20%, transparent); }
+  .site .hero .btn { position: absolute; left: 0; bottom: 18%; width: 22%; height: calc(var(--aw) * 0.06); border-radius: 3cqw; background: var(--accent); }
+  .site .hero .shot { position: absolute; right: 0; top: 10%; bottom: 8%; width: 46%; border-radius: calc(var(--aw) * 0.025); overflow: hidden; }
+  .site .hero .reel { position: absolute; left: -2%; right: -2%; top: 6%; bottom: 6%; border-radius: calc(var(--aw) * 0.025); overflow: hidden; clip-path: inset(0 100% 0 0); }
+  .site .hero .reel .art.film { border-radius: inherit; transform: scale(1.7); transform-origin: 48% 66%; }
+  .site .hero .reel .fl-pb { display: none; }
+  .site .hero .reel .fl-cap { display: none; }
+  .site .hero .reel .rt { position: absolute; left: 7%; bottom: 30%; margin: 0; max-width: 62%; white-space: nowrap; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: calc(var(--aw) * 0.1); line-height: 1; color: var(--hl); }
+  .site .hero .reel .rb { position: absolute; left: 7%; bottom: 13%; width: 20%; height: calc(var(--aw) * 0.055); border-radius: 3cqw; background: var(--accent); }
+  .site .hero .shot .art { border-radius: inherit; }
+  .site .blk { position: absolute; left: 6%; right: 6%; border-radius: calc(var(--aw) * 0.025); overflow: hidden; }
+  .site .blk .art { border-radius: inherit; }
+  .site .cap { position: absolute; left: 6%; font-family: var(--font-mono); font-size: calc(var(--aw) * 0.04); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+
+  .headline {
+    position: absolute; left: 50%; top: 35cqw; margin: 0; width: 80cqw; transform: translateX(-50%);
+    text-align: center; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 5.6cqw; line-height: 1.04;
+  }
+  .headline .w { display: inline-block; white-space: pre; }
+  .headline .wi { display: inline-block; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="push">
+    <div class="far"><div class="grid"></div></div>
+    <div class="world">
+      <svg class="threads" viewBox="-60 -40 220 136" aria-hidden="true"><path class="thread-ghost"/><path class="thread"/><path class="trail"/><path class="head"/><path class="pulse"/></svg>
+      <div class="tip"></div>
+      <div class="tip spark"></div>
+      <div class="nodes"></div>
+      <div class="bursts"></div>
+    </div>
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">One thread from idea to finished work.</h1>
+  </div>
+  <p hidden data-fil-text="steps" data-fil-label="Steps">Idea · Pictures · Film · Site</p>
+  <p hidden data-fil-text="idea" data-fil-label="The idea, as written">A 45-second launch film for Orbit: warm, hopeful, at dusk.</p>
+  <p hidden data-fil-text="site" data-fil-label="The launch line (film and site)">Launch day.</p>
+</main>
+<script>
+  (() => {
+    const D = 5000, FPS = 60, N = D / 1000 * FPS;
+    const stage = document.querySelector('.stage');
+    const world = document.querySelector('.world');
+    const nodesEl = document.querySelector('.nodes');
+    const pathEl = document.querySelector('.thread');
+    const ghostEl = document.querySelector('.thread-ghost');
+    const tipEl = document.querySelector('.tip');
+    const h = document.querySelector('.headline');
+    const said = (k) => document.querySelector(`[data-fil-text="${k}"]`).textContent.trim();
+    const steps = said('steps').split(' · ').map((s) => s.trim()).filter(Boolean);
+    if (!steps.length) steps.push('Idea');
+    const n = steps.length;
+    const bez = (x1, y1, x2, y2) => (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let lo = 0, hi = 1, t = x;
+      for (let i = 0; i < 28; i++) {
+        const cx = 3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t;
+        if (cx < x) lo = t; else hi = t;
+        t = (lo + hi) / 2;
+      }
+      return 3 * y1 * t * (1 - t) * (1 - t) + 3 * y2 * t * t * (1 - t) + t * t * t;
+    };
+    const ENTER = 'cubic-bezier(.2,.8,.2,1)', SPRING = 'cubic-bezier(.3,1.4,.5,1)';
+    const stitch = bez(.5, 0, .3, 1), stitchFirst = bez(.25, .5, .3, 1);
+    const lerp = (a, b, k) => a + (b - a) * k;
+    const clamp01 = (x) => Math.max(0, Math.min(1, x));
+    // ART:BEGIN
+    // ---- Pictures (shared by Fil's node scenes) ----
+    const T_ = '<span class="tt"></span>';
+    // A still from the film's world: a kite in the dusk sky.
+    const KITE_ = () => `<div class="art kite"><svg viewBox="0 0 40 80" preserveAspectRatio="xMidYMid slice"><circle class="kt-star" cx="8" cy="12" r=".6"/><circle class="kt-star" cx="31" cy="7" r=".5"/><circle class="kt-star" cx="14" cy="26" r=".4"/><path class="kt-str" d="M24 32 C 20 46, 12 58, 6 80"/><path class="kt-tail" d="M24 32 Q 27 37 24 41 T 25 50"/><path class="kt-k" d="M24 14 L31 23 L24 32 L17 23 Z"/><path class="kt-k2" d="M24 14 L24 32 L17 23 Z"/><path class="kt-hill" d="M0 66 Q 14 60 26 64 T 40 62 V80 H0Z"/></svg></div>`;
+    const STILL_ = () => `<div class="art still"><i class="st-fl"></i><i class="st-s"></i><span class="st-row"><i class="st-cy"><b></b></i><i class="st-sp"></i></span></div>`;
+    const ART = {
+      poster: () => `<div class="art poster"><i class="po-c"></i><i class="po-r"></i><p class="po-t">${T_}</p><span class="po-m">01</span><i class="po-l s"></i><i class="po-l"></i></div>`,
+      film: () => `<div class="art film"><div class="fl-sc"><svg viewBox="0 0 160 70" preserveAspectRatio="xMidYMid slice"><circle class="fl-star" cx="22" cy="10" r=".7"/><circle class="fl-star" cx="48" cy="18" r=".5"/><circle class="fl-star" cx="64" cy="7" r=".6"/><circle class="fl-moon" cx="38" cy="22" r="6"/><path class="fl-far" d="M0 50 Q24 40 46 46 T96 42 T160 46 V70 H0Z"/><path class="fl-near" d="M0 58 Q36 52 70 55 T112 51 Q136 48 160 53 V70 H0Z"/><g class="fl-fig"><circle cx="104" cy="41.6" r="1.7"/><path d="M101.8 44.2 Q104 43 106.2 44.2 L106.8 49.6 L105.6 49.6 L105.4 53.4 L104.5 53.4 L104 50.4 L103.5 53.4 L102.6 53.4 L102.4 49.6 L101.2 49.6Z"/><path class="fl-arm" d="M106 45 L108.6 42.6"/></g><path class="fl-str" d="M108.6 42.6 C 116 34, 120 26, 131 15"/><path class="fl-kite" d="M131 11 L134 15 L131 19.5 L128 15Z"/><path class="fl-str" d="M131 19.5 Q129 23 131 26 T130 31"/></svg></div><p class="fl-cap">${T_}</p><i class="fl-pb"><b class="scrub"></b></i></div>`,
+      post: () => `<div class="art post"><div class="so-hd"><i class="so-av"></i><b class="so-nm">${T_}</b><i class="so-hn"></i></div><div class="so-img">${STILL_()}</div><div class="so-ft"><span class="so-re"><i></i><i></i><i></i></span><svg viewBox="0 0 10 9"><path class="so-ht" d="M5 8.4 C2 6.2 0.4 4.6 0.4 2.8 C0.4 1.4 1.5 0.4 2.8 0.4 C3.8 0.4 4.5 1 5 1.8 C5.5 1 6.2 0.4 7.2 0.4 C8.5 0.4 9.6 1.4 9.6 2.8 C9.6 4.6 8 6.2 5 8.4Z"/></svg><i class="so-bar"></i></div></div>`,
+      page: () => `<div class="art page"><div class="pg-nav"><i class="pg-logo"></i><i class="pg-ln"></i><i class="pg-ln"></i><i class="pg-ln"></i><i class="pg-cta"></i></div><div class="pg-hero"><p class="pg-h">${T_}</p><i class="pg-sub"></i><i class="pg-sub s"></i><i class="pg-btn"></i></div><div class="pg-app"><div class="pg-bar"><i></i><i></i><i></i></div><div class="pg-side"></div><div class="pg-rows"><i></i><i></i><i></i></div></div></div>`,
+      model: () => `<div class="art model"><i class="md-pl"></i><i class="md-s"></i><i class="md-cap"><b></b></i><i class="md-sp"></i><span class="md-gz"><i></i><i></i><i></i></span><span class="md-tag">GLB</span></div>`,
+      still: STILL_,
+      set: () => `<div class="art set"><div><svg viewBox="0 0 40 80" preserveAspectRatio="xMidYMid slice"><rect class="pt-bg" width="40" height="80"/><circle class="pt-halo" cx="17" cy="34" r="15"/><path class="pt-bust" d="M6 80 L6 63 C6 57 10 53 15 51 L15 47 C11 45 10 41 11 37 C11 31 13 27 17 24 C21 21 27 21 30 25 C32 28 32 31 31 33 L33.6 37.4 L31.4 38.2 L32.2 40.6 L30.6 41.4 L30.6 44 C30.6 46.2 28.6 47.2 25.6 47 L25.6 51 C29.6 53 33.6 57 35.4 62 L35.4 80 Z"/><path class="pt-rim" d="M30 25 C32 28 32 31 31 33 L33.6 37.4 L31.4 38.2 L32.2 40.6 L30.6 41.4 L30.6 44 C30.6 46.2 28.6 47.2 25.6 47 L26.4 46 C28.8 45.8 29.8 45 29.8 43.4 L29.8 40.8 L31.2 40.2 L30.4 37.8 L32.4 37 L30.2 33 C31 31 30.8 28 29 25.6 Z"/></svg></div><div>${KITE_()}</div><div><svg viewBox="0 0 40 80" preserveAspectRatio="xMidYMid slice"><rect class="ar-bg" width="40" height="80"/><rect class="ar-wall" y="18" width="40" height="44"/><path class="ar-in" d="M6 62 V34 a7 7 0 0 1 14 0 V62Z M24 62 V34 a7 7 0 0 1 14 0 V62Z"/><path class="ar-lit" d="M6 62 L20 62 L32 80 L14 80Z M24 62 L38 62 L44 80 L32 80Z"/></svg></div></div>`,
+      sound: () => { let d = ''; for (let i = 0; i < 30; i++) { const a = Math.abs(Math.sin(i * 0.83) * Math.cos(i * 0.29)) * 20 + 3; d += `<rect class="${i < 17 ? 'wv-a' : 'wv-b'}" x="${6 + i * 3.6}" y="${34 - a}" width="1.9" height="${a * 2}" rx=".95"/>`; } return `<div class="art sound"><svg viewBox="0 0 120 68" preserveAspectRatio="xMidYMid meet">${d}</svg></div>`; },
+    };
+    // Fill a picture's words and size it to its box.
+    const artFill = (root, text, awCqw) => {
+      root.querySelectorAll('.tt').forEach((t) => { t.textContent = text; });
+      root.querySelectorAll('.art').forEach((a) => a.style.setProperty('--aw', awCqw + 'cqw'));
+    };
+    // ---- end pictures ----
+    // ART:END
+
+    // What each step's card holds, from its name, else in turn.
+    const KINDS = [
+      [/idea|brief|script|note|doc|outline|plan|story|write|text|\.md/i, 'doc'],
+      [/picture|image|photo|poster|still|art|mood|visual|draw/i, 'set'],
+      [/film|video|movie|clip|motion|animat|scene|shot|trailer|reel|cut|edit/i, 'film'],
+      [/site|page|web|landing|publish|app|shop|launch|live/i, 'site'],
+      [/voice|sound|audio|music|song|podcast|narrat/i, 'sound'],
+      [/3d|model|object|mesh|render/i, 'model'],
+      [/post|social/i, 'post'],
+    ];
+    const ORDER = ['doc', 'set', 'film', 'site', 'sound', 'model'];
+    const kindOf = (s, i) => (KINDS.find(([re]) => re.test(s)) || [0, ORDER[i % ORDER.length]])[1];
+    const DOTS = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
+    // The finished site: a bar that stays, a hero with the still life, and below it the film.
+    ART.site = () => `<div class="art site"><div class="sc"><div class="hero"><p class="pg-h">${T_}</p><i class="sub" style="top:60%;width:36%"></i><i class="btn"></i><div class="shot">${KITE_()}</div><div class="reel">${ART.film()}<p class="rt">${T_}</p><i class="rb"></i></div></div></div>`
+      + `<div class="sb"><i class="lg"></i><i class="ln"></i><i class="ln"></i><i class="ln"></i><i class="ct"></i></div></div>`;
+
+    // The chain at its widest view: inside title-safe margins, the headline beneath it.
+    const SPAN_MAX = 82;
+    const GAP = n <= 3 ? 7 : n === 4 ? 5.2 : 4.2;
+    // The finished work, last in the chain, is the largest card.
+    const WL_K = 1;
+    const W = Math.min(n <= 2 ? 22 : 19.5, (SPAN_MAX - (n - 1) * GAP) / (n - 1 + WL_K)), H = W * 0.78, S = W / 18.6;
+    const Wi = (i) => (i === n - 1 ? W * WL_K : W), Hi = (i) => Wi(i) * 0.78, Si = (i) => Wi(i) / 18.6;
+    const HBIG = Hi(n - 1);
+    const Y0 = 20;
+    const span = steps.reduce((a, _, i) => a + Wi(i), 0) + (n - 1) * GAP;
+    let acc = 50 - span / 2;
+    const xs = steps.map((_, i) => { const c = acc + Wi(i) / 2; acc += Wi(i) + GAP; return c; });
+    const cards = steps.map((name, i) => {
+      const el = document.createElement('div');
+      el.className = 'node';
+      const last = i === n - 1 && n > 1;
+      el.style.setProperty('--dot', last ? 'var(--accent)' : DOTS[i % 3]);
+      const kind = kindOf(name, i);
+      const body = kind === 'doc'
+        ? `<p class="idea"></p><i class="rule" style="width:94%"></i><i class="rule" style="width:72%"></i><span class="doc-foot"><i></i><i></i><i></i></span>`
+        : ART[kind]() + '<div class="gen"><b class="sw"></b><span class="pr"><b></b></span></div>';
+      el.innerHTML = `<div class="node-in"><div class="bar"><span class="dot"><i></i></span><span class="name"></span><span class="stat"><svg viewBox="0 0 10 10"><circle class="trk" cx="5" cy="5" r="4.2"/><circle class="arc" cx="5" cy="5" r="4.2" pathLength="100" transform="rotate(-90 5 5)"/><path class="chk" pathLength="100" d="M3.1 5.2 L4.4 6.4 L6.9 3.8"/><circle class="okf" cx="5" cy="5" r="4.9"/><path class="okc" d="M3.1 5.2 L4.4 6.4 L6.9 3.8"/></svg></span></div>`
+        + `<div class="body">${body}</div>`
+        + `${i > 0 ? '<span class="port in"><i></i></span>' : ''}${i < n - 1 ? '<span class="port out"><i></i></span>' : ''}<span class="flash"></span><span class="ring"></span></div>`;
+      el.querySelector('.name').textContent = name;
+      const idea = el.querySelector('.idea'); if (idea) idea.textContent = said('idea');
+      artFill(el, said('site'), (Wi(i) - 2 * Si(i)));
+      Object.assign(el.style, { left: (xs[i] - Wi(i) / 2) + 'cqw', top: (Y0 - H / 2) + 'cqw', width: Wi(i) + 'cqw', height: Hi(i) + 'cqw' });
+      el.style.setProperty('--s', Si(i).toFixed(4));
+      nodesEl.append(el);
+      return { el, kind, inner: el.querySelector('.node-in'), dot: el.querySelector('.dot i'), art: el.querySelector('.body > .art'), gen: el.querySelector('.gen'), sw: el.querySelector('.gen .sw'), docParts: [...el.querySelectorAll('.idea, .rule, .doc-foot')], scrubs: [...el.querySelectorAll('.scrub')], pin: el.querySelector('.port.in i'), pout: el.querySelector('.port.out i'), ring: el.querySelector('.ring'), flash: el.querySelector('.flash'), arc: el.querySelector('.stat .arc'), chk: el.querySelector('.stat .chk'), okf: el.querySelector('.stat .okf'), okc: el.querySelector('.stat .okc'), sc: el.querySelector('.site .sc') };
+    });
+
+    // One thread through every card: out of each, the same hanging curve, into the next.
+    const inP = (i) => [xs[i] - Wi(i) / 2, Y0], outP = (i) => [xs[i] + Wi(i) / 2, Y0];
+    const seg = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const DIP = Math.min(2.2, GAP * 0.34);
+    let d = '';
+    const marks = [];
+    for (let i = 0; i < n - 1; i++) {
+      const [x0, y0] = outP(i), [x1, y1] = inP(i + 1);
+      const k = (x1 - x0) * 0.3;
+      d += (i === 0 ? `M${x0} ${y0}` : ` L${x0} ${y0}`);
+      seg.setAttribute('d', d); const atOut = i === 0 ? 0 : seg.getTotalLength();
+      d += ` C${x0 + k} ${y0 + DIP * 1.33} ${x1 - k} ${y1 + DIP * 1.33} ${x1} ${y1}`;
+      seg.setAttribute('d', d); const atIn = seg.getTotalLength();
+      marks.push({ out: atOut, in: atIn });
+    }
+    if (n === 1) d = `M${xs[0] + W / 2} ${Y0} l0.01 0`;
+    pathEl.setAttribute('d', d);
+    ghostEl.setAttribute('d', d);
+    const L = pathEl.getTotalLength();
+
+    // The thread's progress: a stitch per gap, slowing into each port, quick behind each card.
+    // The first stitch is short (the thread is already on its way at the cut), the rest even.
+    const T_END = 1.8, THRU = 0.08, gaps = Math.max(1, n - 1);
+    const G1 = gaps > 1 ? Math.min(0.44, (T_END - (gaps - 1) * THRU) / gaps) : T_END;
+    const G = gaps > 1 ? (T_END - G1 - (gaps - 1) * THRU) / (gaps - 1) : T_END;
+    const Gi = (i) => (i === 0 ? G1 : G);
+    const S0 = gaps > 1 ? marks[0].in * 0.28 : Math.min(1.4, L * 0.1);
+    const arrive = [0], leave = [0];
+    { let t0 = 0; for (let i = 0; i < gaps; i++) { t0 += Gi(i); arrive[i + 1] = t0; if (i < gaps - 1) { t0 += THRU; leave[i + 1] = t0; } } }
+    const sAt = (t) => {
+      if (n === 1) return 0;
+      let t0 = 0;
+      for (let i = 0; i < gaps; i++) {
+        const a = i === 0 ? S0 : marks[i].out, b = marks[i].in;
+        if (t <= t0 + Gi(i)) return lerp(a, b, (i === 0 ? stitchFirst : stitch)((t - t0) / Gi(i)));
+        t0 += Gi(i);
+        if (i < gaps - 1) {
+          if (t <= t0 + THRU) return lerp(b, marks[i + 1].out, (t - t0) / THRU);
+          t0 += THRU;
+        }
+      }
+      return L;
+    };
+
+    // Camera: close and level with the chain, a little ahead of the tip, with a slight roll;
+    // once the thread is home, one long eased pull back to the whole chain where it rests
+    // above the headline. Rebuilt when the headline is measured (cyF).
+    const Z0 = n === 1 ? 1.4 : Math.max(1.5, Math.min(2.5, 40 / W)), LEAD = 3.2 * S, ROLL = 0;
+    const Z_START = n > 1 ? arrive[gaps] - 0.14 : 0.6, Z_DUR = 1.15;
+    const H_AT = Z_START + 0.3;
+    const pull = bez(.36, 0, .1, 1);
+    const tipAt = (t) => { const p = pathEl.getPointAtLength(Math.max(0, Math.min(L, sAt(t)))); return [p.x, p.y]; };
+    const HL = Math.min(7, L * 0.25);
+    const camAnim = world.animate([{ transform: 'none' }, { transform: 'none' }], { duration: D, easing: 'linear', fill: 'both' });
+    const farAnim = document.querySelector('.far').animate([{ transform: 'none' }, { transform: 'none' }], { duration: D, easing: 'linear', fill: 'both' });
+    const tipFrames = [], dashFrames = [], headFrames = [];
+    for (let j = 0; j <= N; j++) {
+      const t = j / FPS, s = sAt(t), [tx, ty] = tipAt(t), off = j / N;
+      tipFrames.push({ offset: off, transform: `translate(${tx.toFixed(3)}cqw, ${ty.toFixed(3)}cqw)` });
+      dashFrames.push({ offset: off, strokeDashoffset: (L - s).toFixed(3) });
+      headFrames.push({ offset: off, strokeDashoffset: (HL - s).toFixed(3) });
+    }
+    const buildCam = (cyF) => {
+      const cam = [], far = [];
+      // One steady dolly along the chain, eased at both ends, a little ahead of the thread.
+      const dx0 = xs[0] + 0.06 * W, dx1 = xs[n - 1] - 0.2 * Wi(n - 1), dolly = bez(.4, 0, .6, 1);
+      for (let j = 0; j <= N; j++) {
+        const t = j / FPS;
+        const c2x = n === 1 ? xs[0] : lerp(dx0, dx1, dolly(clamp01(t / (Z_START + 0.5))));
+        const e = pull(clamp01((t - Z_START) / Z_DUR));
+        const z = Math.exp(lerp(Math.log(Z0), 0, e));
+        const r = ROLL * (1 - e) * (0.75 + 0.25 * Math.cos(t * 2.4));
+        // The camera re-centres ahead of the zoom, so the whole chain is centred as it comes into view.
+        const ec = Math.min(1, e * 1.3);
+        const cx = lerp(c2x, 50, ec), cy = lerp(Y0 + 0.6, cyF, ec);
+        const off = j / N;
+        cam.push({ offset: off, transform: `translate(50cqw, 28.125cqw) rotate(${r.toFixed(3)}deg) scale(${z.toFixed(4)}) translate(${(-cx).toFixed(3)}cqw, ${(-cy).toFixed(3)}cqw)` });
+        const P = 0.62, zf = Math.pow(z, P), fx = 50 + (cx - 50) * P, fy = 28.125 + (cy - 28.125) * P;
+        far.push({ offset: off, transform: `translate(50cqw, 28.125cqw) rotate(${(r * P).toFixed(3)}deg) scale(${zf.toFixed(4)}) translate(${(-fx).toFixed(3)}cqw, ${(-fy).toFixed(3)}cqw)` });
+      }
+      camAnim.effect.setKeyframes(cam);
+      farAnim.effect.setKeyframes(far);
+    };
+    const lin = { duration: D, easing: 'linear', fill: 'both' };
+    pathEl.style.strokeDasharray = `${L} ${L + 2}`;
+    pathEl.animate(dashFrames, lin);
+    tipEl.animate(tipFrames, lin);
+    const HOME = n === 1 ? 0.4 : arrive[gaps];
+    tipEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: HOME * 1000 + 40, easing: 'ease-out', fill: 'both' });
+    const headEl = document.querySelector('.head');
+    headEl.setAttribute('d', d);
+    headEl.style.strokeDasharray = `${HL} ${L + HL + 4}`;
+    headEl.animate(headFrames, lin);
+    headEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, delay: HOME * 1000, easing: 'ease-out', fill: 'both' });
+    ghostEl.style.display = 'none';
+    // From the end of the pull, a very slow push in on the whole frame.
+    document.querySelector('.push').animate([{ transform: 'none' }, { transform: 'scale(1.01)', offset: 0.3 }, { transform: 'scale(1.04)' }], { duration: 2400, delay: 2600, easing: 'cubic-bezier(.4,0,.5,1)', fill: 'both' });
+
+    // A ring goes out from each port as the thread connects.
+    const burstsEl = document.querySelector('.bursts');
+    for (let i = 1; i < n; i++) {
+      const b = document.createElement('i'); b.className = 'burst';
+      const [bx, by] = inP(i);
+      b.style.left = bx + 'cqw'; b.style.top = by + 'cqw';
+      burstsEl.append(b);
+      b.style.display = 'none';
+    }
+
+    // The closing beat: a bright run travels the whole thread; each card it reaches answers.
+    const pulseEl = document.querySelector('.pulse');
+    pulseEl.setAttribute('d', d);
+    const PL = Math.min(9, L * 0.22), P_AT = 2.8, P_DUR = 0.8;
+    pulseEl.style.strokeDasharray = `${PL} ${L + PL + 4}`;
+    const runEase = bez(.32, 0, .5, 1);
+    const runFrames = [], sparkFrames = [];
+    for (let k = 0; k <= 40; k++) {
+      runFrames.push({ offset: k / 40, strokeDashoffset: (PL - runEase(k / 40) * (L + PL)).toFixed(3) });
+      const pt = pathEl.getPointAtLength(Math.min(L, runEase(k / 40) * (L + PL)));
+      sparkFrames.push({ offset: k / 40, transform: `translate(${pt.x.toFixed(3)}cqw, ${pt.y.toFixed(3)}cqw)` });
+    }
+    const sparkEl = document.querySelector('.spark');
+    sparkEl.animate(sparkFrames, { duration: P_DUR * 1000, delay: P_AT * 1000, easing: 'linear', fill: 'both' });
+    sparkEl.animate([{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: P_DUR * 1000, delay: P_AT * 1000, easing: 'linear', fill: 'both' });
+    pulseEl.animate(runFrames, { duration: P_DUR * 1000, delay: P_AT * 1000, easing: 'linear', fill: 'both' });
+    pulseEl.animate([{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.82 }, { opacity: 0 }], { duration: P_DUR * 1000, delay: P_AT * 1000, easing: 'linear', fill: 'both' });
+    // Behind the run, the thread stays lit end to end.
+    const trailEl = document.querySelector('.trail');
+    trailEl.setAttribute('d', d);
+    trailEl.style.strokeDasharray = `${L} ${L + 2}`;
+    trailEl.animate(runFrames.map((f, k) => ({ offset: f.offset, strokeDashoffset: (L - Math.max(0, Math.min(L, runEase(k / 40) * (L + PL) - PL * 0.4))).toFixed(3) })), { duration: P_DUR * 1000, delay: P_AT * 1000, easing: 'linear', fill: 'both' });
+    const runAt = (len) => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (runEase(m) * (L + PL) - PL * 0.3 < len) lo = m; else hi = m; } return P_AT + lo * P_DUR; };
+
+    // Cards open from their port as the thread arrives, are made, then hold their work.
+    cards.forEach((c, i) => {
+      const at = i === 0 ? -0.2 : arrive[i];
+      if (i > 0) {
+        // It grows out of its port as the thread reaches it.
+        c.inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110, delay: at * 1000 - 100, easing: 'ease-out', fill: 'both' });
+        c.inner.animate([{ transform: 'scale(.82)' }, { transform: 'none' }], { duration: 540, delay: at * 1000 - 100, easing: SPRING, fill: 'both' });
+        if (c.gen) {
+          // Made: the picture draws in from the side the thread came in, behind its progress.
+          c.sw.style.display = 'none';
+          c.gen.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 640, delay: at * 1000, easing: 'ease-in-out', fill: 'both' });
+          c.gen.querySelector('.pr b').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 420, delay: at * 1000 - 90, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+          c.art.animate([{ transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 800, delay: at * 1000 - 100, easing: ENTER, fill: 'both' });
+        }
+        c.docParts.forEach((p, k) => p.animate([{ opacity: 0, transform: 'translateY(30%)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: at * 1000 + 120 + k * 55, easing: ENTER, fill: 'both' }));
+      }
+      c.scrubs.forEach((sb) => sb.animate([{ transform: 'scaleX(.05)' }, { transform: 'scaleX(.8)' }], { duration: Math.max(1000, (5 - Math.max(0, at)) * 1000), delay: Math.max(0, at) * 1000, easing: 'linear', fill: 'both' }));
+      c.el.querySelectorAll('.md-cap').forEach((q) => q.animate([{ transform: 'rotate(-16deg)' }, { transform: 'rotate(-6deg)' }], { duration: Math.max(1000, (5 - Math.max(0, at)) * 1000), delay: Math.max(0, at) * 1000, easing: 'ease-in-out', fill: 'both' }));
+      const lit = i === 0 ? -0.6 : i === n - 1 && n > 1 ? arrive[i] + 0.12 : leave[i];
+      c.dot.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: lit * 1000, easing: SPRING, fill: 'both' });
+      if (c.pin) c.pin.animate([{ transform: 'scale(0)' }, { transform: 'none' }], { duration: 320, delay: at * 1000, easing: SPRING, fill: 'both' });
+      if (c.pout) c.pout.animate([{ transform: 'scale(0)' }, { transform: 'none' }], { duration: 320, delay: (i === 0 ? -0.6 : leave[i]) * 1000, easing: SPRING, fill: 'both' });
+      c.arc.style.strokeDasharray = '100 101'; c.chk.style.strokeDasharray = '100 101';
+      const runFrom = i === 0 ? -0.3 : at + 0.05;
+      c.arc.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: Math.max(200, (lit - runFrom) * 1000 + 120), delay: runFrom * 1000, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+      c.chk.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 260, delay: (lit + 0.08) * 1000, easing: ENTER, fill: 'both' });
+      // The run reaches it: the card flashes in the accent and swells a touch, its status
+      // fills; the last one, the finished site, stays lit and scrolls down to the film.
+      if (n > 1) {
+        const ra = runAt(i === 0 ? 0 : marks[i - 1].in);
+        const last = i === n - 1;
+        c.ring.animate(last ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 0.9, offset: 0.25 }, { opacity: 0 }], { duration: last ? 360 : 820, delay: ra * 1000, easing: 'ease-out', fill: 'both' });
+        c.el.animate([{ transform: 'none' }, { transform: `scale(${last ? 1.05 : 1.035})`, offset: 0.3 }, { transform: last ? 'scale(1.02)' : 'none' }], { duration: last ? 1000 : 620, delay: ra * 1000, easing: 'cubic-bezier(.3,.6,.4,1)', fill: last ? 'both' : 'none' });
+        c.flash.animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { duration: 640, delay: ra * 1000, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+        c.el.querySelector('.dot').animate([{ transform: 'none' }, { transform: 'scale(1.8)', offset: 0.3 }, { transform: 'none' }], { duration: 600, delay: ra * 1000, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'none' });
+        c.okf.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: ra * 1000 + 40, easing: SPRING, fill: 'both' });
+        c.okc.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: ra * 1000 + 120, easing: 'ease-out', fill: 'both' });
+        // The finished site takes the film: its hero picture becomes the film, playing.
+        const reel = c.el.querySelector('.reel');
+        if (reel) {
+          reel.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: 560, delay: ra * 1000 + 40, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'both' });
+          reel.querySelectorAll('.scrub').forEach((sb) => sb.animate([{ transform: 'scaleX(.02)' }, { transform: 'scaleX(.42)' }], { duration: (5 - ra) * 1000, delay: ra * 1000, easing: 'linear', fill: 'both' }));
+        }
+        c.at = ra;
+      }
+    });
+
+    // The headline rises into the space the pull back left, as the camera settles.
+    const words = h.textContent.trim().split(/\s+/).filter(Boolean);
+    h.textContent = '';
+    const inner = words.map((w, i) => {
+      const o = document.createElement('span'), x = document.createElement('span');
+      o.className = 'w'; x.className = 'wi'; x.textContent = w;
+      o.append(x); h.append(o);
+      if (i < words.length - 1) h.append(' ');
+      return x;
+    });
+    const wAnims = inner.map((x, i) => x.animate([{ transform: 'translateY(38%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 760, delay: H_AT * 1000 + i * 45, easing: ENTER, fill: 'both' }));
+    h.style.width = Math.max(56, span) + 'cqw';
+
+    const fit = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      // One line across the chain's width when it can be big there, else two lines, as big as fit.
+      const tryAt = (f, max) => { h.style.fontSize = f + 'cqw'; return new Set(inner.map((x) => Math.round(x.parentNode.offsetTop))).size <= max && h.scrollWidth <= h.clientWidth + 1; };
+      let fs = 6.2, ok = false;
+      for (; fs >= 5.6; fs *= 0.97) if ((ok = tryAt(fs, 1))) break;
+      if (!ok) for (fs = 6.2; fs > 1; fs *= 0.96) if (tryAt(fs, 2)) break;
+      // The chain and the headline as one group, optically centred (a touch high).
+      const lines = [...new Set(inner.map((x) => Math.round(x.parentNode.offsetTop)))].sort((a, b) => a - b);
+      inner.forEach((x, i) => wAnims[i].effect.updateTiming({ delay: H_AT * 1000 + lines.indexOf(Math.round(x.parentNode.offsetTop)) * 50 + i * 34 }));
+      const hh = h.offsetHeight / u, HG = 5.2;
+      const group = HBIG + HG + hh, top = (56.25 - group) / 2 - 0.5;
+      h.style.top = (top + HBIG + HG) + 'cqw';
+      buildCam(Y0 + 28.125 - (top + H / 2));
+      document.querySelector('.push').style.transformOrigin = `62cqw ${(top + HBIG / 2).toFixed(2)}cqw`;
+      ghostEl.style.display = 'none';
+      const shrink = (el, f0, room) => { if (!el) return; let f = f0; for (let k = 0; k < 16; k++) { el.style.fontSize = f + 'cqw'; if (room(el)) break; f *= 0.93; } };
+      cards.forEach((c, i) => {
+        const S = Si(i), W = Wi(i);
+        shrink(c.el.querySelector('.name'), 1.36 * S, (el) => el.scrollWidth <= el.clientWidth + 0.5);
+        shrink(c.el.querySelector('.idea'), 1.45 * S, (el) => el.offsetHeight <= c.el.querySelector('.body').offsetHeight * 0.62);
+        const aw = W - 2 * S;
+        c.el.querySelectorAll('.pg-h').forEach((e) => shrink(e, aw * (c.sc ? 0.1 : 0.085), (el) => el.scrollWidth <= el.clientWidth + 0.5 && el.offsetHeight <= el.closest('.art').offsetHeight * 0.36));
+        c.el.querySelectorAll('.reel .rt').forEach((e) => shrink(e, aw * 0.11, (el) => el.scrollWidth <= el.clientWidth + 0.5 && el.offsetHeight <= el.closest('.reel').offsetHeight * 0.5));
+        c.el.querySelectorAll('.fl-cap').forEach((e) => shrink(e, aw * 0.08, (el) => el.scrollWidth <= el.clientWidth + 0.5));
+        shrink(c.el.querySelector('.po-t'), aw * 0.21, (el) => el.scrollWidth <= el.clientWidth + 0.5 && el.scrollHeight <= el.closest('.art').offsetHeight * 0.5);
+        shrink(c.el.querySelector('.so-nm'), aw * 0.065, (el) => el.scrollWidth <= el.clientWidth + 0.5);
+      });
+    };
+    buildCam(Y0);
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

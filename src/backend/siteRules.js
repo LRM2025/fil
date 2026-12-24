@@ -1,0 +1,214 @@
+/* A site's pages as files: a page's address as written, and its own
+   settings (title, description, social image, whether search engines may
+   list it), read from its head and changed there. Plain functions over
+   text, shared by the browser and the server. */
+
+/* ---------- pages' addresses ---------- */
+
+/** A page path as written (about.html, /products/sunrise, index) in the
+    form addresses use (about, products/sunrise, ""), or null when it
+    isn't one. */
+export function cleanPath(raw) {
+  let p = String(raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[?#].*$/, '')
+    .replace(/^\.?\/+|\/+$/g, '')
+    .replace(/\.html?$/, '');
+  if (p === 'index' || p === 'home') return '';
+  p = p.replace(/\/index$/, '');
+  const parts = p ? p.split('/') : [];
+  if (
+    parts.length > 6 ||
+    parts.some((x) => !/^[a-z0-9][a-z0-9._-]{0,79}$/.test(x) || x === '..')
+  )
+    return null;
+  return parts.join('/');
+}
+
+/* ---------- reading a page ---------- */
+
+const decode = (s) =>
+  String(s || '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n))
+    .replace(/&amp;/g, '&');
+const escapeHtml = (s) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+/** Where a page's head is: [start of its content, its end]; null without one. */
+function headOf(html) {
+  const open = /<head\b[^>]*>/i.exec(html);
+  if (!open) return null;
+  const from = open.index + open[0].length;
+  const close = /<\/head\s*>/i.exec(html.slice(from));
+  return close ? [from, from + close.index] : null;
+}
+const attr = (tag, name) => {
+  const m = new RegExp(
+    `\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`,
+    'i',
+  ).exec(tag);
+  return m ? decode(m[1] ?? m[2] ?? m[3] ?? '') : null;
+};
+
+// The tags a page may say its own address with (the Pages panel writes
+// one): <meta name="fil-path" content="about">.
+const PATH_META = /^(fil-path|fil:path)$/i;
+
+/** What a page says of itself in its head, its own settings: { title,
+    description, image, noindex, path, lang }. `path` is null when it
+    declares none, "" for the home page. */
+export function pageFacts(html) {
+  const s = String(html || '');
+  const h = headOf(s);
+  const head = h ? s.slice(h[0], h[1]) : s.slice(0, 20000);
+  const title = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(head)?.[1];
+  let description = '',
+    image = '',
+    noindex = false,
+    path = null;
+  for (const m of head.matchAll(/<meta\b[^>]*>/gi)) {
+    const name = attr(m[0], 'name') || '';
+    const prop = attr(m[0], 'property') || '';
+    const content = attr(m[0], 'content') || '';
+    if (/^description$/i.test(name) && !description) description = content;
+    else if (/^og:image(:url)?$/i.test(prop) && !image) image = content.trim();
+    else if (/^(robots|googlebot)$/i.test(name) && /noindex/i.test(content))
+      noindex = true;
+    else if (PATH_META.test(name) && path == null) path = cleanPath(content);
+  }
+  const lang = attr(/<html\b[^>]*>/i.exec(s)?.[0] || '', 'lang') || '';
+  return {
+    title: decode(title || '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    description: description.replace(/\s+/g, ' ').trim(),
+    image,
+    noindex,
+    path,
+    lang,
+  };
+}
+
+/** What of a page's head shows each entry's own words, on a collection's
+    detail page: { title, description }, the fields their data-fil-bind and
+    data-fil-bind-content name, else null. */
+export function pageHeadBound(html) {
+  const s = String(html || '');
+  const h = headOf(s);
+  const head = h ? s.slice(h[0], h[1]) : '';
+  const title = /<title\b[^>]*>/i.exec(head)?.[0];
+  const description = [...head.matchAll(/<meta\b[^>]*>/gi)]
+    .map((m) => m[0])
+    .find((t) => /^description$/i.test(attr(t, 'name') || ''));
+  return {
+    title: (title && attr(title, 'data-fil-bind')) || null,
+    description:
+      (description && attr(description, 'data-fil-bind-content')) || null,
+  };
+}
+
+/** `html` with the settings in its head changed (`changes`: { title?,
+    description?, image?, noindex? }) as Page settings change them on the
+    open page (design/pageMeta.js metaOps), for a page changed where it
+    isn't open (the MCP's set_site): a tag changed in place, added after
+    the head's last title or meta tag (else first in it), or taken out
+    when emptied; the rest of the file as it was. */
+export function withPageHead(html, changes) {
+  let s = String(html ?? '');
+  if (!headOf(s)) {
+    // A head where a browser would put one.
+    const at = /<html\b[^>]*>/i.exec(s) || /^\s*<!doctype[^>]*>/i.exec(s);
+    const i = at ? at.index + at[0].length : 0;
+    s = `${s.slice(0, i)}<head></head>${s.slice(i)}`;
+  }
+  const [from, to] = headOf(s);
+  let head = s.slice(from, to);
+  const tags = () => [
+    ...head.matchAll(/<title\b[^>]*>[\s\S]*?<\/title\s*>|<meta\b[^>]*>/gi),
+  ];
+  const insert = (tag) => {
+    const last = tags().at(-1);
+    const i = last ? last.index + last[0].length : 0;
+    // Indented as the tag before it is.
+    const indent = last
+      ? /(?:^|\n)([ \t]*)$/.exec(head.slice(0, last.index))?.[1] || ''
+      : '';
+    head = `${head.slice(0, i)}\n${indent}${tag}${head.slice(i)}`;
+  };
+  // Taken out with the space before it on its line.
+  const remove = (m) => {
+    const before = head.slice(0, m.index).replace(/\n?[ \t]*$/, '');
+    head = before + head.slice(m.index + m[0].length);
+  };
+  const metaOf = (key, value) =>
+    tags().find(
+      (m) =>
+        /^<meta/i.test(m[0]) && (attr(m[0], key) || '').toLowerCase() === value,
+    );
+  const meta = (key, value, content) => {
+    const m = metaOf(key, value);
+    if (!content) return m && remove(m);
+    if (!m)
+      return insert(
+        `<meta ${key}="${value}" content="${escapeHtml(content)}">`,
+      );
+    if (attr(m[0], 'content') === content) return;
+    const tag = /\scontent\s*=/i.test(m[0])
+      ? m[0].replace(
+          /\scontent\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i,
+          ` content="${escapeHtml(content)}"`,
+        )
+      : m[0].replace(
+          /\s*\/?>$/,
+          (end) => ` content="${escapeHtml(content)}"${end.trim()}`,
+        );
+    head = head.slice(0, m.index) + tag + head.slice(m.index + m[0].length);
+  };
+  const clean = (v, max) =>
+    String(v ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, max);
+  if ('title' in changes) {
+    const v = clean(changes.title, 300);
+    const m = tags().find((x) => /^<title/i.test(x[0]));
+    const words = escapeHtml(v).replace(/&quot;/g, '"');
+    if (!m) v && insert(`<title>${words}</title>`);
+    else if (!v) remove(m);
+    else
+      head =
+        head.slice(0, m.index) +
+        m[0].replace(
+          /(<title\b[^>]*>)[\s\S]*?(<\/title\s*>)$/i,
+          (_, open, close) => open + words + close,
+        ) +
+        head.slice(m.index + m[0].length);
+  }
+  if ('description' in changes)
+    meta('name', 'description', clean(changes.description, 500));
+  if ('image' in changes)
+    meta('property', 'og:image', clean(changes.image, 2000));
+  if ('noindex' in changes) {
+    const rest = String(
+      attr(metaOf('name', 'robots')?.[0] || '', 'content') || '',
+    )
+      .split(',')
+      .map((x) => x.trim())
+      .filter((x) => x && !/^(noindex|index)$/i.test(x));
+    meta(
+      'name',
+      'robots',
+      (changes.noindex ? ['noindex', ...rest] : rest).join(', '),
+    );
+  }
+  return s.slice(0, from) + head + s.slice(to);
+}

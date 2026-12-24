@@ -1,0 +1,3414 @@
+/* Slides (decks.js, deck/): a slide drawn at 1920 × 1080 and scaled; the
+   canvas tile; the editor (slide list, stage, inspector); presenting. */
+
+/* ---------- a slide ---------- */
+.dk-frame {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  contain: layout paint;
+}
+.dk-slide {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background: var(--dk-bg);
+  color: var(--dk-ink);
+  font-family: var(--dk-font-text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  font-kerning: normal;
+  user-select: none;
+}
+.dk-ground,
+.dk-deco,
+.dk-ground-img,
+.dk-ground-dim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dk-ground-img {
+  object-fit: cover;
+}
+.dk-ground-dim {
+  background: #000;
+}
+.dk-el {
+  position: absolute;
+  box-sizing: border-box;
+}
+.dk-el.dk-hide {
+  visibility: hidden;
+}
+.dk-tx {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-variant-ligatures: common-ligatures;
+}
+.dk-tx.v-middle {
+  justify-content: center;
+}
+.dk-tx.v-bottom {
+  justify-content: flex-end;
+}
+.dk-ln {
+  min-height: 1lh;
+}
+.dk-ln.li {
+  display: flex;
+  gap: 0.55em;
+}
+.dk-ln.li > :not(.dk-mk) {
+  min-width: 0;
+}
+.dk-mk {
+  flex: none;
+  min-width: 0.6em;
+  color: var(--dk-accent);
+}
+.dk-run.b {
+  font-weight: 700;
+}
+.dk-run.i {
+  font-family: var(--dk-font-italic, inherit);
+  font-style: italic;
+}
+.dk-run.a {
+  color: var(--dk-accent);
+}
+.dk-word {
+  display: inline-block;
+  white-space: pre;
+}
+.dk-plate {
+  padding: 0.06em 0.32em 0.1em;
+  border-radius: 0.14em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.dk-dot {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.6em;
+  border-radius: 50%;
+  vertical-align: 0.06em;
+}
+.dk-num {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* A table (SlideView.jsx TableView): bands, a card, rules and cells, each
+   placed in the table's own pixels. */
+.dk-tbl {
+  position: absolute;
+  inset: 0;
+}
+.dk-tbl-mark {
+  position: absolute;
+  top: -16px;
+  bottom: -16px;
+  background: var(--dk-card);
+}
+.dk-tbl-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--dk-card);
+}
+.dk-tbl-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.dk-tbl-cell {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.25;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-variant-ligatures: common-ligatures;
+}
+.dk-chartsvg text {
+  font-variant-numeric: tabular-nums;
+}
+.dk-svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.dk-image {
+  overflow: hidden;
+}
+.dk-image > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.dk-img-ph {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  /* A picture still to come: a soft wash of the theme's own colours. */
+  background:
+    radial-gradient(
+      120% 90% at 0% 100%,
+      color-mix(in srgb, var(--dk-c1) 22%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      100% 80% at 100% 0%,
+      color-mix(in srgb, var(--dk-accent) 24%, transparent),
+      transparent 62%
+    ),
+    var(--dk-card);
+  color: var(--dk-muted);
+  font: 500 28px/1.2 var(--dk-font-text);
+}
+.dk-img-ph.live {
+  box-shadow: inset 0 0 0 3px var(--dk-line);
+}
+.dk-img-ph .i {
+  width: 64px;
+  height: 64px;
+  stroke-width: 1.2;
+}
+
+/* Videos, pages and 3D models (SlideView.jsx Media): filling their box,
+   clipped to its corners. */
+.dk-video,
+.dk-page,
+.dk-model {
+  overflow: hidden;
+  background: var(--dk-card);
+}
+.dk-video > video,
+.dk-video > img,
+.dk-page > iframe,
+.dk-page > img,
+.dk-model > model-viewer,
+.dk-model > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+.dk-page > img,
+.dk-model > img {
+  object-fit: contain;
+}
+.dk-model > .dk-model-poster {
+  position: absolute;
+  inset: 0;
+}
+.dk-media-ph {
+  width: 100%;
+  height: 100%;
+  background: var(--dk-card);
+}
+/* Browsers (SlideView.jsx BrowserEl): a page in its frame, each part placed
+   by decks.js browserGeom; the frame light or dark, or its own colour. */
+.dk-bw {
+  position: absolute;
+  inset: 0;
+  --bw-body: #e4e5e9;
+  --bw-bar: #ececef;
+  --bw-pill: #ffffff;
+  --bw-text: #55565d;
+  --bw-base: #d6d7dc;
+  --bw-edge: rgba(0, 0, 0, 0.1);
+}
+.dk-bw.dark {
+  --bw-body: #1c1d21;
+  --bw-bar: #242529;
+  --bw-pill: #141518;
+  --bw-text: #b6b7bf;
+  --bw-base: #2c2d32;
+  --bw-edge: rgba(255, 255, 255, 0.12);
+}
+.dk-bw.own {
+  --bw-body: var(--bw-fill);
+  --bw-bar: var(--bw-fill);
+  --bw-base: color-mix(in srgb, var(--bw-fill) 84%, #000);
+}
+.dk-bw > div {
+  position: absolute;
+  box-sizing: border-box;
+}
+.dk-bw-body {
+  background: var(--bw-body);
+  box-shadow: inset 0 0 0 1px var(--bw-edge);
+}
+.dk-bw-glass {
+  background: #08080a;
+}
+.dk-bw-base {
+  background: linear-gradient(
+    var(--bw-base),
+    color-mix(in srgb, var(--bw-base) 78%, #000)
+  );
+}
+.dk-bw-neck,
+.dk-bw-foot {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--bw-base) 86%, #000),
+    var(--bw-base) 50%,
+    color-mix(in srgb, var(--bw-base) 86%, #000)
+  );
+}
+.dk-bw-groove {
+  background: color-mix(in srgb, var(--bw-base) 72%, #000);
+}
+.dk-bw-island {
+  background: #000;
+}
+.dk-bw-cam {
+  background: #1e1f24;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.dk-bw.shade .sh {
+  box-shadow:
+    0 28px 72px rgba(0, 0, 0, 0.26),
+    0 6px 18px rgba(0, 0, 0, 0.14);
+}
+.dk-bw.shade .dk-bw-body.sh {
+  box-shadow:
+    inset 0 0 0 1px var(--bw-edge),
+    0 28px 72px rgba(0, 0, 0, 0.26),
+    0 6px 18px rgba(0, 0, 0, 0.14);
+}
+.dk-bw-bar {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bar) * 0.16);
+  padding: 0 calc(var(--bar) * 0.42);
+  background: var(--bw-bar);
+  box-shadow: inset 0 -1px 0 var(--bw-edge);
+}
+.dk-bw-bar > i {
+  flex: none;
+  width: calc(var(--bar) * 0.24);
+  height: calc(var(--bar) * 0.24);
+  border-radius: 50%;
+  background: #ff5f57;
+}
+.dk-bw-bar > i:nth-child(2) {
+  background: #febc2e;
+}
+.dk-bw-bar > i:nth-child(3) {
+  background: #28c840;
+}
+.dk-bw.own .dk-bw-bar > i {
+  background: color-mix(in srgb, var(--bw-fill) 60%, #fff);
+}
+.dk-bw-addr {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  min-width: 30%;
+  max-width: 56%;
+  height: calc(var(--bar) * 0.62);
+  padding: 0 calc(var(--bar) * 0.42);
+  border-radius: calc(var(--bar) * 0.31);
+  background: var(--bw-pill);
+  color: var(--bw-text);
+  font:
+    500 calc(var(--bar) * 0.32) / calc(var(--bar) * 0.62) -apple-system,
+    BlinkMacSystemFont,
+    'Inter',
+    system-ui,
+    sans-serif;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dk-bw-screen {
+  overflow: hidden;
+  background: #fff;
+}
+.dk-bw-screen > iframe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  background: transparent;
+}
+.dk-bw-shot {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.dk-bw-shot {
+  object-fit: cover;
+  object-position: top;
+}
+.dk-bw-shot.off {
+  visibility: hidden;
+}
+/* Being made (Generate): the picture there now, softened, and who's
+   making what. */
+.dk-making {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+  color: #fff;
+  font: 500 30px/1.25 var(--f-ui);
+  background: color-mix(in srgb, #000 42%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2);
+  animation: dk-making 2.4s ease-in-out infinite;
+}
+.dk-making .spin {
+  width: 44px;
+  height: 44px;
+  border-width: 4px;
+}
+@keyframes dk-making {
+  50% {
+    background: color-mix(in srgb, #000 30%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dk-making {
+    animation: none;
+  }
+}
+
+/* ---------- on a canvas tile ---------- */
+.dk-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: #000;
+  overflow: hidden;
+}
+.dk-tile .dk-frame {
+  border-radius: 0;
+}
+/* The model's chip would sit on the slide's corner, over its label; the
+   node's header names the model already. */
+.tile:has(.dk-tile) > .lv-made {
+  display: none;
+}
+.dk-tile-bar {
+  position: absolute;
+  inset: auto 8px 8px 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.16s var(--ease),
+    transform 0.16s var(--ease);
+  pointer-events: none;
+}
+.dk-tile:hover .dk-tile-bar,
+.dk-tile:focus-within .dk-tile-bar {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.dk-tile-bar > * {
+  pointer-events: auto;
+}
+.dk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(14, 15, 18, 0.72);
+  color: #fff;
+  font: 500 12px/1 var(--f-ui);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+}
+.dk-chip.round {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.dk-chip:hover:not(:disabled) {
+  background: rgba(30, 32, 37, 0.86);
+}
+.dk-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.dk-chip .i {
+  width: 14px;
+  height: 14px;
+}
+.dk-chip.count {
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.85);
+}
+.dk-tile-bar .dk-gap {
+  flex: 1;
+}
+.dk-ph {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--fg-3);
+}
+.dk-ph.bad {
+  color: var(--bad);
+  gap: 6px;
+  font: 13px/1.4 var(--f-ui);
+}
+
+/* ---------- presenting ---------- */
+.dk-present {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: #000;
+  cursor: default;
+  user-select: none;
+}
+.dk-present.calm {
+  cursor: none;
+}
+.dk-present.dk-preview {
+  position: absolute;
+  /* The stage's own margin (DeckEditor.jsx STAGE_PAD), so the preview's
+     slide is the size of the one it plays over. */
+  inset: 36px;
+  z-index: 5;
+  background: transparent;
+  pointer-events: none;
+}
+.dk-pstage {
+  position: relative;
+  overflow: hidden;
+}
+.dk-stagebox.tools > .dk-present.dk-preview {
+  bottom: calc(36px + 52px);
+}
+.dk-preview .dk-pstage {
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px var(--line-2),
+    0 18px 50px rgba(0, 0, 0, 0.35);
+}
+.dk-pstage.dk-3d {
+  perspective: 2600px;
+  overflow: visible;
+}
+.dk-pstage.dk-black {
+  background: #000;
+}
+.dk-player {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  backface-visibility: hidden;
+}
+.dk-player.out {
+  z-index: 0;
+}
+.dk-blackout {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #000;
+}
+/* A screen or window the presenter shares, over the slides (Present's
+   share): the whole screen, its picture fitted. */
+.dk-pshare {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease);
+}
+.dk-pshare.on {
+  opacity: 1;
+}
+/* The controls and the notes sit over the slide: on a screen taller than
+   16:9 (a laptop's 16:10) the slide reaches under them. */
+.dk-pbar {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 22px;
+  background: rgba(10, 11, 13, 0.6);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  transform: translateX(-50%);
+  transition: opacity 0.25s var(--ease);
+}
+.dk-present.calm .dk-pbar {
+  opacity: 0;
+}
+
+/* A thing's link while it's presented (SlideView LinkOver): the whole of
+   it clicked, a hand over it. */
+.dk-link {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: pointer;
+  -webkit-user-drag: none;
+}
+.dk-present.calm .dk-link {
+  cursor: none;
+}
+
+/* The page a link opens, in a drawer over the show (Present.jsx). */
+.dk-drawer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  cursor: default;
+}
+.dk-dw-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  animation: dk-dw-fade 0.3s ease both;
+}
+.dk-dw-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: calc(100% - clamp(48px, 9vw, 200px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px 0 0 14px;
+  background: #1c1c1e;
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.1),
+    -24px 0 64px rgba(0, 0, 0, 0.45);
+  animation: dk-dw-in 0.42s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.dk-dw-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 48px;
+  padding: 0 8px 0 16px;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.1);
+  color: #f5f5f7;
+}
+.dk-dw-addr {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  font: 500 13px/1 var(--f-ui);
+}
+.dk-dw-addr .i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: #98989d;
+}
+.dk-dw-addr b {
+  font-weight: 600;
+}
+.dk-dw-addr span {
+  /* The path right after the host, as an address bar shows it. */
+  margin-left: -8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #8e8e93;
+}
+.dk-dw-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #d1d1d6;
+  cursor: pointer;
+}
+.dk-dw-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.dk-dw-btn .i {
+  width: 18px;
+  height: 18px;
+}
+.dk-dw-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+}
+.dk-dw-body iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.dk-dw-spin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  color: #8e8e93;
+}
+.dk-dw-refused {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  background: #111113;
+  color: #f5f5f7;
+  text-align: center;
+  font: 400 15px/1.45 var(--f-ui);
+}
+.dk-dw-refused > .i {
+  width: 32px;
+  height: 32px;
+  color: #8e8e93;
+}
+.dk-dw-refused p {
+  margin: 0;
+}
+.dk-dw-refused .dk-chip {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.14);
+  text-decoration: none;
+  font-size: 13px;
+}
+@keyframes dk-dw-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes dk-dw-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dk-dw-panel,
+  .dk-dw-scrim {
+    animation: none;
+  }
+}
+.dk-pbar .dk-chip {
+  height: 32px;
+  border-radius: 16px;
+  background: transparent;
+}
+.dk-pbar .dk-chip.round {
+  width: 32px;
+}
+.dk-pbar .dk-chip:hover:not(:disabled),
+.dk-pbar .dk-chip.on {
+  background: rgba(255, 255, 255, 0.12);
+}
+.dk-pbar .dk-chip.dim {
+  color: rgba(255, 255, 255, 0.5);
+  cursor: default;
+}
+.dk-pbar .dk-chip.dim:hover {
+  background: transparent;
+}
+/* The show's switch: what this window shows, the audience's slides or
+   presenter view (PresenterView.jsx's .dk-pv-view is its twin). */
+.dk-pseg,
+.dk-pv-view {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.dk-pseg button,
+.dk-pv-view button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  font: 500 12px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-pseg button:hover,
+.dk-pv-view button:hover {
+  color: #fff;
+}
+.dk-pseg button.on,
+.dk-pv-view button.on {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  cursor: default;
+}
+.dk-pv-view {
+  padding: 3px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.dk-pv-view button {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
+  font-size: 13px;
+}
+.dk-pnotes {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: 84px;
+  width: min(760px, calc(100% - 48px));
+  max-height: 34vh;
+  overflow: auto;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: rgba(10, 11, 13, 0.82);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: #fff;
+  font: 15px/1.5 var(--f-ui);
+  transform: translateX(-50%);
+  user-select: text;
+}
+.dk-pnotes b {
+  display: block;
+  margin-bottom: 6px;
+  font: 500 11px/1 var(--f-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+.dk-pnotes p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+/* ---------- presenter view (PresenterView.jsx), in its own window ----------
+   Dark whatever the studio's theme, as a presenter's screen in a dim room. */
+html.fil-presenter-win,
+html.fil-presenter-win body {
+  margin: 0;
+  overflow: hidden;
+  background: #0b0c0e;
+}
+/* A show's place in each window (openShow): what goes full screen, with
+   the slides or presenter view in it. */
+.dk-show-host:fullscreen {
+  background: #000;
+}
+.dk-pv {
+  position: fixed;
+  inset: 0;
+  /* Over Fil's own page too, as the slides are, after a swap. */
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  padding: 0 32px;
+  background: #0b0c0e;
+  color: #f2f2f3;
+  font: 14px/1.4 var(--f-ui);
+  user-select: none;
+}
+.dk-pv h3 {
+  margin: 0 0 10px;
+  font: 500 11px/1 var(--f-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+.dk-pv-bar {
+  flex: none;
+  height: 76px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+}
+.dk-pv-timer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dk-pv-timer b {
+  min-width: 88px;
+  margin-right: 8px;
+  font: 500 30px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.dk-pv-timer b.held {
+  color: #ffb547;
+}
+.dk-pv-where {
+  white-space: nowrap;
+  font: 500 15px/1 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.82);
+}
+.dk-pv-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.dk-pv-clock {
+  margin-right: 6px;
+  white-space: nowrap;
+  font: 500 15px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.7);
+}
+.dk-pv-seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.dk-pv-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 30px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+}
+.dk-pv-seg button:hover {
+  color: #fff;
+}
+.dk-pv-seg button.on {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.dk-pv-seg .i {
+  width: 18px;
+  height: 18px;
+}
+.dk-pv-scrw {
+  position: relative;
+  min-width: 0;
+}
+.dk-pv-scr {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  height: 36px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.86);
+  font: 500 13px/1 var(--f-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dk-pv-scr .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dk-pv-scr:hover,
+.dk-pv-scr.open {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.dk-pv-scr .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+}
+.dk-pv-scr .dot.on {
+  background: #8be3a6;
+  box-shadow: 0 0 0 3px rgba(139, 227, 166, 0.16);
+}
+.dk-pv-scr .i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  opacity: 0.6;
+}
+/* Screens: where the slides are, swapping, a window for a call. */
+.dk-pv-pop {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 372px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #1c1d21;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 24px 60px rgba(0, 0, 0, 0.55);
+  color: #f3f4f5;
+  user-select: none;
+}
+.dk-pv-pop h4 {
+  margin: 0;
+  padding: 10px 10px 4px;
+  font: 500 12px/1 var(--f-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8a8e96;
+}
+.dk-pv-arr {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+  padding: 14px 10px 12px;
+}
+.dk-pv-arr figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.dk-pv-arr .scr {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+  background: #000;
+}
+.dk-pv-arr .aud .scr {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.dk-pv-arr .scr.you {
+  background: #0b0c0e;
+}
+.dk-pv-arr .scr.you i {
+  position: absolute;
+  inset: 22% 12% 22% 46%;
+  background: repeating-linear-gradient(
+    rgba(255, 255, 255, 0.5) 0 3px,
+    transparent 3px 8px
+  );
+}
+.dk-pv-arr .scr.you::before {
+  content: '';
+  position: absolute;
+  left: 10%;
+  top: 22%;
+  width: 30%;
+  aspect-ratio: 16 / 9;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.24);
+}
+.dk-pv-arr .scr > span {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(10, 11, 12, 0.78);
+  color: #fff;
+  font: 500 10px/1 var(--f-ui);
+}
+.dk-pv-arr figcaption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  max-width: 176px;
+  font: 500 12px/1.2 var(--f-ui);
+  text-align: center;
+}
+.dk-pv-arr figcaption small {
+  font: 12px/1 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  color: #8a8e96;
+}
+.dk-pv-pop-note,
+.dk-pv-pop-hint {
+  margin: 6px 10px 12px;
+  font: 13px/1.45 var(--f-ui);
+  color: #c3c6cc;
+}
+.dk-pv-pop-hint {
+  margin: 4px 10px 6px;
+  color: #ffd28a;
+}
+.dk-pv-swap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: calc(100% - 12px);
+  height: 38px;
+  margin: 0 6px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: 500 13px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-pv-swap:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.dk-pv-sep {
+  height: 1px;
+  margin: 6px 4px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.dk-pv-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 11px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #f3f4f5;
+  font: 14px/1.1 var(--f-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.dk-pv-row:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.dk-pv-row .i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: #c3c6cc;
+}
+.dk-pv-row .ck {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.dk-pv-row .ck .i {
+  color: var(--accent);
+}
+.dk-pv-row .t {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.dk-pv-row small {
+  font: 12px/1.35 var(--f-ui);
+  color: #8a8e96;
+}
+.dk-pv-row > small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.dk-pv-switch {
+  flex: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background 0.15s var(--ease);
+}
+.dk-pv-switch::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s var(--ease);
+}
+.dk-pv-switch.on {
+  background: var(--accent);
+}
+.dk-pv-switch.on::after {
+  transform: translateX(14px);
+  background: var(--btn-ink, #0a0b0c);
+}
+.dk-pv-btn .i,
+.dk-pv-ic .i,
+.dk-pv-go .i,
+.dk-pv-black .i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.dk-pv-btn,
+.dk-pv-ic,
+.dk-pv-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  color: #fff;
+  font: 500 13px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-pv-btn {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.dk-pv-btn.end {
+  background: rgba(255, 92, 92, 0.16);
+  color: #ffb3b3;
+}
+.dk-pv-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+}
+.dk-pv-ic.big {
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.dk-pv-ic.big .i {
+  width: 20px;
+  height: 20px;
+}
+.dk-pv-btn:hover,
+.dk-pv-ic:hover:not(:disabled),
+.dk-pv-ic.on {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.dk-pv-btn.end:hover {
+  background: rgba(255, 92, 92, 0.26);
+}
+.dk-pv-ic:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.dk-pv-main {
+  flex: 1;
+  display: flex;
+  gap: 48px;
+  margin-top: 10px;
+  min-height: 0;
+}
+.dk-pv h3.gap {
+  margin-top: 32px;
+}
+.dk-pv-now {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+/* The notes as the main part (Notes big, Notes only). */
+.dk-pv-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dk-pv.l-prompt .dk-pv-text {
+  padding-left: 8px;
+}
+.dk-pv-col-notes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dk-pv-slide,
+.dk-pv-next {
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+  background: #000;
+}
+.dk-pv-black {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.86);
+  color: rgba(255, 255, 255, 0.7);
+  font: 500 14px/1 var(--f-ui);
+}
+/* Over the room's live picture, under the room's own Close. */
+.dk-pv-page {
+  position: absolute;
+  z-index: 3;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 20px);
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border-radius: 17px;
+  background: rgba(20, 21, 24, 0.86);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.14),
+    0 6px 20px rgba(0, 0, 0, 0.35);
+  color: #f5f5f7;
+  font: 500 13px/1 var(--f-ui);
+}
+.dk-pv-page .i {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: #98989d;
+}
+.dk-pv-page span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dk-pv-page button {
+  flex: none;
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 500 12px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-pv-page button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+/* Live: the room's own screen in the slide's place (PresenterView.jsx's
+   RoomPicture), its switch beside Now, kept to the label's height. */
+.dk-pv-nowh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 11px;
+  margin: 0 0 10px;
+}
+.dk-pv-nowh h3 {
+  margin: 0;
+}
+.dk-pv-livebtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.72);
+  font: 500 11px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-pv-livebtn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.dk-pv-livebtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dk-pv-livebtn .dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.dk-pv-livebtn.on {
+  background: rgba(139, 227, 166, 0.14);
+  color: #c9f5d6;
+}
+.dk-pv-livebtn.on .dot {
+  background: #8be3a6;
+  box-shadow: 0 0 0 3px rgba(139, 227, 166, 0.2);
+}
+.dk-pv-livebtn.big {
+  height: 36px;
+  padding: 0 16px 0 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 13px;
+}
+.dk-pv-livebtn.big:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.dk-pv-room {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease);
+}
+.dk-pv-room.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* A link's page open in the room, drawn as their drawer draws it. */
+.dk-pv-drawer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(0, 0, 0, 0.5);
+}
+.dk-pv-drawer .pnl {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 91%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 8px 0 0 8px;
+  background: #1c1c1e;
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.1),
+    -12px 0 32px rgba(0, 0, 0, 0.45);
+}
+.dk-pv-drawer .bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 5px 0 11px;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.1);
+  color: #f5f5f7;
+  font: 600 12px/1 var(--f-ui);
+}
+.dk-pv-drawer .bar .i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: #98989d;
+}
+.dk-pv-drawer .bar b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.dk-pv-drawer .bar button {
+  flex: none;
+  height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 500 11px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-pv-drawer .bar button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.dk-pv-drawer .body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  background: #26272b;
+  color: rgba(255, 255, 255, 0.6);
+  font: 400 13px/1.4 var(--f-ui);
+}
+/* What a click on the room's picture couldn't do, for a moment: above
+   Close page and the share's line. */
+.dk-pv-say {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(10, 11, 12, 0.9);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 500 12px/1.35 var(--f-ui);
+  transform: translateX(-50%);
+}
+.dk-pv-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-left: auto;
+}
+.dk-pv-next {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.45);
+}
+.dk-pv-notes-h {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 22px;
+}
+/* Level with Now's label beside it. */
+.dk-pv-text .dk-pv-notes-h {
+  margin-top: -11px;
+}
+.dk-pv-size {
+  margin-right: 6px;
+  font: 500 12px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.45);
+}
+.dk-pv-notes-h h3 {
+  flex: 1;
+  margin: 0;
+}
+.dk-pv-notes {
+  flex: 1;
+  min-height: 0;
+  margin-top: 8px;
+  overflow: auto;
+  line-height: 1.42;
+  letter-spacing: -0.005em;
+  text-wrap: pretty;
+  color: #fff;
+  user-select: text;
+  scrollbar-width: thin;
+  /* Long notes fade under the controls; the last line scrolls clear. */
+  padding-bottom: 40px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
+}
+.dk-pv-notes p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.dk-pv-notes p + p {
+  margin-top: 0.55em;
+}
+.dk-pv-notes p.none {
+  color: rgba(255, 255, 255, 0.4);
+}
+.dk-pv-foot {
+  flex: none;
+  height: 128px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.dk-pv-ctl {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dk-pv-go {
+  height: 48px;
+  padding: 0 22px 0 26px;
+  border-radius: 24px;
+  background: var(--accent);
+  color: var(--btn-ink, #fff);
+  font-size: 15px;
+}
+.dk-pv-sharing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dk-pv-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px 0 18px;
+  border: 0;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: 500 15px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-pv-share:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.dk-pv-share.on {
+  background: rgba(139, 227, 166, 0.16);
+  color: #c9f5d6;
+}
+.dk-pv-share .i {
+  width: 18px;
+  height: 18px;
+}
+/* What kept a share from starting, said in presenter view. */
+.dk-pv-sharing,
+.dk-pv-ctl {
+  position: relative;
+}
+.dk-pv-share-err {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 12px);
+  width: min(460px, 80vw);
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #2a1d12;
+  box-shadow: 0 0 0 1px rgba(255, 181, 71, 0.3);
+  color: #ffd28a;
+  font: 13px/1.45 var(--f-ui);
+}
+/* What the room sees while a share is shown: its live picture over the
+   slide showing, and a line saying so. */
+.dk-pv-shared {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.dk-pv-live {
+  position: absolute;
+  z-index: 3;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 20px);
+  padding: 7px 11px;
+  border-radius: 14px;
+  background: rgba(10, 11, 12, 0.82);
+  color: #fff;
+  font: 500 12px/1.2 var(--f-ui);
+}
+.dk-pv-live .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8be3a6;
+  box-shadow: 0 0 0 3px rgba(139, 227, 166, 0.2);
+}
+.dk-pv-go:hover {
+  filter: brightness(1.08);
+}
+.dk-pv-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  padding: 10px 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.dk-pv-th {
+  flex: none;
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  overflow: hidden;
+}
+.dk-pv-th:hover {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+.dk-pv-th.on {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.dk-pv-th span {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  min-width: 18px;
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.66);
+  color: #fff;
+  font: 500 10px/1 var(--f-ui);
+  text-align: center;
+}
+
+/* ---------- the editor (DeckEditor.jsx), in the full view ---------- */
+.lv-lb-media > .dk-ed,
+.lv-lb-media > .dk-full-ph {
+  position: absolute;
+  inset: 0;
+}
+/* The full view's arrows to the canvas's other files would sit over the
+   slide list and the inspector: its strip below steps through them, and
+   ← → move between slides. */
+.lv-lb-media:has(> .dk-ed) > .lv-lb-nav {
+  display: none;
+}
+.dk-full-ph {
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.dk-ed {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 272px;
+  grid-template-rows: 46px minmax(0, 1fr);
+  overflow: hidden;
+  border: var(--hair) solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  font: 12px/1.4 var(--f-ui);
+  text-align: left;
+}
+.dk-ed.ro {
+  grid-template-columns: 210px minmax(0, 1fr) 272px;
+}
+.dk-ed.gridview {
+  grid-template-columns: minmax(0, 1fr) 272px;
+}
+.dk-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 8px;
+  border-bottom: var(--hair) solid var(--line-2);
+}
+.dk-bar-g {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.dk-tb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--fg-2);
+  font: 500 12.5px/1 var(--f-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dk-tb .i {
+  width: 15px;
+  height: 15px;
+}
+.dk-tb:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.dk-tb:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.dk-tb.icon {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.dk-tb.on {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+/* Single slide | grid, as one control. */
+.dk-views {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+.dk-views .dk-tb {
+  height: 26px;
+  border-radius: 7px;
+}
+.dk-views .dk-tb.on {
+  background: var(--surface);
+  box-shadow:
+    0 0 0 var(--hair) var(--line-2),
+    0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.dk-count {
+  margin-right: 6px;
+  color: var(--fg-4);
+  font: 500 11.5px/1 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+}
+/* Present, and its menu, as one button. */
+.dk-play {
+  display: flex;
+  margin-left: 4px;
+}
+.dk-play .dk-tb.go {
+  margin-left: 0;
+  border-radius: 8px 0 0 8px;
+}
+.dk-play .dk-tb.go.more {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 0 8px 8px 0;
+  box-shadow: inset 1px 0 0
+    color-mix(in srgb, var(--btn-ink, #fff) 28%, transparent);
+}
+.dk-play .dk-tb.go.more .i {
+  width: 13px;
+  height: 13px;
+}
+.dk-tb.go {
+  margin-left: 4px;
+  background: var(--accent);
+  color: var(--btn-ink, #fff);
+}
+.dk-tb.go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, #fff);
+  color: var(--btn-ink, #fff);
+}
+.dk-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line-2);
+}
+.dk-save {
+  min-width: 54px;
+  margin-left: 6px;
+  color: var(--fg-4);
+  font-size: 11.5px;
+}
+
+/* The slides down the left. */
+.dk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 12px 16px 6px;
+  border-right: var(--hair) solid var(--line-2);
+  background: var(--surface-2);
+  scrollbar-width: thin;
+}
+.dk-th-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px 168px;
+  align-items: start;
+  gap: 4px;
+}
+.dk-th-row.drop-before::before,
+.dk-th-row.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.dk-th-row.drop-before::before {
+  top: -7px;
+}
+.dk-th-row.drop-after::after {
+  bottom: -7px;
+}
+.dk-th-n {
+  padding-top: 3px;
+  color: var(--fg-4);
+  font: 500 10.5px/1 var(--f-mono);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dk-th {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: none;
+  box-shadow: 0 0 0 1px var(--line-2);
+  cursor: pointer;
+  touch-action: none;
+}
+.dk-th:hover {
+  box-shadow: 0 0 0 1px var(--line-3);
+}
+.dk-th.on {
+  box-shadow:
+    0 0 0 2px var(--surface-2),
+    0 0 0 4px var(--accent);
+}
+.dk-th.lifting {
+  opacity: 0.5;
+}
+.dk-th.skip .dk-frame {
+  opacity: 0.32;
+}
+.dk-th-skip {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--fg);
+}
+.dk-th-skip .i {
+  width: 18px;
+  height: 18px;
+}
+.dk-th-tr {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+.dk-th-tr .i {
+  width: 10px;
+  height: 10px;
+}
+.dk-th-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  margin-left: 22px;
+  border: var(--hair) dashed var(--line-3);
+  border-radius: 6px;
+  background: none;
+  color: var(--fg-3);
+  font: 500 12px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-th-add:hover {
+  color: var(--fg);
+  border-color: var(--fg-4);
+}
+.dk-th-add .i {
+  width: 14px;
+  height: 14px;
+}
+
+/* The grid of every slide (G). */
+.dk-gridmain {
+  grid-column: 1 / 2;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg);
+  scrollbar-width: thin;
+}
+.dk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--gw));
+  gap: 26px 20px;
+  justify-content: start;
+  padding: 24px 24px 40px;
+}
+.dk-gcell {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.dk-gcell.drop-before::before,
+.dk-gcell.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: calc(var(--gw) * 9 / 16);
+  border-radius: 2px;
+  background: var(--accent);
+}
+.dk-gcell.drop-before::before {
+  left: -12px;
+}
+.dk-gcell.drop-after::after {
+  right: -12px;
+}
+.dk-gth {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: none;
+  box-shadow:
+    0 0 0 var(--hair) var(--line-2),
+    0 6px 18px rgba(0, 0, 0, 0.07);
+  cursor: pointer;
+  touch-action: none;
+  transition: box-shadow 0.12s var(--ease);
+}
+.dk-gth:hover {
+  box-shadow:
+    0 0 0 1px var(--line-3),
+    0 8px 22px rgba(0, 0, 0, 0.1);
+}
+.dk-gth.on {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--accent);
+}
+.dk-gth.lifting {
+  opacity: 0.45;
+}
+.dk-gth.skip .dk-frame {
+  opacity: 0.32;
+}
+.dk-gnum {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding-left: 2px;
+  color: var(--fg-3);
+  font: 500 12px/1 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+}
+.dk-gnum small {
+  color: var(--fg-4);
+  font-size: 11px;
+}
+.dk-gadd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: var(--hair) dashed var(--line-3);
+  border-radius: 8px;
+  background: none;
+  color: var(--fg-3);
+  font: 500 12.5px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-gadd:hover {
+  color: var(--fg);
+  border-color: var(--fg-4);
+}
+.dk-gadd .i {
+  width: 15px;
+  height: 15px;
+}
+
+/* The stage and the notes under it. */
+.dk-main {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+.dk-stagebox {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+}
+/* Room under the slide for the tools (DeckEditor.jsx TOOLS_H). */
+.dk-stagebox.tools {
+  padding-bottom: 52px;
+}
+.dk-ed.drawing .dk-stage,
+.dk-ed.drawing .dk-stage .dk-el {
+  cursor: crosshair !important;
+}
+.dk-ed.drawing.t-text .dk-stage,
+.dk-ed.drawing.t-text .dk-stage .dk-el {
+  cursor: text !important;
+}
+/* The tools, floating under the slide as Figma's. */
+.dk-tools {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 var(--hair) var(--line-2),
+    0 6px 20px rgba(0, 0, 0, 0.12);
+  transform: translateX(-50%);
+}
+.dk-tool {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--fg-2);
+  cursor: pointer;
+}
+.dk-tool .i {
+  width: 17px;
+  height: 17px;
+}
+.dk-tool:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.dk-tool.on {
+  background: var(--accent);
+  color: var(--btn-ink, #fff);
+}
+.dk-tools-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line-2);
+}
+.dk-drawbox {
+  position: absolute;
+  z-index: 5;
+  border: calc(1.5px / var(--k)) solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  pointer-events: none;
+}
+.dk-drawbox.round {
+  border-radius: 50%;
+}
+.dk-drawline {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: visible;
+  pointer-events: none;
+}
+.dk-drawline line {
+  stroke: var(--accent);
+  stroke-width: calc(2px / var(--k));
+}
+.dk-stage {
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent),
+    0 18px 50px rgba(0, 0, 0, 0.22);
+  contain: none;
+  overflow: visible;
+}
+.dk-stage > .dk-slide {
+  overflow: visible;
+  clip-path: none;
+}
+.dk-stage .dk-ground {
+  overflow: hidden;
+}
+.dk-stage .dk-el:not(.dk-image) {
+  cursor: default;
+}
+.dk-ed:not(.ro) .dk-stage .dk-el {
+  cursor: move;
+}
+/* Text being typed in shows in its editor only; a table shows all but the
+   cell being typed in (TableView hides that one). */
+.dk-stage .dk-el.dk-editing:not(.dk-table) {
+  visibility: hidden;
+}
+/* What's outside the slide shows faintly while it's being moved off. */
+.dk-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--bg) 72%, transparent);
+}
+.dk-selbox,
+.dk-hoverbox,
+.dk-groupbox,
+.dk-marquee,
+.dk-guide {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+}
+.dk-selbox {
+  box-shadow: 0 0 0 calc(1.5px / var(--k)) var(--accent);
+}
+.dk-hoverbox {
+  box-shadow: 0 0 0 calc(1px / var(--k))
+    color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.dk-groupbox {
+  outline: calc(1px / var(--k)) dashed var(--accent);
+}
+/* A linked thing, while editing: a link mark inside its top right corner. */
+.dk-linkmark {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: calc(20px / var(--k));
+  height: calc(20px / var(--k));
+  margin: calc(6px / var(--k)) 0 0 calc(-26px / var(--k));
+  border-radius: 50%;
+  background: #fff;
+  color: #1d1d1f;
+  box-shadow:
+    0 0 0 calc(0.5px / var(--k)) rgba(0, 0, 0, 0.18),
+    0 calc(1px / var(--k)) calc(4px / var(--k)) rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+.dk-linkmark.out {
+  margin: calc(-10px / var(--k)) 0 0 calc(8px / var(--k));
+}
+.dk-linkmark.out.before {
+  margin-left: calc(-28px / var(--k));
+}
+.dk-linkmark .i {
+  width: calc(12px / var(--k));
+  height: calc(12px / var(--k));
+  stroke-width: 2;
+}
+.dk-h {
+  position: absolute;
+  z-index: 6;
+  width: calc(10px / var(--k));
+  height: calc(10px / var(--k));
+  margin: calc(-5px / var(--k)) 0 0 calc(-5px / var(--k));
+  border: calc(1.5px / var(--k)) solid var(--accent);
+  border-radius: calc(2.5px / var(--k));
+  background: #fff;
+  pointer-events: auto;
+  touch-action: none;
+}
+.dk-h.h-nw,
+.dk-h.h-se {
+  cursor: nwse-resize;
+}
+.dk-h.h-ne,
+.dk-h.h-sw {
+  cursor: nesw-resize;
+}
+.dk-h.h-n,
+.dk-h.h-s {
+  cursor: ns-resize;
+}
+.dk-h.h-e,
+.dk-h.h-w {
+  cursor: ew-resize;
+}
+.dk-h.dk-rot {
+  left: 50%;
+  top: calc(-26px / var(--k));
+  border-radius: 50%;
+  cursor: grab;
+}
+.dk-h.dk-rot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: calc(1.5px / var(--k));
+  height: calc(12px / var(--k));
+  background: var(--accent);
+  transform: translateX(-50%);
+}
+.dk-guide {
+  background: #ff3d7f;
+}
+.dk-guide.v {
+  top: -100vmax;
+  bottom: -100vmax;
+  width: calc(1px / var(--k));
+}
+.dk-guide.h {
+  left: -100vmax;
+  right: -100vmax;
+  height: calc(1px / var(--k));
+}
+.dk-marquee {
+  border: calc(1px / var(--k)) solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.dk-size {
+  position: absolute;
+  z-index: 6;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--btn-ink, #fff);
+  font: 500 10.5px/1 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Text typed in place. */
+.dk-te-box {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 0 calc(1.5px / var(--k)) var(--accent);
+}
+.dk-te-box.v-middle {
+  justify-content: center;
+}
+.dk-te-box.v-bottom {
+  justify-content: flex-end;
+}
+/* A table's cell typed in (CellEditor.jsx), over the cell. */
+.dk-cell-ed {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  box-shadow: 0 0 0 calc(2px / var(--k, 1)) var(--accent);
+}
+.dk-cell-ed textarea {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  line-height: 1.25;
+  resize: none;
+  overflow: hidden;
+  caret-color: var(--dk-accent);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.dk-te {
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  caret-color: var(--dk-accent);
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.dk-te ::selection {
+  background: color-mix(in srgb, var(--dk-accent) 35%, transparent);
+}
+.dk-te > div {
+  min-height: 1lh;
+}
+.dk-te b {
+  font-weight: 700;
+}
+.dk-te .a {
+  color: var(--dk-accent);
+}
+.dk-te:is(.li-bullet, .li-number, .li-dash) {
+  counter-reset: dk-li;
+}
+.dk-te:is(.li-bullet, .li-number, .li-dash) > div {
+  position: relative;
+  padding-left: 1.15em;
+  counter-increment: dk-li;
+}
+.dk-te:is(.li-bullet, .li-number, .li-dash) > div::before {
+  position: absolute;
+  left: 0;
+  color: var(--dk-accent);
+}
+.dk-te.li-bullet > div::before {
+  content: '•';
+}
+.dk-te.li-dash > div::before {
+  content: '–';
+}
+.dk-te.li-number > div::before {
+  content: counter(dk-li) '.';
+}
+.dk-ln.li {
+  gap: 0;
+}
+.dk-ln.li > .dk-mk {
+  width: 1.15em;
+  min-width: 1.15em;
+}
+
+.dk-notes {
+  border-top: var(--hair) solid var(--line-2);
+  background: var(--surface);
+}
+.dk-notes-h {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--fg-3);
+  font: 500 11.5px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-notes-h .i {
+  width: 13px;
+  height: 13px;
+}
+.dk-notes-ta {
+  display: block;
+  width: 100%;
+  height: 92px;
+  padding: 0 14px 10px;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  background: none;
+  color: var(--fg);
+  font: 13px/1.5 var(--f-ui);
+}
+.dk-notes-ta::placeholder {
+  color: var(--fg-4);
+}
+
+/* The inspector. */
+.dk-insp {
+  --fz-h: 28px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: var(--hair) solid var(--line-2);
+}
+.dk-tabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 8px 10px;
+  border-bottom: var(--hair) solid var(--line-2);
+}
+.dk-tabs button {
+  flex: 1;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--fg-3);
+  font: 500 12px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-tabs button:hover {
+  color: var(--fg);
+}
+.dk-tabs button.on {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.dk-insp-b {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dk-insp-in.ro {
+  pointer-events: none;
+  opacity: 0.6;
+}
+.dk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--fg);
+  font: 500 12px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface-3) 70%, var(--fg) 8%);
+}
+.dk-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.dk-btn .i {
+  width: 13px;
+  height: 13px;
+}
+/* A chart's numbers (Inspector.jsx DataGrid): a label column, a column a
+   series, and a button to take a row away. */
+.dk-dg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dk-dg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(var(--n), minmax(0, 1fr)) 22px;
+  gap: 4px;
+  align-items: center;
+}
+.dk-dg input {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--fg);
+  font: 12px/1 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.dk-dg input:not(.lab) {
+  text-align: right;
+}
+.dk-dg-row.head input {
+  background: transparent;
+  color: var(--fg-2);
+  font-weight: 500;
+  text-align: right;
+}
+.dk-dg input:focus {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.dk-dg-x {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg-3);
+  cursor: pointer;
+}
+.dk-dg-x .i {
+  width: 12px;
+  height: 12px;
+}
+.dk-dg-x:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.dk-dg-x:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.dk-dg-acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.dk-row3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.dk-row6 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+}
+.dk-sw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 2px 0 4px;
+}
+.dk-swb {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent);
+  color: var(--fg-3);
+  cursor: pointer;
+}
+.dk-swb.on {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent),
+    0 0 0 2px var(--surface),
+    0 0 0 3.5px var(--accent);
+}
+.dk-swb.none {
+  background: var(--surface-3);
+}
+.dk-swb.none .i {
+  width: 12px;
+  height: 12px;
+}
+.dk-swb.pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.dk-trs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.dk-tr {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 8px 2px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--fg-2);
+  font: 500 10.5px/1.15 var(--f-ui);
+  text-align: center;
+  cursor: pointer;
+}
+.dk-tr:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.dk-tr.on {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--fg);
+}
+.dk-tri {
+  width: 30px;
+  height: 20px;
+  overflow: visible;
+}
+.dk-tri rect {
+  stroke-width: 1.2;
+}
+.dk-tri .a {
+  fill: color-mix(in srgb, var(--fg) 14%, transparent);
+  stroke: color-mix(in srgb, var(--fg) 40%, transparent);
+}
+.dk-tri .b {
+  fill: var(--accent);
+  stroke: var(--accent);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.dk-tri.fx-none .b {
+  opacity: 0;
+}
+.dk-tr:hover .dk-tri .b,
+.dk-tr.on .dk-tri .b {
+  animation: dk-tri 1.4s var(--ease) infinite;
+}
+.dk-tr:hover .dk-tri.fx-push .a,
+.dk-tr.on .dk-tri.fx-push .a {
+  animation: dk-tri-out 1.4s var(--ease) infinite;
+}
+@keyframes dk-tri {
+  0%,
+  15% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  55%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dk-tri-out {
+  0%,
+  15% {
+    transform: none;
+  }
+  55%,
+  100% {
+    transform: translateX(-100%);
+  }
+}
+.dk-tr:is(:hover, .on) .fx-dissolve .b,
+.dk-tr:is(:hover, .on) .fx-black .b,
+.dk-tr:is(:hover, .on) .fx-blur .b,
+.dk-tr:is(:hover, .on) .fx-magic .b {
+  animation-name: dk-tri-fade;
+}
+@keyframes dk-tri-fade {
+  0%,
+  15% {
+    opacity: 0;
+  }
+  55%,
+  100% {
+    opacity: 1;
+  }
+}
+.dk-tr:is(:hover, .on) .fx-zoom .b {
+  animation-name: dk-tri-zoom;
+}
+@keyframes dk-tri-zoom {
+  0%,
+  15% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  55%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dk-tr:is(:hover, .on) :is(.fx-flip, .fx-cube) .b {
+  animation-name: dk-tri-flip;
+}
+@keyframes dk-tri-flip {
+  0%,
+  15% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  55%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dk-tr:is(:hover, .on) .fx-wipe .b {
+  animation-name: dk-tri-wipe;
+}
+@keyframes dk-tri-wipe {
+  0%,
+  15% {
+    opacity: 1;
+    clip-path: inset(0 0 0 100%);
+  }
+  55%,
+  100% {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+.dk-order {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dk-order li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px 24px;
+  align-items: center;
+  gap: 2px;
+  border-radius: 7px;
+}
+.dk-order li.on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.dk-order-name {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: 12px/1.3 var(--f-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.dk-order-n {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--fg-2);
+  font: 600 10px/1 var(--f-ui);
+}
+.dk-order-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dk-order-name small {
+  color: var(--fg-4);
+  font-size: 11px;
+}
+.dk-mini {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg-3);
+  cursor: pointer;
+}
+.dk-mini:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.dk-mini:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.dk-mini .i {
+  width: 13px;
+  height: 13px;
+}
+.dk-themes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+.dk-theme {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-2);
+  font: 500 11.5px/1.2 var(--f-ui);
+  cursor: pointer;
+}
+.dk-theme .dk-frame {
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+.dk-theme:hover .dk-frame {
+  box-shadow: 0 0 0 1px var(--line-3);
+}
+.dk-theme.on {
+  color: var(--fg);
+}
+.dk-theme.on .dk-frame {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3.5px var(--accent);
+}
+.dk-looks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.dk-look {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--fg-2);
+  font: 500 12px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-look:hover {
+  background: var(--surface-2);
+}
+.dk-look.on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--fg);
+}
+.dk-look-sw {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent);
+}
+.dk-look-sw i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.dk-pairs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.dk-pair {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 2px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--fg-3);
+  font: 500 10px/1.1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-pair b {
+  color: var(--fg);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+}
+.dk-pair span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dk-pair:hover {
+  background: var(--surface-3);
+}
+.dk-pair.on {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--fg);
+}
+.dk-fr {
+  color: var(--fg-4);
+  font: 500 10.5px/1 var(--f-ui);
+}
+
+/* Popovers: New slide's layouts. */
+.dk-layouts {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+.dk-layouts > b {
+  color: var(--fg);
+  font: 500 12.5px/1 var(--f-ui);
+}
+.dk-layouts-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dk-layouts-h > b {
+  color: var(--fg);
+  font: 500 12.5px/1 var(--f-ui);
+}
+.dk-link,
+.menu .dk-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  min-height: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  font: 500 12px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-link:hover,
+.menu .dk-link:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.dk-link .i {
+  width: 13px;
+  height: 13px;
+}
+.dk-layouts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 132px);
+  gap: 12px 10px;
+  max-height: min(560px, 70vh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dk-lt,
+.menu .dk-lt {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  width: auto;
+  min-height: 0;
+  border-radius: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-2);
+  font: 500 11.5px/1.2 var(--f-ui);
+  cursor: pointer;
+}
+.dk-lt .dk-frame {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+.dk-lt:hover,
+.menu .dk-lt:hover {
+  background: none;
+  color: var(--fg);
+}
+.dk-lt:hover .dk-frame {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+/* Templates (TemplateGallery.jsx): kinds down the left, cards of decks
+   that flip through their slides, one opened big. */
+.lv-modal.lv-wide:has(.dk-gal) {
+  width: min(1140px, 100%);
+}
+.lv-modal:has(.dk-gal) .modal-b {
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+.dk-gal {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  height: min(680px, calc(100dvh - 160px));
+  border-top: var(--hair) solid var(--line-2);
+}
+.dk-gal-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 10px;
+  border-right: var(--hair) solid var(--line-2);
+  overflow: auto;
+}
+.dk-gal-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--fg-2);
+  font: 500 13px/1 var(--f-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.dk-gal-nav button:hover {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+.dk-gal-nav button.on {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.dk-gal-nav small {
+  color: var(--fg-4);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.dk-gal-main {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dk-gal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 260px);
+  justify-content: center;
+  gap: 26px 22px;
+  padding: 22px 22px 32px;
+}
+.dk-gal-card {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+.dk-gal-shot {
+  position: relative;
+  display: block;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 var(--hair) var(--line-2),
+    0 8px 24px rgba(0, 0, 0, 0.1);
+  transition:
+    box-shadow 0.15s var(--ease),
+    transform 0.15s var(--ease);
+}
+.dk-gal-card:hover .dk-gal-shot {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 12px 30px rgba(0, 0, 0, 0.14);
+  transform: translateY(-2px);
+}
+.dk-gal-card b {
+  font: 600 13.5px/1.2 var(--f-ui);
+}
+.dk-gal-card small {
+  color: var(--fg-3);
+  font: 12px/1.3 var(--f-ui);
+}
+.dk-gal-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(10, 11, 13, 0.5);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.15s var(--ease);
+}
+.dk-gal-card:hover .dk-gal-dots {
+  opacity: 1;
+}
+.dk-gal-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+}
+.dk-gal-dots i.on {
+  background: #fff;
+}
+.dk-gal-detail {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+.dk-gal-dh {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: var(--hair) solid var(--line-2);
+}
+.dk-gal-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--fg-2);
+  font: 500 12.5px/1 var(--f-ui);
+  cursor: pointer;
+}
+.dk-gal-back:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.dk-gal-back .i {
+  width: 14px;
+  height: 14px;
+}
+.dk-gal-dt {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.dk-gal-dt b {
+  font: 600 15px/1.2 var(--f-ui);
+}
+.dk-gal-dt span {
+  color: var(--fg-3);
+  font: 12.5px/1.35 var(--f-ui);
+}
+.dk-gal-acts {
+  display: flex;
+  gap: 8px;
+}
+.dk-gal-big {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.dk-gal-bigslide {
+  max-width: 100%;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 var(--hair) var(--line-2),
+    0 18px 50px rgba(0, 0, 0, 0.18);
+}
+.dk-gal-strip {
+  display: flex;
+  gap: 10px;
+  padding: 12px 20px 16px;
+  overflow-x: auto;
+  border-top: var(--hair) solid var(--line-2);
+  scrollbar-width: thin;
+}
+.dk-gal-strip button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: none;
+  box-shadow: 0 0 0 var(--hair) var(--line-2);
+  cursor: pointer;
+}
+.dk-gal-strip button:hover {
+  box-shadow: 0 0 0 1px var(--line-3);
+}
+.dk-gal-strip button.on {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+
+@media (max-width: 1100px) {
+  .dk-ed,
+  .dk-ed.ro {
+    grid-template-columns: 146px minmax(0, 1fr) 248px;
+  }
+  .dk-ed.gridview {
+    grid-template-columns: minmax(0, 1fr) 248px;
+  }
+  .dk-count {
+    display: none;
+  }
+  .dk-th-row {
+    grid-template-columns: 14px 104px;
+  }
+  .dk-tb span {
+    display: none;
+  }
+  .dk-tb {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 760px) {
+  .dk-ed,
+  .dk-ed.ro {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 46px 84px minmax(0, 1fr) 40%;
+  }
+  .dk-ed.gridview {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 46px minmax(0, 1fr) 40%;
+  }
+  .dk-gal {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .dk-gal-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: var(--hair) solid var(--line-2);
+  }
+  .dk-gal-nav button {
+    flex: none;
+  }
+  .dk-gal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dk-gal-dh {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dk-list {
+    flex-direction: row;
+    padding: 10px;
+    border-right: 0;
+    border-bottom: var(--hair) solid var(--line-2);
+  }
+  .dk-th-n {
+    display: none;
+  }
+  .dk-th-row {
+    grid-template-columns: 104px;
+  }
+  .dk-th-add {
+    flex: none;
+    width: 104px;
+    height: 58px;
+    margin: 0;
+  }
+  .dk-insp {
+    border-left: 0;
+    border-top: var(--hair) solid var(--line-2);
+  }
+  .dk-notes {
+    display: none;
+  }
+}
+
+/* What the agent changes (DeckAgent.jsx): the slide shown, or the whole
+   deck, a switch of two. */
+.dk-ag-on {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 99px;
+  background: var(--surface-2);
+}
+.dk-ag-on button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px 0 7px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--fg-3);
+  font: 500 11.5px/1 var(--f-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dk-ag-on button:hover {
+  color: var(--fg);
+}
+.dk-ag-on button.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--fg);
+}
+.dk-ag-on .i {
+  width: 12px;
+  height: 12px;
+}

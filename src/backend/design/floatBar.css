@@ -1,0 +1,210 @@
+/* The selection's options on the stage (FloatBar.jsx): the inspector's
+   fields used most, in a bar by the layer, and its sections in popovers
+   from it. Its fields are the inspector's (.fz-*), sized for one row. */
+
+.dz-fbar {
+  position: absolute;
+  z-index: 7;
+  --fz-h: 28px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--fg-2);
+  /* Solid, as the inspector's popovers: the page's own words never show
+     through it. */
+  background: var(--surface);
+  outline: var(--hair) solid var(--line-3);
+  outline-offset: calc(var(--hair) * -1);
+  box-shadow: var(--pop-shadow);
+  white-space: nowrap;
+  cursor: default;
+  animation: dz-fb-in 0.12s ease-out;
+}
+@keyframes dz-fb-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dz-fbar {
+    animation: none;
+  }
+}
+.dz-fbar > span {
+  flex: none;
+  display: block;
+  min-width: 0;
+}
+.dz-fbar > span > .fz-field,
+.dz-fbar > span > .fz-seg {
+  width: 100%;
+}
+.dz-fb-font {
+  width: 136px;
+}
+.dz-fb-weight {
+  width: 104px;
+}
+.dz-fb-num {
+  width: 72px;
+}
+/* A text's size has its variable button and its sizes menu beside the
+   number too. */
+.dz-fb-size {
+  width: 96px;
+}
+/* A percentage has its sign after the number. */
+.dz-fb-pct {
+  width: 84px;
+}
+/* A number from a variable reads as its name (radius-lg), as in the
+   inspector: as wide as the name, up to a point. */
+.dz-fb-num:has(> .has-pill) {
+  width: auto;
+  min-width: 72px;
+  max-width: 136px;
+}
+.dz-fb-num .fz-varpill.fz-numvar {
+  flex: 0 1 auto;
+}
+.dz-fb-align,
+.dz-fb-fit {
+  width: 84px;
+}
+.dz-fb-sep {
+  flex: none;
+  width: var(--hair);
+  height: 20px;
+  margin: 0 3px;
+  background: var(--line-3);
+}
+.dz-fb-ib.fz-ib {
+  flex: none;
+}
+.dz-fb-swatch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--fz-h);
+  height: var(--fz-h);
+  border-radius: 6px;
+}
+.dz-fb-swatch:hover,
+.dz-fb-swatch.on {
+  background: var(--surface-2);
+}
+.dz-fb-swatch .fz-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+/* (A ring, so a white or clear colour still reads on the bar.) */
+.dz-fb-swatch .fz-swatch::after {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 18%, transparent);
+}
+.dz-fb-btn.btn {
+  flex: none;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.dz-fb-btn.btn .i {
+  width: 15px;
+  height: 15px;
+}
+.dz-fb-btn.btn.is-icon {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.dz-fb-btn.on {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.dz-fb-btn .spin {
+  width: 12px;
+  height: 12px;
+}
+.dz-fb-askbtn.btn .i {
+  color: var(--accent);
+}
+
+/* Asking the agent: the bar is the line to it. */
+.dz-fbar.is-asking {
+  width: min(460px, calc(100% - 16px));
+  gap: 6px;
+  padding: 0 6px 0 12px;
+}
+.dz-fb-spark.i {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+.dz-fb-ask {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: 13px var(--f-ui);
+  color: var(--fg);
+}
+.dz-fb-ask::placeholder {
+  color: var(--fg-4);
+}
+.dz-fb-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--btn-ink);
+  background: var(--btn);
+}
+.dz-fb-send:hover:not(:disabled) {
+  background: var(--btn-hover);
+}
+.dz-fb-send:disabled {
+  opacity: 0.35;
+}
+.dz-fb-send .i {
+  width: 14px;
+  height: 14px;
+}
+
+/* A popover from the bar: sections of the inspector, as they are there. */
+.fz-pop.dz-fbpop {
+  width: 292px;
+  max-height: min(74vh, 640px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* An SVG shape's stroke: a ring of its paint. No paint: crossed out. */
+.dz-fb-swatch .fz-swatch.dz-fb-ring {
+  background: none;
+}
+.dz-fb-swatch .fz-swatch.dz-fb-ring::before {
+  -webkit-mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+  mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+}
+.dz-fb-swatch .fz-swatch.dz-fb-none {
+  background: var(--surface-1);
+}
+.dz-fb-swatch .fz-swatch.dz-fb-none::before {
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 0.75px),
+    var(--danger, #e5484d) calc(50% - 0.75px) calc(50% + 0.75px),
+    transparent calc(50% + 0.75px)
+  );
+}

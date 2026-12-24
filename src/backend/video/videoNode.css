@@ -1,0 +1,83 @@
+/* A video edit on the canvas (canvasNodes.jsx): its export, else its
+   first frame (MovieCover.jsx), and the inspector's way into the editor. */
+
+.lv-movie {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.lv-movie-cover {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}
+.lv-movie-cover img,
+.lv-movie-cover canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.lv-movie-cover [hidden] {
+  display: none;
+}
+.lv-movie-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.lv-movie-empty .i {
+  width: 20px;
+  height: 20px;
+  color: var(--c2);
+}
+.lv-movie.ps-prev {
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+.lv-movie.ps-prev video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.lv-to-video {
+  width: 100%;
+  justify-content: center;
+  margin-top: 8px;
+}
+.lv-to-video .i {
+  color: var(--c2);
+}
+.lv-movie .badge .spin {
+  width: 10px;
+  height: 10px;
+}
+/* Being made here: the badge fills as it goes. */
+.lv-movie-busy {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 45%, rgba(0, 0, 0, 0.6)) var(--p),
+    rgba(0, 0, 0, 0.6) var(--p)
+  );
+}
+.lv-movie-bad {
+  color: var(--bad);
+}
+.lv-movie-export {
+  width: 100%;
+  justify-content: center;
+  margin-top: 8px;
+}
+.lv-movie-export .spin {
+  width: 12px;
+  height: 12px;
+}

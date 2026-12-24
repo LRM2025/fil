@@ -1,0 +1,106 @@
+/* Rive animations (RiveView.jsx): a tile as tall as the artboard's own
+   shape, and its full view (taking the pointer) with a bar of controls
+   under it, as a Lottie's (lottie.css). */
+
+.lv-rive {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+.lv-rive > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  /* On a tile the pointer moves and picks the node. */
+  pointer-events: none;
+}
+.lv-rive-live > canvas {
+  pointer-events: auto;
+}
+.lv-rive-failed {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 120px;
+  padding: 16px;
+  color: var(--fg-3);
+  font-size: 12px;
+  text-align: center;
+}
+.lv-rive-failed .i {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---------- full view ---------- */
+
+.lv-rive-full {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.lv-rive-fit {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  container-type: size;
+}
+.lv-rive-fit .lv-rive {
+  /* As large as fits, at its own shape. */
+  width: min(100cqw, 100cqh * var(--r, 1));
+}
+.lv-rive-back-light .lv-rive-fit .lv-rive {
+  background: #fff;
+}
+.lv-rive-back-dark .lv-rive-fit .lv-rive {
+  background: #111;
+}
+.lv-rive-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 auto 16px;
+  padding: 6px 8px;
+  max-width: calc(100% - 32px);
+  border-radius: 12px;
+  background: var(--surface);
+  outline: var(--hair) solid var(--line);
+  outline-offset: calc(var(--hair) * -1);
+}
+.lv-rive-bar .icon-btn,
+.lv-rive-backbtn {
+  flex: none;
+}
+.lv-rive-pick {
+  flex: none;
+  width: auto;
+  max-width: 220px;
+  height: 30px;
+}
+.lv-rive-facts {
+  flex: none;
+  font-size: 11px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .lv-rive-facts {
+    display: none;
+  }
+}
+/* In the full view's strip of files: itself, small. */
+.lv-strip-rive {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}

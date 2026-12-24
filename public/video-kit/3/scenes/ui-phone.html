@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.30 click · 0.52 swipe · 3.02 notify · 3.36 ting">
+<title>Unlocked</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .stage * { box-sizing: border-box; }
+  /* Tints the frames are drawn with, from the variables above: dark mode
+     lights the ground with the screen's own glow, light mode casts shadows. */
+  .stage {
+    --wbar: color-mix(in srgb, var(--card) 90%, var(--ink));
+    --wedge: color-mix(in srgb, var(--ink) 17%, transparent);
+    --whi: color-mix(in srgb, var(--ink) 16%, transparent);
+    --wshadow: 0 0 0 0.08cqw color-mix(in srgb, var(--bg) 60%, transparent), 0 0 6cqw color-mix(in srgb, var(--accent) 9%, transparent), 0 2.4cqw 6cqw color-mix(in srgb, var(--bg) 85%, transparent);
+    --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+    --lift: color-mix(in srgb, var(--card) 70%, var(--bg));
+    --hi: var(--ink);
+  }
+  [data-mode="light"] .stage {
+    --wbar: color-mix(in srgb, var(--card) 93%, var(--ink));
+    --wedge: color-mix(in srgb, var(--ink) 15%, transparent);
+    --whi: color-mix(in srgb, var(--card) 80%, transparent);
+    --wshadow: 0 0.12cqw 0.3cqw color-mix(in srgb, var(--ink) 9%, transparent), 0 1.4cqw 3.2cqw color-mix(in srgb, var(--ink) 11%, transparent), 0 4.5cqw 9cqw color-mix(in srgb, var(--ink) 13%, transparent);
+    --glow: color-mix(in srgb, var(--accent) 9%, transparent);
+    --lift: var(--card);
+    --hi: var(--card);
+  }
+  .ground { position: absolute; inset: 0; background: radial-gradient(70% 80% at 50% 45%, var(--lift), var(--bg) 75%); }
+  .kicker {
+    margin: 0; font-family: var(--font-mono); font-size: 1.2cqw; font-weight: 500; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted); white-space: nowrap;
+  }
+  .headline {
+    margin: 0; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    line-height: 1.04;
+  }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.25em -0.3em -0.28em -0.3em); }
+  .headline .wi { display: inline-block; }
+  /* The stand-in: a calm phone app in the scene's colours, sized in its
+     slot's own units (cqw = a hundredth of the screen's width). */
+  .papp { position: absolute; inset: 0; background: var(--card); color: var(--ink); font-family: var(--font-text); font-kerning: none; text-rendering: geometricPrecision;
+    font-size: 4.2cqw; line-height: 1.25; overflow: hidden; text-align: left; }
+  .papp p, .papp h4 { margin: 0; white-space: nowrap; }
+  /* Its own layer for each line of words, so they draw whole when the phone turns in 3D. */
+  .papp p, .papp h4, .papp .hd span { backface-visibility: hidden; }
+  .papp .sb { position: absolute; left: 9cqw; right: 8cqw; top: 4.4cqw; display: flex; align-items: center; font-weight: 600; font-size: 4.4cqw; }
+  .papp .sb .sp { flex: 1; }
+  .papp .sb .sig { display: flex; align-items: flex-end; gap: 0.7cqw; height: 3cqw; margin-right: 2cqw; }
+  .papp .sb .sig i { width: 1cqw; border-radius: 0.3cqw; background: var(--ink); }
+  .papp .sb .sig i:nth-child(1) { height: 35%; } .papp .sb .sig i:nth-child(2) { height: 55%; } .papp .sb .sig i:nth-child(3) { height: 78%; } .papp .sb .sig i:nth-child(4) { height: 100%; }
+  .papp .sb .bat { width: 6.4cqw; height: 3.1cqw; border-radius: 1cqw; box-shadow: inset 0 0 0 0.35cqw color-mix(in srgb, var(--ink) 45%, transparent); padding: 0.7cqw; }
+  .papp .sb .bat::after { content: ''; display: block; width: 70%; height: 100%; border-radius: 0.4cqw; background: var(--ink); }
+  .papp .hd { position: absolute; left: 7cqw; right: 7cqw; top: 4cqw; display: flex; align-items: flex-end; justify-content: space-between; }
+  .papp .hd span { color: var(--muted); font-size: 3.7cqw; }
+  .papp .hd h4 { font-size: 8.6cqw; font-weight: 600; letter-spacing: -0.01em; line-height: 1.05; margin-top: 0.8cqw; }
+  .papp .hd i { width: 9cqw; height: 9cqw; border-radius: 50%; background: linear-gradient(140deg, var(--c2), var(--c1)); }
+  .papp .hero { position: absolute; left: 7cqw; right: 7cqw; top: 26cqw; height: 72cqw; border-radius: 6cqw; overflow: hidden;
+    background: linear-gradient(to bottom, transparent 0 60%, color-mix(in srgb, var(--c2) 26%, var(--bg)) 60%, color-mix(in srgb, var(--accent) 22%, var(--bg)) 100%),
+      radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c1) 80%, var(--hi)) 0 11cqw, transparent 11.3cqw),
+      linear-gradient(to bottom, color-mix(in srgb, var(--accent) 45%, var(--card)), color-mix(in srgb, var(--c2) 55%, var(--card)) 34%, color-mix(in srgb, var(--c1) 60%, var(--card)) 60%); }
+  .papp .hero::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 46%;
+    background: linear-gradient(to top, color-mix(in srgb, var(--bg) 78%, transparent), transparent); }
+  [data-mode="light"] .papp .hero::before { background: linear-gradient(to top, color-mix(in srgb, var(--ink) 62%, transparent), transparent); }
+  .papp .hero .ht { position: absolute; left: 5.5cqw; bottom: 5cqw; color: var(--hi); }
+  [data-mode="light"] .papp .hero .ht { color: var(--card); }
+  .papp .hero .ht b { display: block; font-size: 6cqw; font-weight: 600; letter-spacing: -0.02em; }
+  .papp .hero .ht span { font-size: 3.4cqw; opacity: 0.8; }
+  .papp .hero .play { position: absolute; right: 5cqw; bottom: 5.5cqw; width: 11cqw; height: 11cqw; border-radius: 50%; background: var(--accent); }
+  .papp .hero .play::after { content: ''; position: absolute; left: 54%; top: 50%; transform: translate(-45%, -50%);
+    border-left: 3.6cqw solid var(--accent-ink); border-top: 2.2cqw solid transparent; border-bottom: 2.2cqw solid transparent; }
+  .papp .chips { position: absolute; left: 7cqw; right: 0; top: 105cqw; display: flex; gap: 2.4cqw; }
+  .papp .chips span { padding: 2cqw 4.4cqw; border-radius: 6cqw; font-size: 3.6cqw; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--muted); white-space: nowrap; }
+  .papp .chips span:first-child { background: var(--ink); color: var(--card); }
+  .papp .rows { position: absolute; left: 7cqw; right: 7cqw; top: 122cqw; display: flex; flex-direction: column; }
+  .papp .rw { display: flex; align-items: center; gap: 4cqw; padding: 3.4cqw 0; border-top: 0.35cqw solid var(--line); }
+  .papp .rw:first-child { border-top: 0; }
+  .papp .rw i { width: 15cqw; height: 15cqw; border-radius: 3.6cqw; flex: none; }
+  .papp .rw:nth-child(1) i { background: linear-gradient(150deg, var(--c3), var(--accent)); }
+  .papp .rw:nth-child(2) i { background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--hi) 55%, var(--c1)) 0 3.4cqw, transparent 3.6cqw), linear-gradient(150deg, var(--c1), var(--c2)); }
+  .papp .rw:nth-child(3) i { background: linear-gradient(150deg, var(--c2), var(--c3)); }
+  .papp .rw p { flex: 1; min-width: 0; font-weight: 550; }
+  .papp .rw p span { display: block; font-weight: 400; color: var(--muted); font-size: 3.4cqw; margin-top: 0.6cqw; }
+  .papp .rw em { font-style: normal; color: var(--muted); font-size: 5cqw; }
+  .papp .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 21cqw; display: flex; justify-content: space-around; align-items: flex-start;
+    padding: 4cqw 10cqw 0; border-top: 0.35cqw solid var(--line); background: color-mix(in srgb, var(--card) 92%, var(--bg)); }
+  .papp .tabs i { position: relative; width: 6.4cqw; height: 6.4cqw; color: var(--muted); }
+  .papp .tabs i:first-child { color: var(--accent); }
+  /* Home, search, library, profile: drawn from boxes. */
+  .papp .tabs .t1::before { content: ''; position: absolute; left: 0.6cqw; right: 0.6cqw; top: 2.5cqw; bottom: 0.4cqw; border-radius: 0.9cqw; background: currentColor; }
+  .papp .tabs .t1::after { content: ''; position: absolute; left: 50%; top: 0.3cqw; width: 3.6cqw; height: 3.6cqw; transform: translateX(-50%) rotate(45deg); border-radius: 0.6cqw; background: currentColor; }
+  .papp .tabs .t2::before { content: ''; position: absolute; left: 0.5cqw; top: 0.5cqw; width: 4.2cqw; height: 4.2cqw; border-radius: 50%; box-shadow: inset 0 0 0 0.75cqw currentColor; }
+  .papp .tabs .t2::after { content: ''; position: absolute; left: 4.1cqw; top: 4.1cqw; width: 2.4cqw; height: 0.8cqw; border-radius: 0.4cqw; transform: rotate(45deg); transform-origin: 0 50%; background: currentColor; }
+  .papp .tabs .t3::before { content: ''; position: absolute; inset: 0.4cqw; border-radius: 1.2cqw; box-shadow: inset 0 0 0 0.75cqw currentColor; }
+  .papp .tabs .t3::after { content: ''; position: absolute; left: 1.6cqw; right: 1.6cqw; top: 2.8cqw; height: 0.8cqw; border-radius: 0.4cqw; background: currentColor; }
+  .papp .tabs .t4::before { content: ''; position: absolute; left: 50%; top: 0.3cqw; width: 2.8cqw; height: 2.8cqw; transform: translateX(-50%); border-radius: 50%; background: currentColor; }
+  .papp .tabs .t4::after { content: ''; position: absolute; left: 0.5cqw; right: 0.5cqw; bottom: 0.3cqw; height: 2.6cqw; border-radius: 2cqw 2cqw 0.6cqw 0.6cqw; background: currentColor; }
+  .papp .tabs::after { content: ''; position: absolute; left: 50%; bottom: 2.4cqw; width: 34cqw; height: 1.3cqw; border-radius: 1cqw;
+    transform: translateX(-50%); background: var(--ink); }
+  /* Close to wake: close on the phone's lit lock screen, it unlocks (the
+     padlock opens, the lock screen slides up off the app) while still close;
+     only then the camera draws back in one move, carrying the phone to the
+     right as the headline's first line rises on the left; then the launch
+     lands in your pocket: a notification drops onto the screen as the
+     second line rises, and its tick pops. */
+  .stage {
+    --pbody: color-mix(in srgb, var(--ink) 15%, var(--bg));
+    --pbody2: color-mix(in srgb, var(--ink) 24%, var(--bg));
+    --pside: color-mix(in srgb, var(--ink) 11%, var(--bg));
+    --prim: color-mix(in srgb, var(--ink) 40%, var(--bg));
+    --pedge: color-mix(in srgb, var(--ink) 34%, transparent);
+    --spec: color-mix(in srgb, var(--ink) 42%, transparent);
+    --rimc: color-mix(in srgb, var(--accent) 45%, transparent);
+    --sleep: color-mix(in srgb, var(--bg) 92%, var(--ink));
+    --nbg: color-mix(in srgb, var(--ink) 15%, var(--card));
+    --nsh: var(--bg);
+    --floor: color-mix(in srgb, var(--accent) 30%, transparent);
+    --pglow: 0 0 5cqw color-mix(in srgb, var(--accent) 16%, transparent);
+    --lockink: var(--ink);
+    --wall1: color-mix(in srgb, var(--accent) 50%, var(--bg));
+    --wall2: color-mix(in srgb, var(--c2) 26%, color-mix(in srgb, var(--accent) 34%, var(--bg)));
+    --wall3: color-mix(in srgb, var(--c2) 58%, var(--bg));
+    --wall4: color-mix(in srgb, var(--c1) 62%, var(--bg));
+    --wall5: color-mix(in srgb, var(--c3) 46%, var(--bg));
+  }
+  [data-mode="light"] .stage {
+    --pbody: color-mix(in srgb, var(--ink) 88%, var(--bg));
+    --pbody2: color-mix(in srgb, var(--ink) 74%, var(--bg));
+    --pside: color-mix(in srgb, var(--ink) 72%, var(--bg));
+    --prim: color-mix(in srgb, var(--ink) 45%, var(--bg));
+    --pedge: color-mix(in srgb, var(--card) 26%, transparent);
+    --spec: color-mix(in srgb, var(--card) 45%, transparent);
+    --rimc: color-mix(in srgb, var(--card) 18%, transparent);
+    --sleep: color-mix(in srgb, var(--ink) 96%, var(--bg));
+    --nbg: color-mix(in srgb, var(--ink) 4%, var(--card));
+    --nsh: var(--ink);
+    --floor: color-mix(in srgb, var(--accent) 16%, transparent);
+    --pglow: 0 1.6cqw 3.2cqw color-mix(in srgb, var(--ink) 14%, transparent);
+    --lockink: var(--card);
+    --wall1: color-mix(in srgb, var(--accent) 88%, var(--ink));
+    --wall2: color-mix(in srgb, var(--c2) 30%, color-mix(in srgb, var(--accent) 80%, var(--card)));
+    --wall3: color-mix(in srgb, var(--c2) 82%, var(--card));
+    --wall4: color-mix(in srgb, var(--c1) 85%, var(--card));
+    --wall5: color-mix(in srgb, var(--c3) 75%, var(--ink));
+  }
+  .copy { position: absolute; left: 9cqw; top: 0; bottom: 0; width: 47cqw; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1.7cqw; text-align: left; }
+  .copy .kicker { font-size: 1.25cqw; clip-path: inset(-0.3em -0.3em -0.4em -0.3em); }
+  .copy .kicker span { display: inline-block; }
+  .copy .headline { width: 47cqw; font-size: 7cqw; line-height: 1.02; text-wrap: initial; }
+  .copy .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.12em -0.3em -0.3em -0.3em); }
+  .copy .headline .wi { display: inline-block; }
+  .copy .headline .w.soft { color: var(--muted); }
+  .rig { position: absolute; inset: 0; }
+  .glow2 { position: absolute; left: 75cqw; top: 29cqw; width: 52cqw; height: 48cqw; margin: -24cqw 0 0 -26cqw; pointer-events: none;
+    background: radial-gradient(closest-side, var(--floor), color-mix(in srgb, var(--floor) 40%, transparent) 55%, transparent); }
+  .shade { position: absolute; left: 75cqw; top: 54.8cqw; width: 30cqw; height: 3.6cqw; margin: -1.8cqw 0 0 -15cqw; pointer-events: none; border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 22%, transparent), transparent); }
+  [data-mode="light"] .shade { background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) 16%, transparent), transparent); }
+  .phone { position: absolute; left: 37.4cqw; top: 1.725cqw; width: 25.2cqw; height: 52.8cqw; transform-style: preserve-3d; transform-origin: 50% 50%; }
+  .phone .slab { position: absolute; inset: 0; border-radius: 3.65cqw; background: linear-gradient(180deg, var(--prim), var(--pside) 26%, var(--pside) 74%, var(--prim)); }
+  /* The band: a lit metal edge, a highlight on its upper left and the scene's light on its right. */
+  .phone .body { position: absolute; inset: 0; padding: 0.85cqw; border-radius: 3.65cqw; background: linear-gradient(150deg, var(--pbody2), var(--pbody) 38%, var(--pbody) 70%, var(--pbody2));
+    box-shadow: inset 0 0 0 0.12cqw var(--pedge), inset 0.16cqw 0.2cqw 0 var(--spec), inset -0.16cqw -0.12cqw 0 var(--rimc), inset 0 0 0 0.45cqw color-mix(in srgb, var(--pbody) 70%, var(--bg)), var(--pglow); }
+  .phone .body::before, .phone .body::after { content: ''; position: absolute; width: 0.3cqw; border-radius: 0.2cqw; background: var(--prim); }
+  .phone .body::before { left: -0.25cqw; top: 9cqw; height: 4.4cqw; box-shadow: 0 5.6cqw 0 var(--prim); }
+  .phone .body::after { right: -0.25cqw; top: 12cqw; height: 6.5cqw; }
+  .phone .clip { position: relative; overflow: hidden; border-radius: 2.85cqw; background: var(--card); padding-top: 2.9cqw; }
+  /* The status bar is drawn, so the picture starts below it and the island never covers it. */
+  .phone .sbar { position: absolute; left: 0.85cqw; right: 0.85cqw; top: 0.85cqw; height: 2.9cqw; margin: 0; display: flex; align-items: center;
+    padding: 0 2.3cqw 0 2.6cqw; font-family: var(--font-text); font-size: 1.05cqw; font-weight: 600; color: var(--ink); }
+  .phone .sbar .sp { flex: 1; }
+  .phone .sig { display: flex; align-items: flex-end; gap: 0.16cqw; height: 0.75cqw; margin-right: 0.5cqw; }
+  .phone .sig i { width: 0.24cqw; border-radius: 0.08cqw; background: currentColor; }
+  .phone .sig i:nth-child(1) { height: 35%; } .phone .sig i:nth-child(2) { height: 60%; } .phone .sig i:nth-child(3) { height: 80%; } .phone .sig i:nth-child(4) { height: 100%; }
+  .phone .bat { width: 1.6cqw; height: 0.78cqw; border-radius: 0.25cqw; box-shadow: inset 0 0 0 0.09cqw color-mix(in srgb, currentColor 50%, transparent); padding: 0.16cqw; }
+  .phone .bat::after { content: ''; display: block; width: 72%; height: 100%; border-radius: 0.1cqw; background: currentColor; }
+  .pscreen img { object-position: 50% 0; }
+  .pscreen { position: relative; display: block; width: 100%; aspect-ratio: 9 / 18.35; overflow: hidden; border-radius: 2.85cqw;
+    background: var(--card); container-type: inline-size; transform-origin: 50% 35%; }
+  .phone .island { position: absolute; left: 50%; top: 1.35cqw; width: 6.6cqw; height: 1.85cqw; margin-left: -3.3cqw; border-radius: 1cqw; background: var(--sleep); }
+  /* The notification: drops from under the island onto the screen, below
+     the status bar, inset to the screen's corners; a lighter material with
+     its own shadow, so it sits on any picture without pointing into it. */
+  .phone .notes { position: absolute; inset: 0.85cqw; border-radius: 2.85cqw; overflow: hidden; pointer-events: none; }
+  .phone .note { position: absolute; left: 0.9cqw; right: 0.9cqw; top: 3.1cqw; display: flex; align-items: center; gap: 1.2cqw; padding: 1.15cqw 1.2cqw 1.15cqw 1.15cqw;
+    border-radius: 1.95cqw; background: var(--nbg); color: var(--ink); transform-origin: 50% 0;
+    box-shadow: inset 0 0 0 0.08cqw color-mix(in srgb, var(--ink) 12%, transparent), 0 0.5cqw 1.6cqw color-mix(in srgb, var(--nsh) 55%, transparent), 0 0.1cqw 0.4cqw color-mix(in srgb, var(--nsh) 35%, transparent); }
+  .phone .note .ic { position: relative; flex: none; width: 3.6cqw; height: 3.6cqw; border-radius: 1cqw; background: linear-gradient(140deg, var(--c2), var(--c1)); }
+  .phone .note .ic::after { content: ''; position: absolute; left: 1.36cqw; top: 1.1cqw; border-left: 1.2cqw solid var(--card); border-top: 0.7cqw solid transparent; border-bottom: 0.7cqw solid transparent; }
+  .phone .note .nt { flex: 1; min-width: 0; margin: 0; font-family: var(--font-text); line-height: 1.16; }
+  .phone .note .nt b { display: block; font-weight: 600; font-size: 1.65cqw; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phone .note .nt span { display: block; margin-top: 0.25cqw; font-size: 1.32cqw; color: var(--muted); }
+  /* The tick: a badge on the icon's corner. */
+  .phone .note .ok { position: absolute; right: -0.55cqw; bottom: -0.55cqw; width: 1.85cqw; height: 1.85cqw; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0.24cqw var(--nbg); }
+  .phone .note .ok::after { content: ''; position: absolute; left: 0.66cqw; top: 0.36cqw; width: 0.42cqw; height: 0.8cqw; border: solid var(--accent-ink); border-width: 0 0.2cqw 0.2cqw 0; transform: rotate(40deg); }
+  /* Glass: a faint fixed glare over the whole screen, on the frame. */
+  .phone .glare { position: absolute; inset: 0.85cqw; border-radius: 2.85cqw; pointer-events: none;
+    background: linear-gradient(118deg, color-mix(in srgb, var(--hi) 9%, transparent) 0%, color-mix(in srgb, var(--hi) 3%, transparent) 26%, transparent 42%); }
+  [data-mode="light"] .phone .glare { background: linear-gradient(118deg, color-mix(in srgb, var(--card) 14%, transparent) 0%, transparent 34%); }
+  /* The lock screen: a sheet over the app that slides up and away. */
+  .phone .glass { position: absolute; inset: 0.85cqw; border-radius: 2.85cqw; overflow: hidden; pointer-events: none; }
+  .phone .lockscr { position: absolute; inset: 0; color: var(--lockink);
+    box-shadow: 0 1.2cqw 2.4cqw color-mix(in srgb, var(--bg) 55%, transparent);
+    background: radial-gradient(60% 26% at 8% 12%, var(--wall5), transparent 72%),
+      radial-gradient(70% 34% at 100% 40%, var(--wall3), transparent 72%),
+      radial-gradient(80% 32% at 18% 78%, var(--wall4), transparent 72%),
+      radial-gradient(60% 18% at 50% 22%, color-mix(in srgb, var(--lockink) 12%, transparent), transparent 75%),
+      linear-gradient(180deg, var(--wall1), var(--wall2) 50%, color-mix(in srgb, var(--wall3) 60%, var(--wall2))); }
+  .phone .lockscr .sbar { left: 0; right: 0; top: 0; color: var(--lockink); justify-content: flex-end; }
+  .phone .padlock { position: absolute; left: 50%; top: 4.6cqw; width: 1.15cqw; height: 1.55cqw; margin-left: -0.575cqw; }
+  .phone .padlock::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 0.85cqw; border-radius: 0.22cqw; background: currentColor; }
+  .phone .padlock b { position: absolute; left: 0.2cqw; right: 0.2cqw; top: 0; height: 1.05cqw; border-radius: 0.4cqw 0.4cqw 0 0; box-shadow: inset 0 0 0 0.16cqw currentColor; clip-path: inset(0 0 40% 0); transform-origin: 85% 100%; }
+  .phone .lock { position: absolute; left: 0; right: 0; top: 6.9cqw; margin: 0; text-align: center; }
+  .phone .lock span { display: block; font-family: var(--font-text); font-size: 1.1cqw; font-weight: 500; letter-spacing: 0.01em; opacity: 0.92; }
+  .phone .lock b { display: block; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 7cqw; letter-spacing: -0.035em; line-height: 1.02; }
+  .phone .lkbtn { position: absolute; bottom: 3.6cqw; width: 3.6cqw; height: 3.6cqw; border-radius: 50%; background: color-mix(in srgb, var(--bg) 34%, transparent); }
+  .phone .lkbtn.l { left: 3.4cqw; } .phone .lkbtn.r { right: 3.4cqw; }
+  /* A torch and a camera, drawn from boxes. */
+  .phone .lkbtn::before, .phone .lkbtn::after { content: ''; position: absolute; left: 50%; top: 50%; }
+  .phone .lkbtn.l::before { width: 1.2cqw; height: 0.6cqw; margin: -0.95cqw 0 0 -0.6cqw; background: currentColor; clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%); border-radius: 0.1cqw; }
+  .phone .lkbtn.l::after { width: 0.6cqw; height: 1.15cqw; margin: -0.3cqw 0 0 -0.3cqw; border-radius: 0.12cqw 0.12cqw 0.2cqw 0.2cqw; background: currentColor; }
+  .phone .lkbtn.r::before { width: 1.6cqw; height: 1.15cqw; margin: -0.45cqw 0 0 -0.8cqw; border-radius: 0.3cqw; background: currentColor; }
+  .phone .lkbtn.r::after { width: 0.62cqw; height: 0.62cqw; margin: -0.19cqw 0 0 -0.31cqw; border-radius: 50%; background: color-mix(in srgb, var(--wall2) 80%, var(--bg)); box-shadow: 0 0 0 0.1cqw currentColor, -0.42cqw -0.6cqw 0 -0.14cqw currentColor; }
+  .phone .lhome { position: absolute; left: 50%; bottom: 0.9cqw; width: 8.4cqw; height: 0.35cqw; margin-left: -4.2cqw; border-radius: 0.3cqw; background: currentColor; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="ground"></div>
+  <div class="copy">
+    <p class="kicker" data-fil-text="kicker" data-fil-label="Kicker">Orbit for iPhone</p>
+    <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Every launch, in your pocket.</h1>
+  </div>
+  <div class="rig">
+    <div class="glow2"></div>
+    <div class="shade"></div>
+    <div class="phone">
+      <i class="slab" style="transform: translateZ(-1.2cqw)"></i>
+      <i class="slab" style="transform: translateZ(-0.9cqw)"></i>
+      <i class="slab" style="transform: translateZ(-0.6cqw)"></i>
+      <i class="slab" style="transform: translateZ(-0.3cqw)"></i>
+      <div class="body">
+        <div class="clip">
+          <div class="pscreen" data-fil-image="phone" data-fil-label="Phone screen" data-fil-fit="cover">
+            <div class="papp" aria-hidden="true">
+              <div class="hd"><div><span>Tuesday</span><h4>Today</h4></div><i></i></div>
+              <div class="hero"><p class="ht"><b>Spring launch</b><span>Film · 0:45</span></p><span class="play"></span></div>
+              <p class="chips"><span>All</span><span>Films</span><span>Pictures</span><span>Sites</span></p>
+              <div class="rows">
+                <div class="rw"><i></i><p>Product page<span>Published · 2m</span></p><em>›</em></div>
+                <div class="rw"><i></i><p>Poster, take 4<span>Approved · 1h</span></p><em>›</em></div>
+                <div class="rw"><i></i><p>Brand kit<span>Shared · 3h</span></p><em>›</em></div>
+              </div>
+              <div class="tabs"><i class="t1"></i><i class="t2"></i><i class="t3"></i><i class="t4"></i></div>
+            </div>
+          </div>
+        </div>
+        <p class="sbar">9:41<span class="sp"></span><span class="sig"><i></i><i></i><i></i><i></i></span><span class="bat"></span></p>
+        <div class="glass"><div class="lockscr">
+          <p class="sbar"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="bat"></span></p>
+          <i class="padlock"><b></b></i>
+          <p class="lock"><span>Tuesday 12 May</span><b>9:41</b></p>
+          <i class="lkbtn l"></i><i class="lkbtn r"></i><i class="lhome"></i>
+        </div></div>
+        <div class="notes"><div class="note"><i class="ic"><i class="ok"></i></i><p class="nt" data-fil-text="note" data-fil-label="Notification">Launch published · Live in 4 places</p></div></div>
+        <i class="island"></i>
+        <i class="glare"></i>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+  (() => {
+    const EASE = {
+      in: 'cubic-bezier(.2,.8,.2,1)', move: 'cubic-bezier(.65,0,.35,1)', spring: 'cubic-bezier(.3,1.4,.5,1)',
+      out: 'cubic-bezier(.16,1,.3,1)', soft: 'cubic-bezier(.4,0,.2,1)',
+    };
+    const D = 5;
+    const stage = document.querySelector('.stage');
+    // One animation from 0 s through timed steps: [[seconds, keyframe, easing to the next], ...].
+    const tl = (el, steps, o = {}) => {
+      const end = steps[steps.length - 1][0];
+      const kf = steps.map(([t, p, e]) => Object.assign({}, p, { offset: t / end, easing: e || 'linear' }));
+      if (kf[0].offset > 0) kf.unshift(Object.assign({}, steps[0][1], { offset: 0, easing: 'linear' }));
+      return el.animate(kf, Object.assign({ duration: end * 1000, fill: 'both' }, o));
+    };
+    // The same, but the steps can be replaced later (they span the whole 5 s).
+    const steps = (list) => {
+      const kf = list.map(([t, p, e]) => Object.assign({}, p, { offset: t / D, easing: e || 'linear' }));
+      if (kf[0].offset > 0) kf.unshift(Object.assign({}, list[0][1], { offset: 0, easing: 'linear' }));
+      if (kf[kf.length - 1].offset < 1) kf.push(Object.assign({}, list[list.length - 1][1], { offset: 1 }));
+      return kf;
+    };
+    // A headline's words, each in a mask: returns the inner spans.
+    const split = (el) => {
+      const words = el.textContent.trim().split(/\s+/).filter(Boolean);
+      el.textContent = '';
+      return words.map((w, i) => {
+        const o = document.createElement('span'), x = document.createElement('span');
+        o.className = 'w'; x.className = 'wi'; x.textContent = w;
+        o.append(x); el.append(o);
+        if (i < words.length - 1) el.append(' ');
+        return x;
+      });
+    };
+    const linesOf = (ws) => new Set(ws.map((x) => Math.round(x.parentNode.offsetTop))).size;
+    // As big as fits in `lines` lines (and no word wider than the box), from max down.
+    const fitWords = (el, ws, max, lines = 2, min = 1) => {
+      let fs = max;
+      for (let k = 0; k < 60; k++) {
+        el.style.fontSize = fs + 'cqw';
+        if ((linesOf(ws) <= lines && el.scrollWidth <= el.clientWidth + 1) || fs <= min) break;
+        fs *= 0.96;
+      }
+      return fs;
+    };
+    // One line, as big as fits its box's width, from max down.
+    const fitLine = (el, max, width, min = 0.6) => {
+      let fs = max;
+      for (let k = 0; k < 60; k++) {
+        el.style.fontSize = fs + 'cqw';
+        if (el.scrollWidth <= width + 1 || fs <= min) break;
+        fs *= 0.96;
+      }
+      return fs;
+    };
+    const unit = () => stage.getBoundingClientRect().width / 100;
+    const whenFonts = (fit) => {
+      fit();
+      if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+      addEventListener('resize', fit);
+      if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+    };
+    // A cubic-bezier easing as a function, for paths sampled into keyframes.
+    const bez = (x1, y1, x2, y2) => (x) => {
+      const cx = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+      let lo = 0, hi = 1, t = x;
+      for (let k = 0; k < 40; k++) { t = (lo + hi) / 2; if (cx(t, x1, x2) < x) lo = t; else hi = t; }
+      return cx(t, y1, y2);
+    };
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const span = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+
+    const kicker = document.querySelector('.kicker'), h = document.querySelector('.headline');
+    const ws = split(h);
+    // A headline with a comma near its middle breaks there.
+    {
+      const n = ws.length, at = ws.findIndex((x, i) => (i + 1) / n >= 0.25 && (i + 1) / n <= 0.75 && /,$/.test(x.textContent));
+      if (at >= 0 && n >= 4) ws[at].parentNode.nextSibling.replaceWith(document.createElement('br'));
+    }
+    // The kicker rises as one line, in its own mask.
+    const kin = document.createElement('span');
+    kin.textContent = kicker.textContent; kicker.textContent = ''; kicker.append(kin);
+    // The notification: a title and a line under it (" · " between them).
+    const la = document.querySelector('.note .nt');
+    {
+      const [a, ...b] = la.textContent.split(' · ');
+      const t = document.createElement('b'), s = document.createElement('span');
+      t.textContent = a.trim(); s.textContent = b.join(' · ').trim();
+      la.textContent = ''; la.append(t); if (s.textContent) la.append(s);
+    }
+    const phone = document.querySelector('.phone');
+
+    // The camera, one move: close on the lock screen (2.1x, tilted, the
+    // clock high in the frame) drifting back a touch while it unlocks; then
+    // drawn back to the phone on the right of the frame, the phone turning
+    // toward the words as the move eases out; a slow tail in the same
+    // directions keeps it alive to 5 s. `cx` is where the phone ends up.
+    const ePull = bez(0.55, 0, 0.12, 1), eSide = bez(0.5, 0, 0.14, 1), eTurn = bez(0.5, 0, 0.22, 1), eTail = bez(0, 0, 0.4, 1);
+    const pose = (t, cx) => {
+      const pull = ePull(span(t, 0.78, 2.4)), side = eSide(span(t, 0.84, 2.45)), turn = eTurn(span(t, 0.9, 3.7)), tail = eTail(span(t, 2.0, 5));
+      const s = 2.14 - 0.05 * span(t, 0, 1.1) - (2.09 - 0.88) * pull - 0.03 * tail;
+      const x = (cx - 50.5) * side + 0.9 * tail;
+      const y = 27.6 * (1 - pull) - 0.3 * tail;
+      const ry = 9 - 0.8 * span(t, 0, 0.9) - 30 * turn - 4 * tail, rx = 5 * turn + 1 * tail, rz = 4 - 5.5 * turn - 0.4 * tail;
+      return `translate3d(${x.toFixed(3)}cqw, ${y.toFixed(3)}cqw, 0) perspective(150cqw) rotateY(${ry.toFixed(3)}deg) rotateX(${rx.toFixed(3)}deg) rotateZ(${rz.toFixed(3)}deg) scale3d(${s.toFixed(4)}, ${s.toFixed(4)}, ${s.toFixed(4)})`;
+    };
+    const N = 100;
+    const camera = (cx) => Array.from({ length: N + 1 }, (_, i) => ({ offset: i / N, transform: pose((i / N) * D, cx) }));
+    const phoneAnim = phone.animate(camera(77), { duration: D * 1000, fill: 'both' });
+    const full = (el, list) => el.animate(steps(list), { duration: D * 1000, fill: 'both' });
+    const glow = full(document.querySelector('.glow2'), [[0.9, { opacity: 0, transform: 'translateX(-14cqw) scale(0.7)' }, EASE.soft], [2.6, { opacity: 1, transform: 'translateX(0cqw) scale(1)' }]]);
+    const shade = full(document.querySelector('.shade'), [[1.6, { opacity: 0 }, EASE.soft], [3.2, { opacity: 1 }]]);
+
+    // It unlocks while we are still close: the padlock opens, then the lock
+    // screen slides up off the app in one stroke (a wipe, never a blend), the
+    // app settling from a touch larger beneath it.
+    tl(document.querySelector('.padlock b'), [[0.14, { transform: 'translateY(0)' }, EASE.spring], [0.32, { transform: 'translateY(-0.45cqw)' }]]);
+    tl(document.querySelector('.lockscr'), [[0.33, { transform: 'translateY(0%)' }, 'cubic-bezier(.55,0,.25,1)'], [0.84, { transform: 'translateY(-103%)' }]]);
+    tl(document.querySelector('.pscreen'), [[0.35, { transform: 'scale(1.07)' }, 'cubic-bezier(.3,0,.15,1)'], [1.1, { transform: 'scale(1)' }]]);
+
+    // The launch lands in your pocket: the notification drops from under the
+    // island with a little weight, then its tick pops.
+    const note = document.querySelector('.note');
+    tl(note, [[2.78, { transform: 'translateY(-140%) scale(0.94)', opacity: 0 }, 'cubic-bezier(.3,1.25,.5,1)'], [3.22, { transform: 'translateY(0%) scale(1)', opacity: 1 }]]);
+    tl(note.querySelector('.ok'), [[3.2, { transform: 'scale(0)' }, 'cubic-bezier(.3,1.6,.5,1)'], [3.48, { transform: 'scale(1)' }]]);
+
+    // The words rise in their masks in two beats: the kicker and the first
+    // line as the phone settles, the soft words with the notification (set
+    // in fit, once the words are laid out in their fonts).
+    const T0 = 1.74, T2 = 2.8, DUR = 0.82;
+    const low = { transform: 'translateY(135%)', opacity: 0 }, up = { transform: 'translateY(0%)', opacity: 1 };
+    const rise = (t) => steps([[t, low, EASE.out], [t + DUR, up]]);
+    const wAnims = ws.map((w) => w.animate(rise(T0), { duration: D * 1000, fill: 'both' }));
+    tl(kin, [[T0 - 0.12, { transform: 'translateY(130%)', opacity: 0 }, EASE.out], [T0 - 0.12 + 0.7, up]]);
+
+    const fit = () => {
+      if (!(unit() > 0)) return;
+      const u = unit();
+      fitWords(h, ws, 9, 2, 3);
+      fitLine(kicker, 1.25, 47 * u);
+      // Two tones when it takes two lines: the second in the soft colour; on
+      // one line, the words after a comma.
+      const tops = ws.map((x) => Math.round(x.parentNode.offsetTop)), rows = [...new Set(tops)].sort((a, b) => a - b), two = rows.length > 1;
+      const comma = ws.findIndex((x) => /,$/.test(x.textContent));
+      ws.forEach((x, i) => x.parentNode.classList.toggle('soft', two ? tops[i] !== rows[0] : comma >= 0 && comma < ws.length - 1 && i > comma));
+      ws.forEach((x, i) => wAnims[i].effect.setKeyframes(rise(x.parentNode.classList.contains('soft') ? T2 + 0.03 * (i - ws.findIndex((y) => y.parentNode.classList.contains('soft'))) : T0)));
+      // The phone ends centred in the room the words leave: as far from
+      // their right edge as from the frame's.
+      const right = 9 + Math.max(kicker.scrollWidth, ...ws.map((x) => x.parentNode.offsetLeft + x.parentNode.offsetWidth)) / u;
+      const cx = clamp((100 + right) / 2 - 0.6, 68, 78);
+      phoneAnim.effect.setKeyframes(camera(cx));
+      const shift = `translateX(${(cx - 75).toFixed(2)}cqw)`;
+      glow.effect.setKeyframes(steps([[0.9, { opacity: 0, transform: `translateX(${(cx - 89).toFixed(2)}cqw) scale(0.7)` }, EASE.soft], [2.6, { opacity: 1, transform: `${shift} scale(1)` }]]));
+      shade.effect.setKeyframes(steps([[1.6, { opacity: 0, transform: shift }, EASE.soft], [3.2, { opacity: 1, transform: shift }]]));
+      // The title fits its line; the line under it may take two.
+      fitLine(la.querySelector('b'), 1.65, la.clientWidth, 1.1);
+    };
+    whenFonts(fit);
+  })();
+</script>
+</body>
+</html>

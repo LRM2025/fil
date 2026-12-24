@@ -1,0 +1,22 @@
+/* Languages a video can be spoken or captioned in: [code, name]. */
+export const LANGUAGES = [
+  ['es', 'Spanish'],
+  ['pt', 'Portuguese'],
+  ['fr', 'French'],
+  ['de', 'German'],
+  ['it', 'Italian'],
+  ['ja', 'Japanese'],
+  ['ko', 'Korean'],
+  ['zh-Hans', 'Chinese (Simplified)'],
+  ['zh-Hant', 'Chinese (Traditional)'],
+  ['hi', 'Hindi'],
+  ['id', 'Indonesian'],
+  ['vi', 'Vietnamese'],
+  ['th', 'Thai'],
+  ['tr', 'Turkish'],
+  ['ru', 'Russian'],
+  ['ar', 'Arabic'],
+  ['nl', 'Dutch'],
+  ['pl', 'Polish'],
+  ['en', 'English'],
+];

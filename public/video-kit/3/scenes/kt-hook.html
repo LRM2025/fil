@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.42 tap · 2.44 tap · 2.66 thud · 3.20 pop-soft">
+<title>Knock-on</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  .src { display: none; }
+  /* The headline in two parts, placed by script: the set-up, and the
+     payoff that lands under it, bigger. */
+  .part {
+    position: absolute; left: 50cqw; top: 0; margin: 0; white-space: nowrap;
+    font-family: var(--font-display); font-weight: var(--display-weight);
+    letter-spacing: calc(var(--display-track) * 0.7); line-height: 1.02;
+  }
+  .part .mk { display: block; overflow: hidden; padding: 0.06em 0.12em 0.24em; margin: -0.06em -0.12em -0.24em; }
+  .part .in { display: block; transform-origin: 50% 85%; }
+  .part .wm { display: inline-block; overflow: hidden; padding: 0.06em 0.06em 0.24em; margin: -0.06em -0.06em -0.24em; vertical-align: top; }
+  .part .wm > span { display: inline-block; }
+  .kicker {
+    position: absolute; left: 50cqw; top: 0; margin: 0; display: flex; align-items: center; white-space: nowrap;
+    font-family: var(--font-mono); font-size: 2.6cqw; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--ink);
+  }
+  .kicker .kw { display: inline-block; overflow: hidden; padding: 0.12em 0; margin: -0.12em 0; }
+  .kicker .kw > span { display: inline-block; }
+  .kicker .kw + .kw { margin-left: 0.55em; }
+  .kicker .dot { display: inline-block; width: 0.42em; height: 0.42em; border-radius: 50%; background: var(--accent); margin-right: 0.75em; flex: none; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam">
+    <p class="src" data-fil-text="headline" data-fil-label="Headline">Make the whole launch by tonight.</p>
+    <p class="src" data-fil-text="kicker" data-fil-label="Kicker">Introducing Fil</p>
+  </div>
+</main>
+<script>
+  // Knock-on: the set-up rises in big, a word at a time, and holds the
+  // frame alone. Then it hands over in one move: it shrinks, lifts and
+  // steps back to a softer tone as the payoff comes up under it, twice its
+  // size, a word and then the last word a beat later, each a touch high and
+  // settling. The kicker follows, its dot and then its letters, and the
+  // frame keeps one slow push from first to last.
+  (() => {
+    const D = 5000, T = (s) => Math.min(1, Math.max(0, s / 5));
+    const W = 100;
+    const stage = document.querySelector('.stage');
+    const cam = document.querySelector('.cam');
+    const [srcH, srcK] = document.querySelectorAll('.src');
+    const anim = (el, kf) => el.animate(kf, { duration: D, fill: 'both' });
+    const words = srcH.textContent.trim().split(/\s+/).filter(Boolean);
+    // The payoff: the last word, with the short word before it if there is
+    // one ("by tonight."); one word alone is all payoff.
+    const bare = (w) => w.replace(/[^\p{L}\p{N}]/gu, '');
+    let cut = words.length - 1;
+    if (cut > 1 && bare(words[cut - 1]).length <= 3) cut--;
+    if (words.length === 1) cut = 0;
+    const setupW = words.slice(0, cut), payoff = words.slice(cut).join(' ');
+    // The set-up, a masked word at a time.
+    const A = document.createElement('p'); A.className = 'part setup'; cam.append(A);
+    const aw = setupW.map((w, i) => { const m = document.createElement('span'), x = document.createElement('span'); m.className = 'wm'; x.textContent = w; m.append(x); A.append(m); if (i < setupW.length - 1) A.append(' '); return x; });
+    if (!setupW.length) A.style.display = 'none';
+    // The payoff, one masked line.
+    const B = document.createElement('p'); B.className = 'part payoff'; cam.append(B);
+    const pw = payoff.split(' ');
+    const bw = pw.map((w, i) => { const m = document.createElement('span'), x = document.createElement('span'); m.className = 'wm'; x.textContent = w; m.append(x); B.append(m); if (i < pw.length - 1) B.append(' '); return x; });
+    const kw = srcK.textContent.trim().split(/\s+/).filter(Boolean);
+    const kicker = document.createElement('p'); kicker.className = 'kicker'; cam.append(kicker);
+    const dot = document.createElement('i'); dot.className = 'dot'; kicker.append(dot);
+    const kin = kw.map((w) => { const o = document.createElement('span'), x = document.createElement('span'); o.className = 'kw'; x.textContent = w; o.append(x); kicker.append(o); return x; });
+    // Its letters, each its own, to come in one after another.
+    const kl = [];
+    kin.forEach((x) => { const t = x.textContent; x.textContent = ''; [...t].forEach((c) => { const l = document.createElement('span'); l.textContent = c; l.style.display = 'inline-block'; x.append(l); kl.push(l); }); });
+    if (!kw.length) kicker.style.display = 'none';
+
+    const HIT = 2.0, RISE = 0.44;
+    const awA = aw.map((x) => anim(x, [{ transform: 'none' }, { transform: 'none' }]));
+    const aMove = anim(A, [{ transform: 'translateX(-50%)' }, { transform: 'translateX(-50%)' }]);
+    const aTone = anim(A, [{ color: 'var(--ink)' }, { color: 'var(--ink)' }]);
+    const bA = bw.map((x) => anim(x, [{ transform: 'none' }, { transform: 'none' }]));
+    const klA = kl.map((l) => anim(l, [{ opacity: 0 }, { opacity: 0 }]));
+    const dotA = anim(dot, [{ transform: 'scale(0)' }, { transform: 'scale(0)' }]);
+    const kA = kin.map((x) => anim(x, [{ transform: 'translateY(115%)' }, { transform: 'translateY(115%)' }]));
+    // One slow push from the first frame to the last.
+    anim(cam, [{ transform: 'none', offset: 0 }, { transform: 'scale(1.045)', offset: 1 }]);
+
+    const fit = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      const H = stage.getBoundingClientRect().height / u;
+      const widthOf = (el) => el.offsetWidth / u;
+      // The payoff about twice the set-up, the widest line inside 72% of the
+      // frame (so the push never takes it past three quarters).
+      let s2 = 15;
+      for (let k = 0; k < 80; k++) { B.style.fontSize = s2 + 'cqw'; if (widthOf(B) <= 72) break; s2 *= 0.97; }
+      let s1 = setupW.length ? s2 * 0.46 : s2;
+      for (let k = 0; k < 80 && setupW.length; k++) { A.style.fontSize = s1 + 'cqw'; if (widthOf(A) <= widthOf(B) * 0.8) break; s1 *= 0.97; }
+      const ratio = s2 / s1;
+      const h1 = setupW.length ? s1 * 1.02 : 0, h2 = s2 * 1.02;
+      const kh = kw.length ? 2.6 * 1.3 : 0;
+      const g1 = setupW.length ? s2 * 0.06 : 0, g2 = kw.length ? Math.max(3.4, s2 * 0.26) : 0;
+      const blockH = h1 + g1 + h2 + g2 + kh;
+      // A touch below the middle, where a block of type sits best.
+      const top = (H - blockH) / 2 + 0.6;
+      const yA = top, yB = top + h1 + g1, yK = yB + h2 + g2;
+      const yA0 = H / 2 - h1 / 2;
+      A.style.top = yA + 'cqw'; B.style.top = yB + 'cqw';
+      kicker.style.top = yK + 'cqw';
+      kicker.style.transform = 'translateX(-50%)';
+      B.style.transform = 'translateX(-50%)';
+      const X = 'translateX(-50%)';
+      // The set-up's words, up out of their masks one after another.
+      awA.forEach((a, i) => {
+        const t0 = 0.02 + i * 0.1;
+        a.effect.setKeyframes([
+          { transform: 'translateY(140%)', offset: 0 },
+          { transform: 'translateY(140%)', offset: T(t0), easing: 'cubic-bezier(.2,.9,.3,1)' },
+          { transform: 'translateY(-5%)', offset: T(t0 + 0.42), easing: 'cubic-bezier(.4,0,.3,1)' },
+          { transform: 'none', offset: T(t0 + 0.62) },
+          { transform: 'none', offset: 1 },
+        ]);
+      });
+      // Held in the middle; lifted to its place on the payoff's own curve,
+      // and back to the softer tone as the payoff takes over.
+      const dy0 = yA0 - yA;
+      const curve = 'cubic-bezier(.2,.9,.25,1)';
+      const w1 = widthOf(A);
+      const big = Math.max(1, Math.min(1.65, 88 / Math.max(1, w1)));
+      A.style.transformOrigin = '50% 50%';
+      aMove.effect.setKeyframes(setupW.length ? [
+        { transform: `${X} translateY(${dy0.toFixed(3)}cqw) scale(${big.toFixed(3)})`, offset: 0 },
+        { transform: `${X} translateY(${dy0.toFixed(3)}cqw) scale(${(big * 0.985).toFixed(3)})`, offset: T(HIT), easing: curve },
+        { transform: `${X} translateY(-0.5cqw) scale(1)`, offset: T(HIT + RISE), easing: 'cubic-bezier(.4,0,.3,1)' },
+        { transform: `${X} translateY(0cqw) scale(1)`, offset: T(HIT + RISE + 0.24) },
+        { transform: `${X} translateY(0cqw) scale(1)`, offset: 1 },
+      ] : [{ transform: X }, { transform: X }]);
+      aTone.effect.setKeyframes([
+        { color: 'var(--ink)', offset: 0 },
+        { color: 'var(--ink)', offset: T(HIT + 0.05) },
+        { color: 'var(--muted)', offset: T(HIT + 0.5) },
+        { color: 'var(--muted)', offset: 1 },
+      ]);
+      // The payoff: up out of its line on the same curve, a touch high, and
+      // down onto its baseline with a little give.
+      bA.forEach((a, i) => {
+        const t0 = HIT + i * 0.22;
+        a.effect.setKeyframes([
+          { transform: 'translateY(140%)', offset: 0 },
+          { transform: 'translateY(140%)', offset: T(t0), easing: curve },
+          { transform: 'translateY(-8%)', offset: T(t0 + RISE), easing: 'cubic-bezier(.45,0,.3,1)' },
+          { transform: 'translateY(1.5%) scale(1.01, 0.97)', offset: T(t0 + RISE + 0.14), easing: 'cubic-bezier(.4,0,.3,1)' },
+          { transform: 'none', offset: T(t0 + RISE + 0.32) },
+          { transform: 'none', offset: 1 },
+        ]);
+      });
+      // The kicker: its dot and its words together.
+      const k0 = 3.15;
+      dotA.effect.setKeyframes([
+        { transform: 'scale(0)', offset: 0 },
+        { transform: 'scale(0)', offset: T(k0), easing: 'cubic-bezier(.3,1.6,.5,1)' },
+        { transform: 'none', offset: T(k0 + 0.36) },
+        // One pulse, the last thing that moves.
+
+        { transform: 'none', offset: 1 },
+      ]);
+      kA.forEach((a) => a.effect.setKeyframes([{ transform: 'none' }, { transform: 'none' }]));
+      const step = Math.min(0.03, 0.5 / Math.max(1, kl.length));
+      klA.forEach((a, i) => a.effect.setKeyframes([
+        { opacity: 0, transform: 'translateY(0.25em)', offset: 0 },
+        { opacity: 0, transform: 'translateY(0.25em)', offset: T(k0 + 0.12 + i * step), easing: 'cubic-bezier(.2,.8,.2,1)' },
+        { opacity: 1, transform: 'none', offset: T(k0 + 0.36 + i * step) },
+        { opacity: 1, transform: 'none', offset: 1 },
+      ]));
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

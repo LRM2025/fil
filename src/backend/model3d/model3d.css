@@ -1,0 +1,3599 @@
+/* The 3D editor (ModelEditor.jsx): Layers, the viewport and the side panel
+   under the full view's bar. */
+.m3 {
+  --m3-accent: var(--accent);
+}
+.m3-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+.m3-layers,
+.m3-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.m3-layers {
+  width: 232px;
+}
+.m3-side {
+  width: 312px;
+}
+.m3-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+.m3-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 4px 0 calc(8px + var(--d, 0) * 14px);
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--fg-2);
+  cursor: default;
+  user-select: none;
+}
+.m3-row > .i {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--fg-3);
+}
+.m3-row > span {
+  flex: 1;
+}
+.m3-row:hover {
+  background: var(--surface-2);
+}
+.m3-row.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--fg);
+}
+.m3-row.on > .i {
+  color: var(--accent);
+}
+.m3-row.off > span,
+.m3-row.off > .i {
+  opacity: 0.45;
+}
+.m3-eye {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg-3);
+  opacity: 0;
+}
+.m3-eye .i {
+  width: 14px;
+  height: 14px;
+}
+.m3-row:hover .m3-eye,
+.m3-row.off .m3-eye,
+.m3-eye:focus-visible {
+  opacity: 1;
+}
+.m3-eye:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+/* A row's lock, beside its eye: on hover (taking room from the name only
+   then, as Figma's), and always while it's locked. */
+.m3-row .m3-lock {
+  display: none;
+}
+.m3-row:hover .m3-lock,
+.m3-row:focus-within .m3-lock,
+.m3-row .m3-lock.on {
+  display: grid;
+}
+.m3-row .m3-lock.on {
+  opacity: 1;
+  color: var(--fg-2);
+}
+.m3-row .m3-lock + .m3-eye {
+  margin-left: -6px;
+}
+.m3-rename {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+.m3-hint {
+  margin: 10px 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+
+/* The viewport. */
+.m3-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: radial-gradient(
+    120% 90% at 50% 35%,
+    color-mix(in srgb, var(--fg) 7%, var(--surface-2)),
+    var(--bg) 75%
+  );
+  border: 1px solid var(--line-2);
+}
+.m3-gl-host {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.m3-gl {
+  display: block;
+  outline: none;
+}
+.m3-load {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  color: var(--fg-3);
+  font-size: 12px;
+  pointer-events: none;
+}
+.m3-banner,
+.m3-paintbar,
+.m3-gearbar {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--pop-shadow);
+  font-size: 12.5px;
+  white-space: nowrap;
+  max-width: calc(100% - 24px);
+}
+.m3-banner > .i,
+.m3-gearbar > .i {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+/* A version being viewed, gear made for the character (equip.js) and the
+   paint bar: low, clear of the view's bar at the top right. Only one shows
+   at a time (gear and paint give way to a version, gear to paint). */
+.m3-banner,
+.m3-paintbar,
+.m3-gearbar {
+  bottom: 14px;
+}
+/* In a narrow view the version's buttons go under its words, so the date
+   stays readable (centred by its margins: at left 50% it could only wrap
+   within half the view). */
+.m3-banner {
+  left: 0;
+  right: 0;
+  translate: none;
+  width: fit-content;
+  margin-inline: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 6px;
+}
+.m3-banner > span,
+.m3-paintbar > span,
+.m3-gearbar > span {
+  color: var(--fg-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m3-brush input {
+  width: 96px;
+  accent-color: var(--accent);
+}
+.m3-lean {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  margin: 0;
+  max-width: 300px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+  pointer-events: none;
+}
+/* Which side the view looks from, and whether it's flat (precise.js): quiet,
+   at the view's top left, as Blender names it. */
+.m3-viewname {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  margin: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  font-size: 11.5px;
+  color: var(--fg-2);
+  pointer-events: none;
+}
+.m3-viewname.under {
+  top: 36px;
+}
+/* A drag's readout (Shift steps it), by the pointer, as Figma's. */
+.m3-readout {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border: 1px solid var(--line-2);
+  color: var(--fg);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  pointer-events: none;
+}
+/* Select's box, dragged over empty space. */
+.m3-marquee {
+  position: absolute;
+  z-index: 3;
+  border: 1px solid var(--m3-accent, var(--accent));
+  background: color-mix(
+    in srgb,
+    var(--m3-accent, var(--accent)) 10%,
+    transparent
+  );
+  border-radius: 2px;
+  pointer-events: none;
+}
+.m3-runs {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: min(340px, calc(100% - 24px));
+}
+.m3-runchip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  font-size: 12px;
+}
+.m3-runchip > span:not(.spin) {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.m3-runchip b {
+  font-weight: 540;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m3-runchip small {
+  color: var(--fg-3);
+}
+.m3-runchip.is-failed > .i {
+  color: var(--bad);
+}
+
+/* The side panel. */
+/* As tall as Layers' header (40px with its line), the tabs sharing it. */
+/* The panel's tabs, as Design's: words in a bar as tall as Layers'
+   header, the one open on a soft fill. */
+.m3-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.m3-tabs > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-3);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+.m3-tabs > button:hover {
+  color: var(--fg);
+}
+.m3-tabs > button[aria-selected='true'] {
+  background: var(--surface-3);
+  color: var(--fg);
+  font-weight: 600;
+}
+.m3-tabs .spin {
+  width: 10px;
+  height: 10px;
+}
+.m3-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.m3-sec {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.m3-sec:first-child {
+  border-top: 0;
+}
+.m3-sec h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--fg);
+}
+.m3-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+/* Merge into one (merge.js): with several parts picked a section of its own;
+   in Detail, set off from Simplify by a rule and a heading. */
+.m3-merge {
+  display: grid;
+  gap: 8px;
+}
+.m3-sub {
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--fg);
+}
+.m3-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.m3-vec {
+  display: grid;
+  grid-template-columns: 58px repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 6px;
+}
+.m3-pivot {
+  display: grid;
+  grid-template-columns: 58px 58px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+}
+.m3-pivot > span,
+.m3-pivot-no > span {
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--fg-3);
+}
+.m3-pivot > span small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--fg-4);
+}
+.m3-pivot-no {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 6px;
+}
+.m3-pivot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  height: 58px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.m3-pivot-grid button {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+}
+.m3-pivot-grid button:disabled {
+  cursor: default;
+}
+.m3-pivot-grid i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--fg-4);
+  transition:
+    width 0.12s,
+    height 0.12s;
+}
+.m3-pivot-grid button:hover:not(:disabled) i {
+  width: 5px;
+  height: 5px;
+  background: var(--fg-2);
+}
+.m3-pivot-grid button[aria-pressed='true'] i {
+  width: 8px;
+  height: 8px;
+  background: var(--m3-accent, var(--accent));
+}
+.m3-pivot-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.m3-pivot-side .btn {
+  width: 100%;
+  justify-content: center;
+}
+.m3-pivot-side .btn[aria-pressed='true'] {
+  border-color: color-mix(
+    in srgb,
+    var(--m3-accent, var(--accent)) 60%,
+    transparent
+  );
+  background: color-mix(
+    in srgb,
+    var(--m3-accent, var(--accent)) 22%,
+    transparent
+  );
+  color: var(--fg);
+}
+.m3-vec > span,
+.m3-color > span,
+.m3-slide > span {
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.m3-num {
+  position: relative;
+  display: block;
+}
+.m3-num span {
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  translate: 0 -50%;
+  font-size: 10px;
+  color: var(--fg-4);
+  pointer-events: none;
+}
+.m3-num input {
+  width: 100%;
+  height: 26px;
+  padding: 0 6px 0 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--fg);
+  font: 11.5px/1 var(--f-mono);
+  outline: none;
+}
+.m3-num input:focus {
+  border-color: var(--accent);
+}
+/* A number with its unit after it (3 kg), and no letter before it. */
+.m3-num > i {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  translate: 0 -50%;
+  font: 10px/1 var(--f-mono);
+  font-style: normal;
+  color: var(--fg-4);
+  pointer-events: none;
+}
+.m3-num.has-unit {
+  max-width: 128px;
+}
+.m3-num.has-unit input {
+  padding: 0 32px 0 8px;
+}
+.m3-color {
+  display: grid;
+  grid-template-columns: 58px 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.m3-color input {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line-3);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.m3-color input::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+.m3-color input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+.m3-color code {
+  font: 11.5px var(--f-mono);
+  color: var(--fg-2);
+}
+.m3-slide {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+}
+.m3-slide input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.m3-slide b {
+  font: 500 11px var(--f-mono);
+  color: var(--fg-2);
+  text-align: right;
+}
+.m3-words {
+  width: 100%;
+  resize: vertical;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--fg);
+  font: 12.5px/1.4 var(--f-ui);
+  outline: none;
+}
+.m3-words:focus {
+  border-color: var(--accent);
+}
+.m3-run .m3-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 2px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.m3-run .m3-price .i {
+  width: 12px;
+  height: 12px;
+  color: var(--warn);
+}
+.m3-hist {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.m3-hist .dz-hist {
+  border: 0;
+  width: auto;
+}
+.m3-did {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.m3-did .i {
+  width: 13px;
+  height: 13px;
+  color: var(--ok);
+}
+.m3-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.m3-link:hover {
+  text-decoration: underline;
+}
+.m3-offer {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.m3-offer > b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--fg);
+}
+.m3-offer > b .i {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+.m3-offer > p {
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.m3-ostate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.m3-ostate.is-failed {
+  color: var(--bad);
+}
+.m3-ostate.is-done .i {
+  color: var(--ok);
+}
+
+/* Leaving with unsaved changes. */
+.m3-ask {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: var(--scrim);
+}
+.m3-ask-b {
+  display: grid;
+  gap: 8px;
+  width: min(380px, calc(100% - 32px));
+  padding: 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--pop-shadow);
+}
+.m3-ask-b b {
+  font-size: 14px;
+  font-weight: 560;
+}
+.m3-ask-b p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--fg-3);
+}
+.m3-ask-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* Narrow: the panels stack under the viewport. */
+@media (max-width: 900px) {
+  .scrim.lv-editor.m3 {
+    padding: 10px;
+    overflow-y: auto;
+  }
+  .m3-body {
+    flex-direction: column;
+  }
+  /* (.m3 first: the Timeline's .m3-center > .m3-stage, later in this
+     file, would otherwise squash the view to a strip.) */
+  .m3 .m3-stage,
+  .m3 .m3-center > .m3-stage {
+    flex: none;
+    height: 56vh;
+    order: -1;
+  }
+  .m3 .m3-center {
+    flex: none;
+    order: -1;
+  }
+  .m3-layers,
+  .m3-side {
+    width: auto;
+    max-height: 60vh;
+  }
+}
+
+/* The view's mode (Rendered, Solid, Wireframe…) and Isolate, over the
+   viewport's top right. */
+.m3-viewbar {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.m3-viewbar .seg {
+  background: none;
+  outline: 0;
+  padding: 0;
+}
+.m3-viewbar .seg button {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.m3-viewbar .icon-btn {
+  width: 28px;
+  height: 26px;
+}
+.m3-viewbar .icon-btn[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+.m3-viewbar .i {
+  width: 15px;
+  height: 15px;
+}
+
+/* A section's header (controls.jsx Section): its title, folding when it
+   can (with a few words on what it holds while folded), its buttons. */
+.m3-sec-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  margin: -4px 0 -2px;
+}
+.m3-sec.is-folded {
+  padding-bottom: 12px;
+}
+.m3-fold {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -2px 0;
+  padding: 2px 0;
+  text-align: left;
+}
+.m3-fold h3 {
+  flex: none;
+}
+.m3-fold small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--fg-4);
+}
+.m3-fold .i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  color: var(--fg-4);
+}
+.m3-fold:hover .i,
+.m3-fold:hover h3 {
+  color: var(--fg);
+}
+.m3-sec-acts {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: -4px;
+}
+/* As Design's section buttons: 26 px, a soft fill on hover. */
+.m3-sec-acts .fz-ib {
+  width: 26px;
+  height: 26px;
+}
+.m3-sec-acts .fz-ib .i {
+  width: 15px;
+  height: 15px;
+}
+.m3-presets {
+  display: grid;
+  /* Four across in the side; more, not larger, when it's wide. */
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 6px;
+}
+.m3-presets button {
+  display: grid;
+  /* Swatches in a row, a two-line name below its own. */
+  align-content: start;
+  gap: 4px;
+  padding: 3px 3px 5px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--fg-3);
+  text-align: center;
+}
+.m3-presets button i {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.m3-presets button:hover {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+.m3-presets button[aria-checked='true'] {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.m3-presets button[aria-checked='true'] i {
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
+}
+/* Scene › Lighting › Sky › Photo (SkyPanel.jsx): the sky shown, what's
+   behind the model, then Poly Haven's to search, three across. */
+.m3-sky {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.m3-sky-now {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.m3-sky-now > i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  background: var(--surface-2) center / cover no-repeat;
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+  color: var(--fg-3);
+}
+.m3-sky-now > i .i {
+  width: 16px;
+  height: 16px;
+}
+.m3-sky-now > div {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+.m3-sky-now b {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--fg);
+}
+.m3-sky-now small {
+  font-size: 10.5px;
+  color: var(--fg-3);
+}
+.m3-sky-sun,
+.m3-sky-own {
+  justify-self: start;
+}
+.m3-add-search.m3-sky-search {
+  margin: 4px 0 0;
+}
+.m3-skies {
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+}
+.m3-skies button i {
+  background: var(--surface-2) center / cover no-repeat;
+}
+.m3-skies button span {
+  min-width: 0;
+}
+.m3-sky-more {
+  justify-self: start;
+  font-size: 11px;
+}
+.m3-pick,
+.m3-toggle {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.m3-pick > span,
+.m3-toggle > span {
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.m3-pick select.input {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+/* A file picked for a setting (Particles' picture): its name, cut short. */
+.m3-pick .m3-file {
+  justify-content: flex-start;
+  min-width: 0;
+  height: 28px;
+}
+.m3-pick .m3-file > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.m3-toggle {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.m3-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.m3-item {
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+.m3-item-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 4px 0 2px;
+}
+.m3-item-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--fg);
+  text-align: left;
+}
+button.m3-item-name:hover {
+  background: var(--surface-3);
+}
+.m3-item-name > .i {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--fg-3);
+}
+.m3-item-name > span {
+  flex: 1;
+  min-width: 0;
+}
+.m3-item-name small {
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.m3-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  outline: var(--hair) solid var(--line-3);
+}
+.m3-item.off .m3-item-name {
+  opacity: 0.5;
+}
+.m3-item-b {
+  display: grid;
+  gap: 8px;
+  padding: 4px 10px 10px;
+}
+.m3-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.m3-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  color: var(--fg-2);
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.m3-chip:hover {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+.m3-meter {
+  display: grid;
+  gap: 5px;
+}
+.m3-meter > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.m3-meter span {
+  flex: 1;
+  color: var(--fg-3);
+}
+.m3-meter b {
+  font: 500 11.5px var(--f-mono);
+  color: var(--fg);
+}
+.m3-meter small {
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.m3-meter > i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) var(--v),
+    var(--surface-3) var(--v)
+  );
+}
+.m3-meter.over b {
+  color: var(--warn);
+}
+.m3-meter.over > i {
+  background: linear-gradient(
+    90deg,
+    var(--warn) var(--v),
+    var(--surface-3) var(--v)
+  );
+}
+.m3-stats {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 12px;
+  margin: 2px 0 0;
+  font-size: 11.5px;
+}
+.m3-stats dt {
+  color: var(--fg-3);
+}
+.m3-stats dd {
+  margin: 0;
+  color: var(--fg);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Part › Printing (PrintSection.jsx): what a check found, a line each
+   kind, its dot the colour it's marked in on the model. */
+.m3-print {
+  display: grid;
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.m3-print li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  gap: 9px;
+  align-items: start;
+}
+.m3-print i {
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--fg-4, var(--fg-3));
+  opacity: 0.45;
+}
+.m3-print li.is-bad i {
+  background: var(--c);
+  opacity: 1;
+}
+.m3-print span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.m3-print b {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fg);
+}
+.m3-print small {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--fg-3);
+  overflow-wrap: anywhere;
+}
+
+/* The Part tab's finishes (finishes.js) and the settings past them. */
+.m3-finishes {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 2px;
+}
+.m3-finishes button {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 2px;
+}
+.m3-finishes button i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  outline: var(--hair) solid var(--line-3);
+  outline-offset: calc(var(--hair) * -1);
+}
+.m3-finishes button:hover {
+  background: var(--surface-3);
+}
+.m3-more {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px 0 2px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.m3-more:hover {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+.m3-more .i {
+  width: 14px;
+  height: 14px;
+}
+
+/* The skeleton in Layers, and the pose and blend shapes in Motion. */
+.m3-skel-h {
+  width: 100%;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding-top: 4px;
+  height: 34px;
+  text-align: left;
+}
+.m3-skel-h small {
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.m3-bone > .i {
+  color: var(--fg-4);
+}
+/* Hand shapes on finger bones (PosePanel, fingers.js). */
+.m3-hands {
+  display: grid;
+  gap: 6px;
+}
+.m3-hands-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--fg-2);
+}
+.m3-save-pose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.m3-save-pose .input,
+.m3-filter.input {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.m3-role {
+  font-size: 11.5px;
+  font-weight: 450;
+  color: var(--fg-3);
+}
+.m3-shapes .m3-slide {
+  grid-template-columns: 104px minmax(0, 1fr) 36px;
+}
+.m3-shapes .m3-slide > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The view and the Timeline under it (Timeline.jsx). */
+.m3-center {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.m3-center > .m3-stage {
+  flex: 1;
+  min-height: 0;
+}
+.m3-tl {
+  flex: none;
+  height: 212px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.m3-tl-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.m3-tl-bar > * {
+  flex: none;
+}
+.m3-tl-end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.m3-tl-bar .input {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  width: auto;
+}
+.m3-tl-clip {
+  max-width: 160px;
+}
+.m3-tl-bar .m3-tl-speed {
+  width: 58px;
+}
+.m3-tl-len {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 11px var(--f-mono);
+  color: var(--fg-4);
+}
+.m3-tl-len .m3-num {
+  width: 44px;
+}
+.m3-tl-len .m3-num input {
+  padding-left: 6px;
+}
+.m3-tl-time {
+  font: 500 12px var(--f-mono);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.m3-tl-time small {
+  color: var(--fg-4);
+  font-size: 11px;
+}
+.m3-tl-bar .icon-btn[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+.m3-tl-key {
+  display: inline-flex;
+}
+.m3-tl-key .btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.m3-tl-key .btn:last-child {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  padding: 0 5px;
+  margin-left: 1px;
+}
+.m3-tl-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  overflow-y: auto;
+}
+.m3-tl-names {
+  border-right: 1px solid var(--line);
+}
+.m3-tl-ruler-pad,
+.m3-tl-ruler {
+  height: var(--ruler, 22px);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 2;
+}
+.m3-tl-name,
+.m3-tl-lane {
+  height: 24px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.m3-tl-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  color: var(--fg-2);
+}
+.m3-tl-name .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--fg-4);
+}
+.m3-tl-lanes {
+  position: relative;
+  min-width: 0;
+  cursor: col-resize;
+  margin: 0 14px 0 10px;
+}
+/* The Scene's lanes, cut off at their sides (a timeline zoomed in)
+   without becoming a scroller, so the ruler stays stuck to the top; a
+   drag over them picks keys, so only the ruler scrubs. */
+.m3-tl-win {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 14px 0 10px;
+  overflow-x: clip;
+}
+.m3-stl .m3-tl-lanes {
+  flex: 1;
+  margin: 0;
+  cursor: default;
+}
+.m3-stl .m3-tl-ruler {
+  cursor: col-resize;
+  /* (Over the lanes' margins too, as rows scroll under it.) */
+  box-shadow:
+    -10px 0 0 var(--surface),
+    14px 0 0 var(--surface);
+}
+.m3-tl-ruler > span {
+  position: absolute;
+  top: 4px;
+  translate: -50% 0;
+  font: 10px var(--f-mono);
+  color: var(--fg-4);
+  pointer-events: none;
+}
+.m3-tl-lane {
+  position: relative;
+}
+.m3-tl-k {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  translate: -50% -50%;
+  rotate: 45deg;
+  border-radius: 2px;
+  background: var(--fg-2);
+  border: 1px solid var(--surface);
+  cursor: grab;
+  z-index: 1;
+}
+.m3-tl-k.is-step {
+  border-radius: 0;
+  background: var(--fg-3);
+}
+.m3-tl-k.is-linear {
+  border-radius: 1px;
+}
+.m3-tl-k.on {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.m3-tl-baked {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 9px;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.m3-tl-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  translate: -1px 0;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 3;
+}
+.m3-tl-empty,
+.m3-tl-note {
+  margin: 10px 4px;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.m3-tl-note {
+  flex: none;
+  margin: 0;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+}
+/* The Timeline's Scene (SceneTimeline.jsx): a row for each part, light,
+   the look and the camera keyed, its properties under it. */
+.m3-tl-name.is-group {
+  color: var(--fg);
+  font-weight: 500;
+}
+.m3-tl-name.is-group.on .m3-tl-pick {
+  color: var(--accent);
+}
+.m3-tl-name.is-prop {
+  padding-left: 28px;
+  color: var(--fg-3);
+}
+.m3-tl-fold,
+.m3-tl-pick {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.m3-tl-fold {
+  flex: none;
+  display: inline-flex;
+  margin-left: -2px;
+  color: var(--fg-4);
+}
+.m3-tl-pick {
+  min-width: 0;
+  text-align: left;
+}
+.m3-tl-lane.is-group {
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+}
+.m3-tl-sum {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  translate: -50% -50%;
+  rotate: 45deg;
+  border-radius: 1px;
+  background: var(--fg-4);
+  cursor: grab;
+}
+.m3-tl-sum.on {
+  background: var(--accent);
+}
+.m3-tl-hint {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  font-size: 11px;
+  color: var(--fg-4);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.m3-tl-shot {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  box-sizing: border-box;
+  padding-left: 10px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  font-size: 10.5px;
+  font-style: normal;
+  line-height: 16px;
+  color: var(--fg-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.m3-tl-shot.is-view {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.m3-tl-k.is-cut {
+  width: 4px;
+  height: 16px;
+  rotate: 0deg;
+  border-radius: 1px;
+}
+/* The character's motions: a block each, from its time for as long as it
+   plays; its end dragged to play longer. */
+.m3-tl-blk {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 0 10px 0 8px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  font-size: 10.5px;
+  color: var(--fg-2);
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: grab;
+}
+.m3-tl-blk.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--fg);
+}
+.m3-tl-blk-end {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+}
+.m3-tl-blk-end:hover {
+  background: color-mix(in srgb, var(--fg) 18%, transparent);
+}
+.m3-tl-num .m3-num {
+  width: 52px;
+}
+/* A text's animation going out: drawn as fading toward its end. */
+.m3-tl-blk.is-out {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--fg) 10%, transparent),
+    transparent
+  );
+}
+.m3-tl-blk.is-out.on {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 22%, transparent),
+    transparent
+  );
+}
+/* A video's pause or stop: a tag where it is (a play runs to the next key). */
+.m3-tl-blk.is-mark {
+  width: auto;
+  padding: 0 6px;
+  border-style: dashed;
+}
+/* (Motions' names run long: the picked one is cut short, not the bar.) */
+.m3-tl-bar .m3-tl-motion {
+  width: 128px;
+  text-overflow: ellipsis;
+}
+
+/* Editing many keys (SceneTimeline.jsx): the tools over the names,
+   the box that picks keys, the snap line, markers, the bar that
+   stretches the keys picked, and the graph. */
+.m3-stl {
+  --mark: #eea43a;
+}
+.m3-tl-tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 4px;
+}
+.m3-tl-tools .sp {
+  flex: 1;
+}
+.m3-tl-tools .icon-btn {
+  width: 22px;
+  height: 20px;
+  border-radius: 5px;
+}
+.m3-tl-tools .icon-btn .i {
+  width: 13px;
+  height: 13px;
+}
+.m3-tl-tools .icon-btn[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+.m3-tl-count {
+  font: 500 11px var(--f-mono);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.m3-tl-box {
+  position: absolute;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+  z-index: 4;
+}
+.m3-tl-snapline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--mark);
+  pointer-events: none;
+  z-index: 3;
+}
+.m3-tl-markline {
+  position: absolute;
+  top: var(--ruler, 22px);
+  bottom: 0;
+  border-left: 1px dashed color-mix(in srgb, var(--fg) 22%, transparent);
+  pointer-events: none;
+}
+.m3-tl-mark {
+  position: absolute;
+  top: 15px;
+  height: 14px;
+  max-width: 120px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px 0 7px;
+  border: 0;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--mark) 26%, var(--surface));
+  color: var(--fg);
+  font: 500 10px var(--f-ui);
+  white-space: nowrap;
+  cursor: grab;
+  z-index: 1;
+}
+.m3-tl-mark::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -2px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--mark);
+}
+.m3-tl-mark span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m3-tl-bar .input.m3-tl-mark-name,
+.m3-tl-mark-name {
+  position: absolute;
+  top: 14px;
+  width: 110px;
+  height: 19px;
+  padding: 0 6px;
+  font-size: 11px;
+  border-radius: 4px;
+  z-index: 5;
+}
+.m3-tl-scroll {
+  position: absolute;
+  top: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg) 26%, transparent);
+  cursor: grab;
+}
+.m3-tl-scroll:hover {
+  height: 5px;
+  background: color-mix(in srgb, var(--fg) 40%, transparent);
+}
+.m3-tl-span {
+  position: absolute;
+  bottom: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.m3-tl-span b {
+  position: absolute;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--accent);
+  cursor: ew-resize;
+}
+.m3-tl-span b.is-start {
+  left: -4px;
+}
+.m3-tl-span b.is-end {
+  right: -4px;
+}
+/* The graph: taller, its names scrolled on their own beside it. */
+.m3-tl.is-graph {
+  height: 320px;
+}
+.m3-tl-body.is-graph {
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+.m3-tl-body.is-graph .m3-tl-names {
+  overflow-y: auto;
+}
+.m3-tl-body.is-graph .m3-tl-lanes {
+  display: flex;
+  flex-direction: column;
+}
+button.m3-tl-name {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  background: none;
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+button.m3-tl-name:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button.m3-tl-name.on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--fg);
+}
+.m3-tg {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+/* (Keys at the ends show whole, in the lanes' margins, as in the lanes.) */
+.m3-tg svg {
+  display: block;
+  overflow: visible;
+}
+.m3-tg-grid {
+  stroke: color-mix(in srgb, var(--fg) 7%, transparent);
+  stroke-width: 1;
+}
+.m3-tg-label {
+  font: 9.5px var(--f-mono);
+  fill: var(--fg-4);
+}
+.m3-tg-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.m3-tg-line.is-x,
+.m3-tg-key.is-x,
+.m3-tg-legend .is-x {
+  --axis: #ef5f5f;
+}
+.m3-tg-line.is-y,
+.m3-tg-key.is-y,
+.m3-tg-legend .is-y {
+  --axis: #4cc36b;
+}
+.m3-tg-line.is-z,
+.m3-tg-key.is-z,
+.m3-tg-legend .is-z {
+  --axis: #4f8ff7;
+}
+.m3-tg-line[class*='is-'] {
+  stroke: var(--axis);
+}
+.m3-tg-key {
+  fill: var(--surface);
+  stroke: var(--axis, var(--accent));
+  stroke-width: 1.5;
+  cursor: grab;
+}
+.m3-tg-key.on {
+  fill: var(--axis, var(--accent));
+  stroke: var(--fg);
+}
+.m3-tg-handles line {
+  stroke: color-mix(in srgb, var(--fg) 45%, transparent);
+  stroke-width: 1;
+}
+.m3-tg-handles circle {
+  fill: var(--fg);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+  cursor: grab;
+}
+.m3-tg-legend {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  gap: 8px;
+  font: 600 10px var(--f-mono);
+  pointer-events: none;
+}
+.m3-tg-legend b {
+  color: var(--axis);
+}
+/* Part › Video: its file, replaced or taken off from its row. */
+.m3-video-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 4px 4px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 12px;
+}
+.m3-video-file > span {
+  flex: 1;
+  min-width: 0;
+}
+.m3-video-file small {
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.m3-video-add {
+  justify-self: start;
+  gap: 6px;
+}
+.m3-video .m3-slide {
+  grid-template-columns: 58px minmax(0, 1fr) 46px;
+}
+/* Part › Web page: its address, then its file row as a video's. */
+.m3-web-url {
+  display: flex;
+  gap: 6px;
+}
+.m3-web-url .input {
+  flex: 1;
+  min-width: 0;
+}
+.m3-web-busy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.m3-web .m3-slide {
+  grid-template-columns: 58px minmax(0, 1fr) 62px;
+}
+.m3-web .m3-video-file a.fz-ib {
+  color: inherit;
+}
+.m3-web-ask .input {
+  width: 100%;
+}
+/* Part › Text animation: each tile's letters move as its style does,
+   while it's hovered or picked; its times in seconds. */
+.m3-tanim .m3-slide {
+  grid-template-columns: 58px minmax(0, 1fr) 46px;
+}
+.m3-tanim .m3-slide b {
+  white-space: nowrap;
+}
+.m3-tanims .m3-ta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--surface-2);
+  font: 600 15px/1 var(--font, inherit);
+  letter-spacing: 0.01em;
+  color: var(--fg);
+}
+.m3-tanims .m3-ta b {
+  display: inline-block;
+  font-weight: inherit;
+}
+.m3-tanims button:hover .m3-ta b,
+.m3-tanims button[aria-checked='true'] .m3-ta b {
+  animation: 1.8s calc(var(--j, 0) * 0.12s) infinite both;
+}
+.m3-tanims button:hover .m3-ta.is-type b,
+.m3-tanims button[aria-checked='true'] .m3-ta.is-type b {
+  animation-name: m3-ta-type;
+  animation-timing-function: steps(1, end);
+}
+.m3-tanims button:hover .m3-ta.is-fade b,
+.m3-tanims button[aria-checked='true'] .m3-ta.is-fade b {
+  animation-name: m3-ta-fade;
+}
+.m3-tanims .m3-ta > span {
+  display: inline-flex;
+}
+.m3-tanims .m3-ta.is-rise > span {
+  /* The letters come up from under their line. */
+  overflow: hidden;
+  line-height: 1.15;
+}
+.m3-tanims button:hover .m3-ta.is-rise b,
+.m3-tanims button[aria-checked='true'] .m3-ta.is-rise b {
+  animation-name: m3-ta-rise;
+}
+.m3-tanims button:hover .m3-ta.is-pop b,
+.m3-tanims button[aria-checked='true'] .m3-ta.is-pop b {
+  animation-name: m3-ta-pop;
+}
+.m3-tanims button:hover .m3-ta.is-wave b,
+.m3-tanims button[aria-checked='true'] .m3-ta.is-wave b {
+  animation-name: m3-ta-wave;
+  animation-timing-function: ease-in-out;
+}
+.m3-tanims button:hover .m3-ta.is-blur b,
+.m3-tanims button[aria-checked='true'] .m3-ta.is-blur b {
+  animation-name: m3-ta-blur;
+}
+.m3-tanims .m3-ta.is-scramble b,
+.m3-tanims .m3-ta.is-count b {
+  /* A column of glyphs, the last its own, rolled through. */
+  height: 1em;
+  overflow: hidden;
+}
+.m3-tanims .m3-ta s {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  transform: translateY(calc(var(--n, 0) * -1em));
+}
+.m3-tanims .m3-ta u {
+  height: 1em;
+  text-decoration: none;
+}
+.m3-tanims button:hover .m3-ta s,
+.m3-tanims button[aria-checked='true'] .m3-ta s {
+  animation: m3-ta-roll 1.8s calc(var(--j, 0) * 0.12s) infinite both
+    steps(var(--n, 1), end);
+}
+@keyframes m3-ta-type {
+  0% {
+    opacity: 0;
+  }
+  20%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes m3-ta-fade {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  30%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes m3-ta-rise {
+  0% {
+    transform: translateY(110%);
+  }
+  30%,
+  85% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(-110%);
+  }
+}
+@keyframes m3-ta-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  30%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes m3-ta-wave {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes m3-ta-blur {
+  0% {
+    opacity: 0;
+    filter: blur(5px);
+    transform: scale(1.3);
+  }
+  35%,
+  85% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes m3-ta-roll {
+  0% {
+    transform: translateY(0);
+  }
+  45%,
+  100% {
+    transform: translateY(calc(var(--n, 0) * -1em));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m3-tanims .m3-ta b,
+  .m3-tanims .m3-ta s {
+    animation: none !important;
+  }
+}
+
+/* The Motion tab. */
+.m3-count {
+  margin-left: 4px;
+  font: 500 11px var(--f-mono);
+  color: var(--fg-3);
+}
+.m3-clips {
+  display: grid;
+  gap: 2px;
+}
+/* A long list (MotionPanel.jsx): searched, its kinds headed. */
+.m3-add-search.m3-clip-search {
+  margin: 0 0 8px;
+}
+.m3-clips + .m3-clips {
+  margin-top: 10px;
+}
+.m3-clip-h {
+  margin: 0 0 2px;
+  padding: 0 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fg-3);
+}
+.m3-clip-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.m3-clip-name .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--fg-4);
+}
+/* Its length and menu in line with a row that plays a part in Play. */
+.m3-clip > .m3-len {
+  grid-column: 4;
+}
+.m3-clip > .fz-ib {
+  grid-column: 5;
+}
+.m3-clip {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto auto 26px;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 2px 4px 2px 2px;
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+.m3-clip:hover {
+  background: var(--surface-2);
+}
+.m3-clip.on {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.m3-clip-play {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.m3-clip-play .i {
+  width: 12px;
+  height: 12px;
+}
+.m3-clip.on .m3-clip-play {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.m3-role {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--fg-2);
+}
+.m3-len {
+  font: 11px var(--f-mono);
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+/* A motion's overlaps (overlaps.js) under its row, with Fix. */
+.m3-clip-warn {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: var(--fg-2);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.m3-clip-warn > .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--warn);
+}
+.m3-clip-warn > span {
+  flex: 1;
+  min-width: 0;
+}
+.m3-clip-warn .btn {
+  flex: none;
+}
+.m3-scrub {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0 0 4px;
+  accent-color: var(--accent);
+}
+.m3-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.m3-chips .chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.m3-chips .chip .i {
+  width: 13px;
+  height: 13px;
+}
+/* Meshy's library (MotionPicker, styled in workspace.css) across the
+   panel's width, lined up with its sections; its list scrolls inside while
+   the preview and search stay. The chips above show what's chosen. */
+.m3-lib {
+  margin-inline: -14px;
+  border-block: 1px solid var(--line);
+}
+.m3-lib .lv-mp {
+  height: 620px;
+}
+/* The motion in view large, across the panel, its name and Add below. */
+.m3-lib .lv-mp-top {
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 10px;
+}
+.m3-lib .lv-mp-prev {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 200px;
+  border-radius: 10px;
+}
+/* the square preview at the stage's height, all of the figure in view */
+.m3-lib .lv-mp-prev img {
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+}
+.m3-lib .lv-mp-about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  padding-top: 0;
+}
+.m3-lib .lv-mp-about > :not(button) {
+  grid-column: 1;
+}
+.m3-lib .lv-mp .lv-mp-add {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin-top: 0;
+}
+.m3-lib .lv-mp-head {
+  padding-inline: 14px;
+}
+.m3-lib .lv-mp-search {
+  margin-inline: 14px;
+}
+/* all six categories in the panel's width */
+.m3-lib .lv-mp-cats {
+  justify-content: space-between;
+  padding-inline: 10px;
+}
+.m3-lib .lv-mp .lv-mp-cats button {
+  padding-inline: 6px;
+}
+.m3-lib .lv-mp-list {
+  padding-inline: 6px;
+}
+.m3-lib .lv-mp-list > button,
+.m3-lib .lv-mp-list .mh {
+  padding-inline: 8px;
+}
+.m3-lib .lv-mp-list > button {
+  font-size: 12.5px;
+}
+.m3-secs select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--fg);
+  font: 12.5px var(--f-ui);
+}
+.m3-play-open .i {
+  width: 13px;
+  height: 13px;
+}
+
+/* Play mode: the character walked around over the whole editor, on the
+   stage's own backdrop where the look has no background. */
+.m3-play {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: radial-gradient(
+    120% 90% at 50% 35%,
+    color-mix(in srgb, var(--fg) 7%, var(--surface-2)),
+    var(--bg) 75%
+  );
+  touch-action: none;
+}
+.m3-play-host {
+  position: absolute;
+  inset: 0;
+}
+.m3-play-gl {
+  display: block;
+  outline: none;
+}
+.m3-play-bar {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top, 0px));
+  left: max(14px, env(safe-area-inset-left, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+.m3-play-bar > * {
+  pointer-events: auto;
+}
+.m3-play-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  font-size: 13px;
+}
+.m3-play-title .i {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+.m3-play-title small {
+  color: var(--fg-3);
+  font-size: 12px;
+}
+.m3-play-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-left: auto;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  font-size: 12px;
+  color: var(--fg-2);
+}
+.m3-play-keys kbd {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 2px;
+  padding: 1px 5px;
+  border: 1px solid var(--line-3);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  font: 500 11px/1.4 var(--f-mono);
+  text-align: center;
+  color: var(--fg);
+}
+.m3-play-bar .btn {
+  margin-left: auto;
+}
+.m3-play-keys + .btn {
+  margin-left: 0;
+}
+.m3-play-fail {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--fg-2);
+}
+.m3-stick {
+  position: absolute;
+  left: max(24px, env(safe-area-inset-left, 0px));
+  bottom: max(28px, env(safe-area-inset-bottom, 0px));
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
+  touch-action: none;
+}
+.m3-stick i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) 40%, transparent);
+}
+.m3-thumbs {
+  position: absolute;
+  right: max(24px, env(safe-area-inset-right, 0px));
+  bottom: max(28px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+.m3-thumb {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  color: var(--fg);
+  font: 600 13px var(--f-ui);
+  touch-action: none;
+}
+.m3-thumb.is-jump {
+  width: 80px;
+  height: 80px;
+}
+.m3-thumb .i {
+  width: 26px;
+  height: 26px;
+}
+@media (max-width: 900px) {
+  .m3-play {
+    position: fixed;
+  }
+}
+
+/* Cameras and renders (RenderPanel.jsx): a camera looked through shows its
+   frame over the view, the rest dimmed; a camera's eye in Layers stays lit
+   while looked through. */
+.m3-frame {
+  position: absolute;
+  pointer-events: none;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55);
+  outline: 1px solid rgb(255 255 255 / 0.55);
+}
+.m3-frame > span {
+  position: absolute;
+  left: 9px;
+  top: 7px;
+  font-size: 11px;
+  color: rgb(255 255 255 / 0.85);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+  white-space: nowrap;
+}
+.m3-render-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  top: auto;
+  bottom: 12px;
+  color: var(--fg-2);
+  z-index: 2;
+}
+.m3-render-chip .spin {
+  width: 12px;
+  height: 12px;
+}
+.m3-eye[aria-pressed='true'] {
+  opacity: 1;
+  color: var(--accent);
+}
+.m3-item-h .fz-ib[aria-pressed='true'] {
+  color: var(--accent);
+}
+.m3-lens {
+  display: grid;
+  gap: 6px;
+}
+.m3-lens .m3-num {
+  width: 72px;
+}
+.m3-lens .m3-num input {
+  padding-left: 27px;
+}
+.m3-pick:has(> .m3-lens) {
+  align-items: start;
+}
+.m3-pick:has(> .m3-lens) > span {
+  padding-top: 6px;
+}
+.m3-lens .m3-chip[aria-pressed='true'],
+.m3-render .m3-chip[aria-pressed='true'] {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
+}
+.m3-render .m3-pick > .m3-num {
+  width: 84px;
+}
+.m3-seg {
+  display: flex;
+  width: 100%;
+}
+.m3-seg > button {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  font-size: 12px;
+}
+.m3-rendering {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  font: 500 11.5px var(--f-mono);
+  color: var(--fg-2);
+}
+.m3-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.m3-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+/* Arrange (ArrangePanel.jsx): lining up on each axis, a scatter's count in Layers. */
+.m3-align {
+  display: grid;
+  gap: 6px;
+}
+.m3-align-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.m3-align-row > span {
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.m3-align-row .seg {
+  display: flex;
+  width: 100%;
+}
+.m3-align-row .seg > button {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+}
+.m3-row > .m3-count {
+  flex: none;
+  font: 500 10.5px var(--f-mono);
+  color: var(--fg-4);
+}
+
+/* Add (AddPanel.jsx): the left panel's second tab, a search over shapes,
+   the library, your models and templates, as tiles to click or drag into
+   the view; Make with AI first. */
+.m3-ltabs > button .i {
+  width: 13px;
+  height: 13px;
+}
+.m3-add {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.m3-add-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 8px 4px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--fg-3);
+}
+.m3-add-search:has(input:focus) {
+  border-color: var(--accent);
+}
+.m3-add-search .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.m3-add-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font-size: 12px;
+}
+.m3-add-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px 12px;
+}
+.m3-add-sec {
+  display: grid;
+  gap: 8px;
+  padding: 10px 2px 12px;
+  border-top: 1px solid var(--line);
+}
+.m3-add-sec:first-child {
+  border-top: 0;
+}
+.m3-add-sec h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--fg);
+}
+.m3-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.m3-tile {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 0 2px;
+  border-radius: 8px;
+  color: var(--fg-2);
+  text-align: center;
+  cursor: grab;
+}
+.m3-tile:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.m3-tile-pic {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.m3-tile:not(:disabled):hover .m3-tile-pic {
+  border-color: var(--line-2);
+  background: var(--surface-3);
+}
+.m3-tile-pic img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  pointer-events: none;
+}
+/* A shader's tile: its picture to the tile's edges, dark as it's drawn. */
+.m3-tile.is-shader .m3-tile-pic {
+  background: #111217;
+}
+.m3-tile.is-shader .m3-tile-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.m3-tile-pic > .i {
+  width: 20px;
+  height: 20px;
+  color: var(--fg-3);
+}
+.m3-tile small {
+  font-size: 10.5px;
+  line-height: 1.2;
+}
+.m3-add-style {
+  width: 100%;
+}
+.m3-add-style > button {
+  flex: 1;
+}
+/* One row that scrolls sideways, fading at its end. */
+.m3-kinds {
+  display: flex;
+  gap: 4px;
+  margin: 0 -2px;
+  padding: 0 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 85%, transparent);
+}
+.m3-kinds::-webkit-scrollbar {
+  display: none;
+}
+.m3-kinds > button {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--fg-3);
+}
+.m3-kinds > button:hover {
+  color: var(--fg);
+}
+.m3-kinds > button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--surface-3);
+  color: var(--fg);
+  font-weight: 560;
+}
+.m3-credit {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--fg-3);
+}
+.m3-credit a {
+  color: var(--fg-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.m3-add-wait {
+  display: grid;
+  place-items: center;
+  min-height: 80px;
+}
+.m3-make-box {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.m3-make-box:has(:is(textarea, input):focus) {
+  border-color: var(--accent);
+}
+.m3-make-box textarea {
+  width: 100%;
+  min-height: 40px;
+  resize: none;
+  border: 0;
+  outline: 0;
+  padding: 2px 4px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.m3-make-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.m3-make-how {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.m3-make-how > button {
+  flex: 1;
+}
+.m3-make-pic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--fg-2);
+}
+.m3-make-pic img,
+.m3-make-pic > .i {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--surface-3);
+}
+.m3-make-pic > span {
+  flex: 1;
+}
+.m3-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  margin-top: 4px;
+  padding: 0 8px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 12px;
+  color: var(--fg-2);
+}
+.m3-add-row:hover:not(:disabled) {
+  color: var(--fg);
+}
+.m3-add-row .i {
+  width: 14px;
+  height: 14px;
+}
+.m3-paste {
+  display: grid;
+  gap: 6px;
+}
+.m3-paste .m3-acts {
+  justify-content: flex-end;
+}
+/* Part › Shape. */
+.m3-sec-note {
+  font-size: 11px;
+  color: var(--fg-3);
+}
+.m3-text3d {
+  min-height: 44px;
+  font-size: 13px;
+}
+.m3-fontrow .fz-field {
+  width: 100%;
+  min-width: 0;
+}
+
+/* States and interactions (InteractPanel.jsx) and Preview. */
+.m3-preview-open .i {
+  width: 13px;
+  height: 13px;
+}
+.m3-preview-open[aria-pressed='true'] {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.m3-statechips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.m3-statechips > button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--fg-2);
+}
+.m3-statechips > button:hover:not(:disabled) {
+  color: var(--fg);
+}
+.m3-statechips > button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--fg);
+  font-weight: 560;
+}
+.m3-staterow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.m3-statename {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.m3-event {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.m3-event.on {
+  border-color: var(--line-2);
+}
+.m3-event-h {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  font-size: 12px;
+  color: var(--fg-2);
+  text-align: left;
+}
+.m3-event-h b {
+  font-weight: 560;
+  color: var(--fg);
+}
+.m3-event-h .i {
+  width: 12px;
+  height: 12px;
+  color: var(--fg-3);
+}
+.m3-event-b {
+  display: grid;
+  gap: 8px;
+  padding: 4px 10px 10px;
+}
+.m3-action {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+.m3-action-h {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+.m3-vec1 {
+  grid-template-columns: 58px minmax(0, 1fr);
+}
+.m3-vec2 {
+  grid-template-columns: 58px repeat(2, minmax(0, 1fr));
+}
+/* An interaction's conditions: a variable, how it compares and a value
+   on a row each; then what it does, and otherwise. */
+.m3-ifs {
+  display: grid;
+  gap: 4px;
+}
+.m3-ifs-h,
+.m3-branch-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+}
+.m3-ifs-h b,
+.m3-branch {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 560;
+  color: var(--fg-2);
+}
+.m3-ifs-h .m3-seg {
+  width: auto;
+}
+.m3-ifs-h .m3-seg > button {
+  height: 24px;
+  padding: 0 10px;
+}
+.m3-if {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.8fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+.m3-if .input {
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+/* Part › Variables: one a block, its name, kind and start. */
+.m3-var {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+/* Preview's variables as they are now. */
+.m3-prevvars {
+  display: flex;
+  gap: 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Preview: what to try, Again, Done, over the bottom of the view. */
+.m3-previewbar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 28px);
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.28);
+  font-size: 12px;
+  color: var(--fg-2);
+}
+.m3-previewbar b {
+  font-weight: 600;
+  color: var(--fg);
+}
+/* A name told to the page, as its code has it. */
+.m3-told code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--fg);
+  font:
+    12px/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+/* Narrower: Preview and Play by their icons, so the bar keeps to one line. */
+@media (max-width: 1240px) {
+  .m3-preview-open span,
+  .m3-play-open span {
+    display: none;
+  }
+  .m3 .lv-ed-bar > .lv-lb-title {
+    flex-basis: 150px;
+  }
+  /* Saved or edited by its mark alone (its tip says which). */
+  .m3 .lv-ed-bar > span.dz-saved {
+    gap: 0;
+    font-size: 0;
+  }
+}
+
+/* Render › Motion › Its interactions: the steps played, each ticked or not. */
+.m3-steps {
+  display: grid;
+  gap: 2px;
+  margin: -2px 0 0 66px;
+  padding: 0;
+  list-style: none;
+}
+.m3-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--fg-2);
+  cursor: pointer;
+}
+.m3-step:hover {
+  background: var(--surface-2);
+}
+.m3-step input {
+  margin: 0;
+}
+.m3-step small {
+  font-size: 11px;
+  color: var(--fg-4);
+  font-variant-numeric: tabular-nums;
+}
+.m3-step:has(input:not(:checked)) span {
+  color: var(--fg-4);
+}
+
+/* The curve editor (CurveEditor.jsx): an ease of one's own. */
+.m3-curve {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.m3-curve.off {
+  opacity: 0.55;
+}
+.m3-curve-box {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: none;
+}
+.m3-curve-unit {
+  fill: color-mix(in srgb, var(--fg) 4%, transparent);
+  stroke: var(--line-2);
+  stroke-width: 1;
+}
+.m3-curve-diag {
+  stroke: var(--line-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.m3-curve-arm {
+  stroke: var(--fg-4);
+  stroke-width: 1.25;
+}
+.m3-curve-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+.m3-curve-end {
+  fill: var(--fg-3);
+}
+.m3-curve-h {
+  cursor: grab;
+  outline: none;
+}
+.m3-curve-h.on {
+  cursor: grabbing;
+}
+.m3-curve-hit {
+  fill: transparent;
+}
+.m3-curve-dot {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+  transition: r 0.12s ease;
+}
+.m3-curve-h:hover .m3-curve-dot,
+.m3-curve-h.on .m3-curve-dot,
+.m3-curve-h:focus-visible .m3-curve-dot {
+  r: 7;
+}
+.m3-curve-h:focus-visible .m3-curve-dot {
+  stroke-width: 3;
+}
+.m3-curve-run {
+  position: relative;
+  height: 10px;
+  margin: 0 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.m3-curve-run i {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: m3-curve-run 1.4s infinite alternate;
+}
+@keyframes m3-curve-run {
+  from {
+    left: 0;
+  }
+  to {
+    left: calc(100% - 8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m3-curve-run i {
+    animation: none;
+  }
+}
+.m3-curve-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.m3-curve-presets .m3-chip[aria-pressed='true'] {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.m3-curve-nums {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font: 12px/1 var(--mono, ui-monospace, monospace);
+}
+.m3-curvepop {
+  position: fixed;
+  z-index: 1200;
+  width: 268px;
+  padding: 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--pop-shadow);
+}
+.m3-curvepop .m3-curve {
+  background: none;
+  outline: none;
+  padding: 6px;
+}
+
+/* The magic brush in the paint bar (Tripo/Spline parity Phase 4): what the
+   painted area becomes, and its run. The bar wraps rather than run past the
+   view. */
+.m3-paintbar {
+  /* Centred by its margins: at left 50% it could only use half the view.
+     Two rows: painting, then what the brush paints it as. */
+  left: 0;
+  right: 0;
+  translate: none;
+  width: fit-content;
+  margin-inline: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  max-width: calc(100% - 24px);
+}
+.m3-paintrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 8px;
+  min-width: 0;
+}
+.m3-paintrow > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-2);
+}
+.m3-paintbar > .m3-brushrun {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: visible;
+}
+.m3-brushrun .input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+
+/* Render › Scroll story: the view it opens on, then each camera in turn. */
+.m3-story li:first-child .m3-item-name {
+  color: var(--fg-3);
+}
+
+/* Scene › Source (SourcePanel.jsx): a seed with its dice, as a slider's row, and Regrow. */
+.m3-seed {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 8px;
+}
+.m3-seed > span {
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.m3-seed .m3-num input {
+  padding-left: 8px;
+}
+.m3-source-acts {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+.m3-code {
+  font: 11.5px/1.45
+    var(--f-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  white-space: pre;
+  tab-size: 2;
+  resize: vertical;
+}
+/* Part › Material layers (LayerPanel.jsx): the stack, a row a layer, each its
+   handle, picture, name, blend, strength and eye; the picked one's settings
+   below it. */
+.m3-stack {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.m3-stack-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) 24px;
+  align-items: center;
+  height: 32px;
+  border-radius: 7px;
+  transition: transform 0.14s ease;
+}
+.m3-stack-row:hover {
+  background: var(--surface-2);
+}
+.m3-stack-row.on {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.m3-stack-row.moving {
+  background: var(--surface-3);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+}
+.m3-stack-row .fz-ib {
+  width: 24px;
+  height: 24px;
+  color: var(--fg-3);
+}
+.m3-stack-row .fz-ib .i {
+  width: 13px;
+  height: 13px;
+}
+.m3-grip {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  color: var(--fg-3);
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.m3-grip .i {
+  width: 12px;
+  height: 12px;
+}
+.m3-stack-row:hover .m3-grip,
+.m3-stack-row.moving .m3-grip,
+.m3-grip:focus-visible {
+  opacity: 1;
+}
+.m3-stack-row.moving .m3-grip {
+  cursor: grabbing;
+}
+.m3-stack-name {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto 32px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 2px;
+  font-size: 12px;
+  color: var(--fg);
+  text-align: left;
+}
+.m3-stack-name small {
+  font-size: 11px;
+  color: var(--fg-3);
+}
+.m3-stack-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.m3-stack-pic {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.m3-stack-row.off .m3-stack-name > span,
+.m3-stack-row.off .m3-stack-pic,
+.m3-stack-row.off small {
+  opacity: 0.45;
+}
+.m3-stack-set {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: var(--hair) solid var(--line);
+}
+.m3-layered .m3-more {
+  margin-top: 2px;
+}
+
+/* An editor going on behind the canvas (ModelEditor.jsx `behind`): out of
+   sight and out of reach, keeping a size its pictures are drawn at. */
+.scrim.on.lv-editor.m3.is-behind {
+  inset: auto;
+  left: -200vw;
+  top: 0;
+  width: 1280px;
+  height: 800px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Edit (meshEditView.js, MeshEditPanel.jsx): what the keys do while a part's
+   shape is edited by hand, low in the view as Paint's bar; the box a drag
+   draws after B; the Part tab's edits and the last one's numbers. */
+.m3-gl-host:focus {
+  outline: none;
+}
+/* The edit bar's room: the view's width, so the bar's hints can step back
+   by how wide the view is (the Layers and side panels take their share).
+   All ten need about 850px; without Box, Linked and All, about 670px. */
+.m3-editroom {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  container-type: inline-size;
+  pointer-events: none;
+}
+@container (max-width: 900px) {
+  .m3-editbar .m3-hint-pick {
+    display: none;
+  }
+}
+@container (max-width: 720px) {
+  .m3-editbar .m3-hint-more {
+    display: none;
+  }
+}
+.m3-editbar {
+  position: relative;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--pop-shadow);
+  font-size: 12px;
+  color: var(--fg-2);
+  pointer-events: none;
+}
+.m3-editbar > span {
+  white-space: nowrap;
+}
+.m3-editbar > b {
+  font: 600 12.5px var(--f-mono);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.m3-editbar kbd {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 2px;
+  padding: 0 5px;
+  border: 1px solid var(--line-3);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  font: 500 10.5px/1.5 var(--f-mono);
+  text-align: center;
+  color: var(--fg);
+}
+.m3-editbar-bad {
+  color: var(--danger, #ff6b6b);
+}
+.m3-boxsel {
+  position: absolute;
+  z-index: 3;
+  border: 1px solid var(--m3-accent, var(--accent));
+  background: color-mix(
+    in srgb,
+    var(--m3-accent, var(--accent)) 14%,
+    transparent
+  );
+  border-radius: 2px;
+  pointer-events: none;
+}
+.m3-edit-acts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.m3-edit-acts > .btn {
+  justify-content: center;
+}
+.m3-acts > .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.m3-edit-last {
+  display: grid;
+  gap: 6px;
+}
+.m3-edit-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg-2);
+}
+
+/* Part › Concept (ConceptSection.jsx): the comparison picture and what
+   differs, and the concept in the view's corner from the side looked from. */
+.m3-concept-review {
+  display: block;
+  margin: 2px 0 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #e8e8e6;
+  box-shadow: inset 0 0 0 1px var(--line, rgba(0, 0, 0, 0.08));
+}
+.m3-concept-review img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.m3-concept-lines {
+  display: grid;
+  gap: 7px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.m3-concept-lines li {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.m3-concept-lines b {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fg);
+}
+.m3-concept-lines small {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--fg-3);
+}
+.m3-concept-corner {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 132px;
+  margin: 0;
+  padding: 8px 8px 6px;
+  border-radius: 10px;
+  background: rgba(232, 232, 230, 0.92);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 6px 18px rgba(0, 0, 0, 0.16);
+  pointer-events: none;
+}
+.m3-concept-corner img {
+  display: block;
+  max-width: 100%;
+  height: 168px;
+  object-fit: contain;
+}
+.m3-concept-corner figcaption {
+  font-size: 11px;
+  font-weight: 500;
+  color: #3a3a3c;
+  white-space: nowrap;
+}

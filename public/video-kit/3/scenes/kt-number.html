@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.52 slam · 0.74 pop-soft · 3.45 ting">
+<title>Closing the gap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  /* The camera (one slow push the whole shot), the blow of the hit, and
+     the block, set where it ends from the first frame. */
+  .cam { position: absolute; inset: 0; transform-origin: 0 0; }
+  .jolt { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  .lift { position: absolute; inset: 0; }
+  .num {
+    position: absolute; left: 0; top: 0; margin: 0; white-space: nowrap;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 40cqw; line-height: 1; font-variant-numeric: lining-nums;
+  }
+  .num .g { display: inline-block; }
+  .unit {
+    position: absolute; left: 0; top: 0; margin: 0; white-space: nowrap; overflow: hidden;
+    padding: 0.1em 0.14em 0.28em; color: var(--accent);
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 14cqw; line-height: 1;
+  }
+  .unit > span { display: inline-block; transform-origin: 50% 100%; }
+  .means {
+    position: absolute; left: 0; top: 0; margin: 0;
+    font-family: var(--font-text); font-weight: 500; font-size: 3.2cqw; line-height: 1.22; letter-spacing: -0.012em;
+    color: var(--muted);
+  }
+  .means .ln { display: block; white-space: nowrap; overflow: hidden; padding: 0.06em 0.12em 0.24em; margin: -0.06em -0.12em -0.24em; }
+  .means .ln.pay { color: var(--ink); }
+  .means .w { display: inline-block; }
+  .meas {
+    position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap;
+    font-family: var(--font-text); font-weight: 500; letter-spacing: -0.012em;
+  }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam"><div class="jolt"><div class="lift">
+    <p class="num" data-fil-text="number" data-fil-label="Number">20</p>
+    <p class="unit" data-fil-text="unit" data-fil-label="Unit">min</p>
+    <p class="means" data-fil-text="line" data-fil-label="What it means">From one idea to a finished launch film.</p>
+  </div></div></div>
+</main>
+<script>
+  // Closing the gap: the number's figures come in from the two sides of the
+  // frame and collide in the middle, the left side gliding in, the right
+  // side late and hard: they slam together (squash, bounce a hair, settle)
+  // and the blow pushes the unit up out of the baseline beside them, so
+  // "20 min" lands as one beat. What it means rises out of its baseline on
+  // the same curve, flush with the number, as one thought, all in the
+  // softer tone, its payoff line set open. The second beat closes that
+  // gap: the payoff's tracking tightens and it comes up to full ink. The
+  // block is set where it ends from the first frame; one slow push.
+  (() => {
+    const D = 5000, T = (s) => Math.min(1, Math.max(0, s / 5));
+    const W = 100;
+    const stage = document.querySelector('.stage');
+    const cam = document.querySelector('.cam');
+    const jolt = document.querySelector('.jolt');
+    const lift = document.querySelector('.lift');
+    const num = document.querySelector('.num');
+    const unit = document.querySelector('.unit');
+    const means = document.querySelector('.means');
+    const anim = (el, kf) => el.animate(kf, { duration: D, fill: 'both' });
+    const still = () => [{ transform: 'none' }, { transform: 'none' }];
+
+    const figs = [...num.textContent.trim()];
+    num.textContent = '';
+    const gs = figs.map((c) => { const g = document.createElement('span'); g.className = 'g'; g.textContent = c; num.append(g); return g; });
+    const unitText = unit.textContent.trim();
+    unit.textContent = '';
+    const uin = document.createElement('span');
+    uin.textContent = unitText; unit.append(uin);
+    if (!unitText) unit.style.display = 'none';
+    const words = means.textContent.trim().split(/\s+/).filter(Boolean);
+    means.textContent = '';
+    const meas = document.createElement('span');
+    meas.className = 'meas'; meas.setAttribute('aria-hidden', 'true');
+    stage.append(meas);
+    const lns = [0, 1, 2].map(() => { const o = document.createElement('span'); o.className = 'ln'; means.append(o); return o; });
+    const ws = words.map((w) => { const x = document.createElement('span'); x.className = 'w'; x.textContent = w; return x; });
+
+    // The beats: the slam, the unit's clack, the first line, the payoff.
+    const HIT = 0.52, UR = 0.6, L1 = 1.2, PAY = 1.58, LOCK = 3.0;
+    const gA = gs.map((g) => anim(g, still()));
+    const wA = ws.map((x) => anim(x, still()));
+    const nA = lns.map((o) => anim(o, []));
+    const uA = anim(uin, still());
+    const lA = anim(lift, still());
+    const jA = anim(jolt, still());
+    const cA = anim(cam, still());
+    const cv = document.createElement('canvas');
+
+    const fit = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      const H = stage.getBoundingClientRect().height / u;
+      const ctx = cv.getContext('2d');
+      const ink = (el, text) => {
+        const cs = getComputedStyle(el);
+        ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        try { ctx.letterSpacing = cs.letterSpacing; } catch (e) {}
+        const m = ctx.measureText(text);
+        return { asc: m.actualBoundingBoxAscent / u, desc: m.actualBoundingBoxDescent / u, left: -m.actualBoundingBoxLeft / u };
+      };
+      const base = (el) => { const b = document.createElement('i'); b.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; el.append(b); const y = b.offsetTop / u; b.remove(); return y; };
+      const wOf = (s) => { meas.textContent = s; return meas.offsetWidth / u; };
+      const join = (a, b) => words.slice(a, b).join(' ');
+      const weak = (i) => ['a', 'an', 'the'].includes(words[i - 1].toLowerCase().replace(/[^\p{L}]/gu, ''));
+      // What it means in two set lines (one if it's three words or fewer,
+      // three if it's long), no wider than max, broken where they're closest
+      // in length, never leaving an article at a line's end.
+      const breakAt = (max) => {
+        const n = words.length;
+        if (!n) return [];
+        if (n <= 3 && wOf(join(0, n)) <= max) return [[0, n]];
+        for (const strict of [true, false]) {
+          let best = null, bd = Infinity;
+          for (let j = 1; j < n; j++) {
+            if (strict && weak(j)) continue;
+            const a = wOf(join(0, j)), b = wOf(join(j, n));
+            if (Math.max(a, b) > max) continue;
+            const d = Math.abs(a - b) + (a > b ? 1.5 : 0);
+            if (d < bd) { bd = d; best = [[0, j], [j, n]]; }
+          }
+          if (best) return best;
+        }
+        let best = null, bd = Infinity;
+        for (let j = 1; j < n - 1; j++) for (let k = j + 1; k < n; k++) {
+          const ls = [wOf(join(0, j)), wOf(join(j, k)), wOf(join(k, n))];
+          if (Math.max(...ls) > max) continue;
+          const d = Math.max(...ls) - Math.min(...ls);
+          if (d < bd) { bd = d; best = [[0, j], [j, k], [k, n]]; }
+        }
+        return best;
+      };
+
+      // The lock-up: the number as big as fits with its unit on its
+      // baseline (a third of its size, in the accent), and what it means
+      // under them, flush with the number's first figure.
+      let plan = null;
+      for (let F = 40, k = 0; k < 70; k++, F *= 0.97) {
+        num.style.fontSize = F + 'cqw';
+        const U = F * 0.36;
+        unit.style.fontSize = U + 'cqw';
+        const s = Math.min(4.6, Math.max(3.0, F * 0.13));
+        meas.style.fontSize = s + 'cqw'; means.style.fontSize = s + 'cqw';
+        const nw = num.offsetWidth / u;
+        const uw = unitText ? uin.offsetWidth / u : 0;
+        const gu = unitText ? F * 0.05 : 0;
+        const rowW = nw + gu + uw;
+        const inL = ink(num, figs[0] || '0').left;
+        const lines = words.length ? breakAt(Math.min(76, Math.max(40, rowW - inL))) : [];
+        if (lines === null) continue;
+        const capW = lines.length ? Math.max(...lines.map(([a, b]) => wOf(join(a, b)))) : 0;
+        const nk = ink(num, figs.join('') || '0');
+        const dh = nk.asc;
+        // A comma or a serif figure may hang under the baseline: the line
+        // keeps clear of it.
+        const g2 = lines.length ? Math.max(3.2, F * 0.14, nk.desc + s * 1.1) : 0;
+        const capH = lines.length ? (lines.length - 1) * s * 1.22 + s * 0.72 : 0;
+        const blockW = Math.max(rowW, inL + capW);
+        const blockH = dh + g2 + capH;
+        if ((blockW <= 78 && blockH <= H * 0.62) || F < 8) { plan = { F, U, s, nw, uw, gu, inL, lines, dh, g2, capH, blockW, blockH }; break; }
+      }
+      const { F, U, s, nw, gu, inL, lines, dh, g2, capH, blockW, blockH } = plan;
+
+      // Set the line's words into their lines.
+      const nl = lines.length;
+      lns.forEach((o, j) => {
+        o.textContent = '';
+        o.style.display = j < nl ? '' : 'none';
+        o.classList.toggle('pay', j === nl - 1);
+        if (j >= nl) return;
+        const [a, b] = lines[j];
+        for (let i = a; i < b; i++) { o.append(ws[i]); if (i < b - 1) o.append(' '); }
+      });
+
+      // Where it all ends: the block in the middle, a touch above.
+      const nx = (W - blockW) / 2;
+      const dTop = (H - blockH) / 2 - 0.5;
+      const baseY = dTop + dh;
+      num.style.left = nx + 'cqw'; num.style.top = baseY - base(num) + 'cqw';
+      const ux = nx + nw + gu;
+      const padX = U * 0.14;
+      unit.style.left = ux - padX + 'cqw'; unit.style.top = baseY - base(unit) + 'cqw';
+      if (nl) {
+        means.style.left = nx + inL + 'cqw';
+        means.style.top = '0cqw';
+        const ch = ink(means, 'H').asc;
+        means.style.top = baseY + g2 + ch - base(lns[0]) + 'cqw';
+      }
+
+      // The figures: those left of the number's middle glide in from the
+      // frame's left side, those right of it come in late and hard from its
+      // right; one in the very middle waits for them.
+      const mid = nw / 2;
+      const side = gs.map((g) => { const c = (g.offsetLeft + g.offsetWidth / 2) / u; return c < mid - 0.5 ? -1 : c > mid + 0.5 ? 1 : 0; });
+      if (gs.length === 1) side[0] = 1;
+      const Lg = gs.filter((g, i) => side[i] < 0), Rg = gs.filter((g, i) => side[i] > 0);
+      const wL = Lg.length ? (Lg[Lg.length - 1].offsetLeft + Lg[Lg.length - 1].offsetWidth) / u : 0;
+      const xR = Rg.length ? Rg[0].offsetLeft / u : 0;
+      const oL = Math.min(-6, 10 - nx);
+      const oR = (W + 8) - (nx + xR);
+      const pL = (x) => 0.55 * x + 0.45 * x * x, vL = (x) => (0.55 + 0.9 * x) / 2.6;
+      const pR = (x) => 0.1 * x + 0.9 * x * x * x, vR = (x) => (0.1 + 2.7 * x * x) / 2.8;
+      gA.forEach((a, i) => {
+        const sd = side[i];
+        const o = sd < 0 ? oL : sd > 0 ? oR : 0;
+        gs[i].style.transformOrigin = sd < 0 ? '100% 88%' : sd > 0 ? '0% 88%' : '50% 88%';
+        const f = [];
+        if (sd === 0) {
+          f.push({ transform: 'none', offset: 0 }, { transform: 'none', offset: T(HIT), easing: 'cubic-bezier(.2,.8,.3,1)' });
+          f.push({ transform: 'scale(0.86, 1.06)', offset: T(HIT + 0.06), easing: 'cubic-bezier(.3,0,.4,1)' });
+          f.push({ transform: 'scale(1.02, 0.99)', offset: T(HIT + 0.2), easing: 'cubic-bezier(.4,0,.4,1)' });
+          f.push({ transform: 'none', offset: T(HIT + 0.4) }, { transform: 'none', offset: 1 });
+        } else {
+          const lean = Math.sign(o) * 7;
+          const prog = sd < 0 ? pL : pR, vel = sd < 0 ? vL : vR;
+          const N = 14;
+          for (let m = 0; m <= N; m++) {
+            const x = m / N, v = vel(x);
+            f.push({ transform: `translateX(${(o * (1 - prog(x))).toFixed(3)}cqw) skewX(${(lean * (0.25 + 0.75 * v)).toFixed(2)}deg) scale(${(1 + 0.035 * v).toFixed(4)}, ${(1 - 0.01 * v).toFixed(4)})`, offset: T(HIT * x) });
+          }
+          f[f.length - 1].easing = 'cubic-bezier(.2,.8,.3,1)';
+          f.push({ transform: `translateX(0cqw) skewX(${(-lean * 0.25).toFixed(2)}deg) scale(0.9, 1.04)`, offset: T(HIT + 0.045), easing: 'cubic-bezier(.3,0,.4,1)' });
+          f.push({ transform: `translateX(${(Math.sign(o) * 0.6).toFixed(3)}cqw) skewX(${(lean * 0.06).toFixed(2)}deg) scale(1.015, 0.995)`, offset: T(HIT + 0.15), easing: 'cubic-bezier(.4,0,.5,1)' });
+          f.push({ transform: `translateX(${(-Math.sign(o) * 0.08).toFixed(3)}cqw) skewX(0deg) scale(1, 1)`, offset: T(HIT + 0.27), easing: 'cubic-bezier(.4,0,.5,1)' });
+          f.push({ transform: 'translateX(0cqw) skewX(0deg) scale(1, 1)', offset: T(HIT + 0.4) });
+          f.push({ transform: 'translateX(0cqw) skewX(0deg) scale(1, 1)', offset: 1 });
+        }
+        a.effect.setKeyframes(f);
+      });
+      // The blow pushes the unit up out of the baseline beside them, a
+      // hair past it and back.
+      uA.effect.setKeyframes([
+        { transform: 'translateY(150%)', offset: 0 },
+        { transform: 'translateY(150%)', offset: T(UR), easing: 'cubic-bezier(.2,.8,.2,1)' },
+        { transform: 'translateY(-5%)', offset: T(UR + 0.32), easing: 'cubic-bezier(.4,0,.5,1)' },
+        { transform: 'translateY(0%)', offset: T(UR + 0.52) },
+        { transform: 'translateY(0%)', offset: 1 },
+      ]);
+      // The blow: the frame takes the hit and comes back.
+      jA.effect.setKeyframes([
+        { transform: 'none', offset: 0 },
+        { transform: 'none', offset: T(HIT - 0.01) },
+        { transform: 'translate(-0.45cqw, 0.12cqw) scale(1.01)', offset: T(HIT + 0.04) },
+        { transform: 'translate(0.16cqw, -0.04cqw) scale(0.999)', offset: T(HIT + 0.12) },
+        { transform: 'translate(-0.05cqw, 0cqw) scale(1)', offset: T(HIT + 0.2) },
+        { transform: 'none', offset: T(HIT + 0.3) },
+        { transform: 'none', offset: 1 },
+      ]);
+      lA.effect.setKeyframes(still());
+      // What it means rises out of its baseline line by line on the same
+      // curve: the first line after the number lands, the payoff as the
+      // second beat.
+      ws.forEach((x, i) => {
+        const j = lines.findIndex(([a, b]) => i >= a && i < b);
+        const wi = i - lines[j][0];
+        const pay = j === nl - 1 && nl > 1;
+        const t0 = (pay ? PAY : L1 + j * 0.16) + wi * 0.06;
+        wA[i].effect.setKeyframes([
+          { transform: 'translateY(135%)', offset: 0 },
+          { transform: 'translateY(135%)', offset: T(t0), easing: 'cubic-bezier(.2,.8,.2,1)' },
+          { transform: 'translateY(-5%)', offset: T(t0 + 0.32), easing: 'cubic-bezier(.4,0,.5,1)' },
+          { transform: 'none', offset: T(t0 + 0.52) },
+          { transform: 'none', offset: 1 },
+        ]);
+      });
+      // The closing beat: the payoff, set open and in the softer tone as it
+      // arrives, closes its gaps (its tracking tightens to the line's own)
+      // and comes up to full ink.
+      lns.forEach((o, j) => {
+        nA[j].effect.setKeyframes(j === nl - 1 && nl > 1 ? [
+          { letterSpacing: '0.07em', color: 'var(--muted)', offset: 0 },
+          { letterSpacing: '0.07em', color: 'var(--muted)', offset: T(LOCK), easing: 'cubic-bezier(.65,0,.35,1)' },
+          { letterSpacing: '-0.012em', color: 'var(--ink)', offset: T(LOCK + 0.6) },
+          { letterSpacing: '-0.012em', color: 'var(--ink)', offset: 1 },
+        ] : []);
+      });
+      // One slow push about the block, the whole shot.
+      const cx = W / 2, cy = dTop + blockH / 2;
+      const v = (sc) => `translate(${(cx - sc * cx).toFixed(3)}cqw, ${(cy - sc * cy).toFixed(3)}cqw) scale(${sc.toFixed(4)})`;
+      cA.effect.setKeyframes([{ transform: v(1), offset: 0, easing: 'cubic-bezier(.3,0,.6,1)' }, { transform: v(1.06), offset: 1 }]);
+    };
+    fit();
+    if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+    addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+</body>
+</html>

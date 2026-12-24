@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="0.90 snap · 1.50 snap · 1.80 snap · 3.42 chime">
+<title>Every model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  /* Tones worked out from the colours above: a night that stays dark in both
+     modes (every picture is shot in it), its light, and shadows that suit the ground. */
+  .stage {
+    --lo: var(--bg); --hi: var(--ink);
+    --shade: color-mix(in srgb, var(--bg) 75%, transparent);
+    --dots: color-mix(in srgb, var(--ink) 11%, transparent);
+    --thread: color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  :root[data-mode="light"] .stage {
+    --lo: var(--ink); --hi: var(--card);
+    --shade: color-mix(in srgb, var(--ink) 10%, transparent);
+    --dots: color-mix(in srgb, var(--ink) 16%, transparent);
+    --thread: color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .src { display: none; }
+  .grid {
+    position: absolute; inset: -12cqw;
+    background-image: radial-gradient(circle at center, var(--dots) 0.09cqw, transparent 0.11cqw);
+    background-size: 2.4cqw 2.4cqw; background-position: 1.2cqw 1.2cqw;
+  }
+  .ground { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; transform-origin: 50% 50%; }
+  .cam { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; transform-origin: 0 0; }
+  svg.wires { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; z-index: 1; }
+  .wire { fill: none; stroke-width: 0.2; stroke-linecap: round; }
+  .wire.base { stroke: var(--thread); stroke-width: 0.14; }
+  .wire.lit { stroke: var(--accent); stroke-width: 0.26; }
+  .bead { fill: var(--accent); }
+  .bead-h { fill: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .bead-c { fill: var(--ink); }
+
+  /* the models, each its own small node */
+  .model-n {
+    position: absolute; box-sizing: border-box; display: flex; align-items: center; gap: 0.85cqw; padding: 0 1.3cqw 0 1.1cqw;
+    background: var(--card); border: 0.08cqw solid var(--line); border-radius: 0.9cqw; white-space: nowrap;
+    box-shadow: 0 0.4cqw 1.1cqw var(--shade); z-index: 2;
+  }
+  .model-n svg.g { width: 1.9cqw; height: 1.9cqw; flex: none; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .model-n .nm { font-size: 1.7cqw; font-weight: 500; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .model-n .ring { position: absolute; inset: -0.08cqw; border-radius: 0.9cqw; border: 0.15cqw solid var(--accent); opacity: 0; }
+  .port {
+    position: absolute; width: 0.95cqw; height: 0.95cqw; margin: -0.475cqw 0 0 -0.475cqw; box-sizing: border-box;
+    border-radius: 50%; background: var(--card); border: 0.1cqw solid color-mix(in srgb, var(--ink) 30%, transparent); z-index: 3;
+  }
+  .port i { position: absolute; inset: -0.1cqw; border-radius: 50%; background: var(--accent); opacity: 0; }
+  .port.in { width: 0.8cqw; height: 0.8cqw; margin: -0.4cqw 0 0 -0.4cqw; background: var(--card); border: 0.14cqw solid var(--accent); }
+  .port.in i { inset: 0.12cqw; }
+  .port.in .halo { position: absolute; left: 50%; top: 50%; width: 4cqw; height: 4cqw; margin: -2cqw 0 0 -2cqw; border-radius: 50%; box-shadow: 0 0 0 0.14cqw var(--accent); opacity: 0; }
+
+  /* the node: what it is making in front, a tray below for what it has made */
+  .card {
+    position: absolute; box-sizing: border-box;
+    background: var(--card); border: 0.08cqw solid var(--line); border-radius: 1.2cqw;
+    box-shadow: 0 1.2cqw 3.2cqw var(--shade);
+  }
+  .card .glow { position: absolute; inset: -0.08cqw; border-radius: 1.2cqw; border: 0.16cqw solid var(--accent); opacity: 0; z-index: 30; pointer-events: none; }
+  .bar {
+    position: absolute; left: 0; right: 0; top: 0; height: 2.9cqw;
+    display: flex; align-items: center; gap: 0.7cqw; padding: 0 3.4cqw; box-sizing: border-box;
+    font-family: var(--font-mono); font-size: 1.2cqw; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--ink); white-space: nowrap; border-bottom: 0.08cqw solid var(--line);
+  }
+  .bar .dot { width: 0.7cqw; height: 0.7cqw; flex: none; border-radius: 50%; background: var(--accent); }
+  .bar .t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .view { position: absolute; }
+  .slot { position: absolute; border-radius: 0.6cqw; border: 0.1cqw dashed color-mix(in srgb, var(--ink) 20%, transparent); box-sizing: border-box; }
+  /* the front view while the first model works: a glow moving through it */
+  .wait { position: absolute; border-radius: 0.7cqw; overflow: hidden; background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+  .wait i { position: absolute; top: -40%; bottom: -40%; left: -60%; width: 60%; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%); }
+  .out { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
+
+  /* one art direction for every picture: a launch at dusk (at dawn in the light mode), its tones from the colours above */
+  .stage {
+    --n0: color-mix(in srgb, var(--accent) 9%, var(--bg));
+    --n1: color-mix(in srgb, var(--accent) 30%, var(--bg));
+    --n2: color-mix(in srgb, var(--c2) 56%, var(--bg));
+    --n3: color-mix(in srgb, var(--c1) 86%, var(--bg));
+    --m1: color-mix(in srgb, var(--c2) 40%, var(--bg));
+    --m2: color-mix(in srgb, var(--accent) 27%, var(--bg));
+    --m3: color-mix(in srgb, var(--accent) 14%, var(--bg));
+    --m4: color-mix(in srgb, var(--accent) 6%, var(--bg));
+    --hot: color-mix(in srgb, var(--ink) 84%, var(--c1));
+    --starc: color-mix(in srgb, var(--ink) 75%, transparent);
+    --wave: color-mix(in srgb, var(--ink) 30%, transparent);
+  }
+  :root[data-mode="light"] .stage {
+    --n0: color-mix(in srgb, var(--accent) 34%, var(--card));
+    --n1: color-mix(in srgb, var(--accent) 17%, var(--card));
+    --n2: color-mix(in srgb, var(--c2) 30%, var(--card));
+    --n3: color-mix(in srgb, var(--c1) 56%, var(--card));
+    --m1: color-mix(in srgb, var(--accent) 30%, color-mix(in srgb, var(--c2) 26%, var(--card)));
+    --m2: color-mix(in srgb, var(--accent) 56%, var(--card));
+    --m3: color-mix(in srgb, var(--accent) 62%, var(--ink));
+    --m4: color-mix(in srgb, var(--accent) 34%, var(--ink));
+    --hot: var(--card);
+    --starc: transparent;
+    --wave: color-mix(in srgb, var(--accent) 30%, var(--card));
+  }
+  .art { position: absolute; inset: 0; overflow: hidden; background: var(--n0); }
+  .art .sky, .art .rk, .art .puffs { position: absolute; inset: 0; }
+  .art i { position: absolute; display: block; }
+  .art .aur, .art .bloom, .art .puffs i { border-radius: 50%; }
+  .art .star { aspect-ratio: 1; border-radius: 50%; background: var(--starc); }
+  .art svg { position: absolute; left: 0; bottom: 0; width: 100%; overflow: visible; }
+  .art .trail { border-radius: 1cqw; transform-origin: 50% 100%; }
+  .art .body { border-radius: 50% 50% 18% 18% / 24% 24% 5% 5%; }
+  .art .scrub { position: absolute; left: 5%; right: 5%; bottom: 5%; height: 1%; min-height: 0.16cqw; border-radius: 1cqw; background: color-mix(in srgb, var(--hot) 30%, transparent); }
+  .art .scrub i { inset: 0; border-radius: inherit; background: var(--accent); transform-origin: 0 50%; }
+  .art .knob { position: absolute; top: 50%; left: 0; width: 1.5%; aspect-ratio: 1; border-radius: 50%; background: var(--hot); translate: -50% -50%; }
+  .art .shine { inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--hot) 24%, transparent) 50%, transparent 70%); opacity: 0; }
+  .art .bars { position: absolute; inset: 0; }
+  .art .head { top: 14%; bottom: 14%; left: 0; width: 0.35%; background: var(--hot); border-radius: 1cqw; }
+
+  /* the line */
+  .line { position: absolute; inset: 0; background: var(--card); }
+  .headline {
+    position: absolute; left: 0; top: 0; margin: 0; text-align: left; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 5.6cqw; line-height: 1.02; color: var(--ink);
+  }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.06em -0.12em -0.24em -0.12em); }
+  .headline .wi { display: inline-block; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <p class="src" data-fil-text="models" data-fil-label="Models">Nano Banana · Kling · ElevenLabs · Claude</p>
+  <p class="src nodename" data-fil-text="node" data-fil-label="Node">Launch</p>
+  <div class="ground"><div class="grid"></div></div>
+  <div class="cam">
+    <svg class="wires" viewBox="0 0 100 56.25" preserveAspectRatio="none"></svg>
+    <div class="card"><div class="bar"><span class="dot"></span><span class="t"></span></div><div class="view"></div><div class="glow"></div></div>
+    <div class="port in"><i></i><b class="halo"></b></div>
+  </div>
+  <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">The best model for every step.</h1>
+</main>
+<script>
+(() => {
+  // A node, wired to every model. One model at a time runs: its thread lights,
+  // a bead lands in the port and the node shows what it made; when the next
+  // lands, the last drops into the node's tray. A model that writes sets the
+  // line. Then every thread lights at once and the camera moves in.
+  const D = 5000;
+  const $ = (s, r = document) => r.querySelector(s);
+  const stage = $('.stage'), cam = $('.cam'), ground = $('.ground'), svg = $('svg.wires'), card = $('.card'), view = $('.view');
+  const NS = 'http://www.w3.org/2000/svg';
+
+  // ——— helpers ———
+  const bez = (x1, y1, x2, y2) => {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+    const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const fx = (t) => ((ax * t + bx) * t + cx) * t, fy = (t) => ((ay * t + by) * t + cy) * t;
+    const dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+    return (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let t = x;
+      for (let i = 0; i < 10; i++) { const e = fx(t) - x, d = dx(t); if (Math.abs(e) < 1e-7 || !d) break; t -= e / d; }
+      return fy(Math.min(1, Math.max(0, t)));
+    };
+  };
+  const MOVE = bez(.65, 0, .35, 1), DRAW = bez(.5, 0, .2, 1);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const cub = (p, t) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]); };
+  const even = (p) => {
+    const N = 120, pts = [], acc = [0];
+    for (let i = 0; i <= N; i++) pts.push(cub(p, i / N));
+    for (let i = 1; i <= N; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = acc[N];
+    return (f) => {
+      const s = clamp(f) * L;
+      let i = 1; while (i < N && acc[i] < s) i++;
+      const k = (s - acc[i - 1]) / ((acc[i] - acc[i - 1]) || 1);
+      return [lerp(pts[i - 1][0], pts[i][0], k), lerp(pts[i - 1][1], pts[i][1], k)];
+    };
+  };
+  const STEP = 1000 / 30, times = [];
+  for (let t = 0; t < D; t += STEP) times.push(t);
+  times.push(D);
+  const kf = (fn) => times.map((t) => Object.assign({ offset: t / D }, fn(t)));
+  const anim = (el, frames, o = {}) => el.animate(frames, Object.assign({ duration: D, fill: 'both', easing: 'linear' }, o));
+  const strip_ = (k) => { const o = Object.assign({}, k); delete o.t; delete o.e; return o; };
+  const at = (el, keys) => anim(el, [
+    Object.assign({ offset: 0 }, strip_(keys[0])),
+    ...keys.map((k) => Object.assign({ offset: clamp(k.t / D) }, strip_(k), k.e ? { easing: k.e } : {})),
+    Object.assign({ offset: 1 }, strip_(keys[keys.length - 1])),
+  ]);
+  const OUTE = 'cubic-bezier(.2,.8,.2,1)', DROP = 'cubic-bezier(.6,0,.2,1)';
+  let seed = 11;
+  const rnd = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+  // ——— the models, and what each makes ———
+  const names = ($('.src').textContent || '').split(' · ').map((s) => s.trim()).filter(Boolean);
+  if (!names.length) names.push('Claude');
+  const nodeName = ($('.nodename').textContent || '').trim() || 'Launch';
+  const KINDS = {
+    picture: { re: /banana|image|imagen|flux|midjourney|seedream|recraft|ideogram|dall|firefly|photo|picture|stable|diffusion|krea/i, col: 'var(--c1)' },
+    film: { re: /kling|veo|sora|runway|luma|hailuo|seedance|\bwan\b|pika|video|film|minimax|ray/i, col: 'var(--c2)' },
+    voice: { re: /eleven|voice|speech|tts|suno|udio|audio|music|sound|lyria|whisper|cartesia/i, col: 'var(--c3)' },
+    model: { re: /tripo|meshy|rodin|hunyuan|3d|trellis|mesh|csm|spline/i, col: 'var(--muted)' },
+    text: { re: /claude|gpt|gemini|llama|mistral|deepseek|grok|qwen|opus|sonnet|o\d/i, col: 'var(--accent)' },
+  };
+  const kindOf = (n) => Object.keys(KINDS).find((k) => KINDS[k].re.test(n)) || 'model';
+  const GLYPH = {
+    picture: '<rect x="2" y="3" width="12" height="10" rx="2"/><circle cx="6" cy="6.6" r="1.2"/><path d="M2.6 12 L6.6 8.8 L9.4 10.8 L11.4 9.2 L13.6 11"/>',
+    film: '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6.8 5.9 L10.4 8 L6.8 10.1 Z"/>',
+    voice: '<path d="M3 6.5 V9.5 M5.8 4 V12 M8.6 5.5 V10.5 M11.4 3 V13 M14 6.8 V9.2"/>',
+    model: '<path d="M8 2.2 L13.5 5.2 V10.8 L8 13.8 L2.5 10.8 V5.2 Z M2.5 5.2 L8 8.2 L13.5 5.2 M8 8.2 V13.8"/>',
+    text: '<path d="M3 4 H13 M8 4 V13 M5.5 13 H10.5"/>',
+  };
+  // a picture, a film and a voice, each from its own model, and last the line, from a model that writes
+  const MEDIA = ['picture', 'film', 'voice'];
+  const used = new Set(), plan = [];
+  let writer = names.findIndex((nm) => kindOf(nm) === 'text');
+  if (writer < 0) writer = names.length - 1;
+  used.add(writer);
+  MEDIA.forEach((k) => { const i = names.findIndex((nm, j) => !used.has(j) && kindOf(nm) === k); if (i >= 0) { plan.push({ i, kind: k }); used.add(i); } });
+  MEDIA.forEach((k) => {
+    if (plan.length >= 3 || plan.some((p) => p.kind === k)) return;
+    const i = names.findIndex((nm, j) => !used.has(j));
+    if (i >= 0) { plan.push({ i, kind: k }); used.add(i); }
+  });
+  plan.sort((a, b) => MEDIA.indexOf(a.kind) - MEDIA.indexOf(b.kind));
+  plan.push({ i: writer, kind: 'text' });
+  const P = plan.length;
+  // each model's work lands in its own place on the node, about 0.58 s apart; then the line, by about 2.9 s
+  const T_C = 1800;
+  const LAND = plan.map((p, j) => (p.kind === 'text' ? T_C : 300 + j * 600));
+  const DRAWT = 300, DROP_DUR = 460;
+  const T_ALL = 2900, ALLT = 520, STAG = 0;
+  const arrive = (i) => T_ALL + i * STAG + ALLT;
+
+  // ——— the canvas (cqw); the camera holds, then moves in once ———
+  const n = names.length;
+  const NODE = { x: 31, y: 7.9, w: 61.5, h: 40.4 };
+  const COL = { x: 7.5, w: 17.2 };
+  const PAD = 3.4, VTOP = 4.0;
+  const VW = NODE.w - 2 * PAD, VH = NODE.h - VTOP - PAD;
+  const made = plan.filter((p) => p.kind !== 'text');
+  const K = made.length, TG = 1.1;
+  const TW = K ? Math.min(19, (VW - TG * 2) / 3) : 0, TH = TW * 3 / 4;
+  const MW = VW, MH = K ? VH - TH - TG : VH;
+  const CW = Math.min(MW, MH * 16 / 9), CL = (MW - CW) / 2;    // the 16:9 middle of the front view, what a tile keeps
+  const KS = TW / CW;
+  const CY = NODE.y + VTOP + VH / 2;
+  Object.assign(card.style, { left: NODE.x + 'cqw', top: NODE.y + 'cqw', width: NODE.w + 'cqw', height: NODE.h + 'cqw' });
+  Object.assign(view.style, { left: PAD + 'cqw', top: VTOP + 'cqw', width: VW + 'cqw', height: VH + 'cqw' });
+  const gap = 1.4, ih = Math.min(5.2, (32 - (n - 1) * gap) / Math.max(1, n));
+  const inP = [NODE.x, CY];
+  const items = names.map((nm, i) => {
+    const k = kindOf(nm), e = document.createElement('div');
+    e.className = 'model-n';
+    const y = CY - (n * ih + (n - 1) * gap) / 2 + i * (ih + gap);
+    Object.assign(e.style, { left: COL.x + 'cqw', top: y + 'cqw', width: COL.w + 'cqw', height: ih + 'cqw' });
+    e.innerHTML = `<svg class="g" viewBox="0 0 16 16" style="stroke: var(--muted)">${GLYPH[k]}</svg><span class="nm"></span><div class="ring"></div><div class="port" style="left:${COL.w}cqw; top:${ih / 2}cqw"><i></i></div>`;
+    e.querySelector('.nm').textContent = nm;
+    cam.append(e);
+    e.animate([{ opacity: 0.4, transform: 'translateX(-1.2cqw)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: i * 60, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+    return { e, y: y + ih / 2, k };
+  });
+  $('.bar .t').textContent = nodeName;
+
+  // the tray: a place for each thing the node will make; the front view glows while the first model works
+  const slots = made.map((_, k) => ({ x: k * (TW + TG), y: MH + TG }));
+
+
+  // ——— the pictures: one launch at dusk, seen wide (the picture) and close (the film) ———
+  let gid = 0;
+  const STARS = Array.from({ length: 14 }, () => [rnd() * 100, rnd() * 38, 0.5 + rnd() * 0.9]);
+  // a ridgeline: midpoint displacement, rough at every scale like a real range, lower where the launch goes up
+  const range = (base, amp, rough, dip) => {
+    const N = 64, h = new Array(N + 1).fill(base);
+    h[0] = base + (rnd() - 0.5) * amp; h[N] = base + (rnd() - 0.5) * amp;
+    let step = N, a = amp;
+    while (step > 1) {
+      const hf = step / 2;
+      for (let i = hf; i < N; i += step) h[i] = (h[i - hf] + h[i + hf]) / 2 + (rnd() - 0.5) * a;
+      a *= rough; step = hf;
+    }
+    return 'M0 40 ' + h.map((y, i) => { const x = i / N * 100; return `L${x.toFixed(2)} ${(y + dip * Math.exp(-Math.pow((x - 64) / 9, 2))).toFixed(2)}`; }).join(' ') + ' L100 40 Z';
+  };
+  const RANGES = [range(12, 15, 0.56, 3), range(19, 12, 0.55, 2.5), range(26.5, 9, 0.52, 1.5), range(33, 6, 0.5, 0)];
+  const ridges = () => {
+    const id = 'r' + (gid++);
+    const tones = ['--m1', '--m2', '--m3', '--m4'];
+    const defs = tones.map((t, k) => `<linearGradient id="${id}${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color: color-mix(in srgb, var(--n3) ${[34, 18, 9, 4][k]}%, var(${t}))"/><stop offset="0.55" style="stop-color: var(${t})"/></linearGradient>`).join('')
+      + `<linearGradient id="${id}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color: var(--n2); stop-opacity: 0"/><stop offset="0.35" style="stop-color: var(--n2); stop-opacity: 0.45"/><stop offset="1" style="stop-color: var(--n2); stop-opacity: 0"/></linearGradient>`;
+    // each range, and a low haze over it before the next comes in front
+    const body = RANGES.map((d, k) => `<path d="${d}" fill="url(#${id}${k})"${k === 3 ? ' style="stroke: color-mix(in srgb, var(--n3) 50%, transparent); stroke-width: 0.18"' : ''}/>`
+      + (k < 3 ? `<rect x="0" y="${[15, 22, 29][k]}" width="100" height="22" fill="url(#${id}h)" opacity="${[0.5, 0.35, 0.22][k]}"/>` : '')).join('');
+    return `<svg class="ridges" viewBox="0 0 100 40" preserveAspectRatio="none" style="height:56%"><defs>${defs}</defs>${body}</svg>`;
+  };
+  const aurora = (op) => `<i class="aur" style="left:4%;top:-34%;width:62%;height:72%;opacity:${op};background:radial-gradient(closest-side, color-mix(in srgb, var(--c3) 50%, transparent), transparent)"></i>`
+    + `<i class="aur" style="left:42%;top:-28%;width:64%;height:64%;opacity:${op};background:radial-gradient(closest-side, color-mix(in srgb, var(--accent) 55%, transparent), transparent)"></i>`;
+  const stars = (list, k) => list.map(([x, y, s]) => `<i class="star" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;width:${(k * s).toFixed(3)}%"></i>`).join('');
+  // the picture: the range at dusk, the launch rising out of the glow behind it as a long bright line
+  const drawStill = () => `<div class="art still"><div class="sky" style="background:linear-gradient(to bottom, var(--n0) 0%, var(--n1) 30%, var(--n2) 52%, var(--n3) 66%, var(--n3) 100%)"></div>${aurora(0.7)}${stars(STARS, 0.2)}`
+    + `<i class="bloom" style="left:34%;width:60%;top:40%;height:44%;background:radial-gradient(closest-side, var(--hot) 0%, color-mix(in srgb, var(--c1) 85%, transparent) 22%, color-mix(in srgb, var(--c1) 22%, transparent) 60%, transparent)"></i>`
+    + `<div class="rk"><i class="trail" style="left:63.7%;width:5%;top:16%;height:52%;background:linear-gradient(to top, transparent, color-mix(in srgb, var(--c2) 26%, transparent) 30%, color-mix(in srgb, var(--n1) 30%, transparent) 90%, transparent);filter:none;transform:rotate(3deg)"></i>`
+    + `<i class="trail" style="left:65.8%;width:0.7%;top:15%;height:54%;background:linear-gradient(to top, transparent 0%, color-mix(in srgb, var(--c1) 70%, transparent) 30%, var(--hot) 96%);transform:rotate(3deg)"></i>`
+    + `<i class="bloom" style="left:calc(67.5% - 4%);width:8%;aspect-ratio:1;top:calc(15% - 4%);background:radial-gradient(closest-side, var(--hot) 0%, color-mix(in srgb, var(--c1) 60%, transparent) 30%, transparent 75%)"></i></div>`
+    + `${ridges()}</div>`;
+  // the film: the same launch, close, clearing its cloud
+  // the cloud: puffs from the back (higher, in shadow) to the front (lower, lit by the flame)
+  const PUFFS = Array.from({ length: 14 }, (_, k) => { const x = (k * 37) % 14 / 13 * 100 + (rnd() - 0.5) * 6, c = 1 - Math.min(1, Math.abs(x - 50) / 55), y = 72 + (1 - c) * 12 + rnd() * 14; return [x, y, 22 + c * 30 + rnd() * 8, c * (0.45 + (y - 72) / 50)]; }).sort((p, q) => p[1] - q[1]);
+  const STARS2 = Array.from({ length: 9 }, () => [rnd() * 100, rnd() * 50, 0.5 + rnd() * 0.8]);
+  const drawFilm = () => `<div class="art film"><div class="sky" style="background:linear-gradient(to bottom, var(--n0) 0%, var(--n1) 46%, var(--n2) 78%, var(--n3) 100%)"></div>${aurora(0.45)}${stars(STARS2, 0.18)}`
+    + `<i class="bloom" style="left:10%;width:80%;top:58%;height:70%;background:radial-gradient(closest-side, color-mix(in srgb, var(--c1) 80%, transparent), color-mix(in srgb, var(--c1) 20%, transparent) 55%, transparent)"></i>`
+    + `<div class="puffs">${PUFFS.map(([x, y, s, c]) => `<i style="left:${(x - s / 2).toFixed(2)}%;top:${(y - s / 2).toFixed(2)}%;width:${s.toFixed(2)}%;aspect-ratio:1;background:radial-gradient(circle at ${(50 + (50 - x) * 0.25).toFixed(1)}% 26%, color-mix(in srgb, var(--hot) ${Math.round(c * c * 75)}%, color-mix(in srgb, var(--c1) ${Math.round(25 + c * 60)}%, var(--c2))) 0%, color-mix(in srgb, color-mix(in srgb, var(--c1) ${Math.round(c * 50)}%, var(--c2)) 70%, transparent) 30%, transparent 58%), radial-gradient(closest-side, color-mix(in srgb, var(--c2) ${Math.round(38 + c * 22)}%, var(--m2)) 0%, color-mix(in srgb, var(--c2) ${Math.round(30 + c * 20)}%, var(--m2)) 78%, transparent 100%)"></i>`).join('')}<i style="left:-5%;right:-5%;bottom:-2%;height:14%;background:linear-gradient(to top, color-mix(in srgb, var(--c2) 40%, var(--m2)), transparent)"></i></div>`
+    + `<div class="rk"><i class="trail" style="left:44%;width:12%;top:40%;height:50%;border-radius:0;background:radial-gradient(ellipse 50% 100% at 50% 0%, var(--hot) 0%, color-mix(in srgb, var(--hot) 45%, var(--c1)) 14%, color-mix(in srgb, var(--c1) 60%, transparent) 40%, color-mix(in srgb, var(--c1) 18%, transparent) 70%, transparent 100%)"></i>`
+    + `<i class="bloom" style="left:43%;width:14%;aspect-ratio:1;top:calc(40% - 6%);background:radial-gradient(closest-side, var(--hot) 0%, color-mix(in srgb, var(--c1) 70%, transparent) 34%, transparent 80%)"></i>`
+    + `<i class="body" style="left:48.6%;width:2.8%;top:20%;height:21%;background:linear-gradient(to right, var(--m4) 0%, color-mix(in srgb, var(--hot) 55%, var(--m2)) 38%, var(--m3) 70%, var(--m4) 100%)"></i></div>`
+    + `<div class="scrub"><i></i><span class="kw" style="position:absolute;inset:0"><b class="knob"></b></span></div></div>`;
+  // the voice: a take, its played part in the accent
+  const drawVoice = () => {
+    const N = 84, raw = [];
+    let left = 5 + Math.floor(rnd() * 6);
+    for (let k = 0; k < N; k++) {
+      const env = 0.35 + 0.65 * Math.pow(Math.sin(Math.PI * (k + 0.5) / N), 0.5);
+      if (left-- <= 0) { raw.push(0.05); left = 5 + Math.floor(rnd() * 8); } else raw.push(env * (0.25 + 0.75 * rnd()));
+    }
+    let d = '';
+    const bw = 0.58, sp = 86 / (N - 1);
+    raw.forEach((a, k) => {
+      const v = a < 0.06 ? a : (raw[Math.max(0, k - 1)] * 0.25 + a * 0.5 + raw[Math.min(N - 1, k + 1)] * 0.25);
+      const hh = Math.max(1.6, v * 62), x = 7 + k * sp - bw / 2;
+      d += `M${x.toFixed(2)} ${(50 - hh / 2).toFixed(2)}h${bw}v${hh.toFixed(2)}h${-bw}Z`;
+    });
+    const id = 'v' + (gid++);
+    const wave = (fill) => `<svg class="wv" viewBox="0 0 100 100" preserveAspectRatio="none" style="top:0;height:100%"><path d="${d}" style="fill:${fill}"/></svg>`;
+    return `<div class="art voice"><div class="sky" style="background:linear-gradient(to bottom, var(--n0), var(--n1) 70%, color-mix(in srgb, var(--n2) 60%, var(--n1)))"></div>${aurora(0.4)}`
+      + `<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="${id}" x1="0" y1="0.2" x2="0" y2="0.8"><stop offset="0" style="stop-color: var(--c2)"/><stop offset="0.35" style="stop-color: var(--accent)"/><stop offset="0.65" style="stop-color: var(--accent)"/><stop offset="1" style="stop-color: var(--c2)"/></linearGradient></defs></svg>`
+      + `<div class="bars">${wave('var(--wave)')}</div><div class="bars played">${wave(`url(#${id})`)}</div><span class="hw" style="position:absolute;inset:0"><i class="head"></i></span></div>`;
+  };
+
+  // ——— the node fills as the models deliver: each piece in its own place (one large, the rest beside it);
+  //     when the model that writes lands, they all move down into a row and the line takes the top ———
+  const bento = (() => {
+    if (K <= 1) return [{ x: 0, y: 0, w: VW, h: VH }];
+    const lw = (K === 2 ? (VW - TG) / 2 : VW * 0.6 - TG / 2), rw = VW - lw - TG, rh = (VH - TG * (K - 2)) / (K - 1);
+    return [{ x: 0, y: 0, w: lw, h: VH }, ...Array.from({ length: K - 1 }, (_, k) => ({ x: lw + TG, y: k * (rh + TG), w: rw, h: rh }))];
+  })();
+  // the places not made yet: a run in progress, a slow light moving through
+  const waits = bento.slice(1).map((b) => { const e = document.createElement('div'); e.className = 'wait'; Object.assign(e.style, { left: b.x + 'cqw', top: b.y + 'cqw', width: b.w + 'cqw', height: b.h + 'cqw' }); e.innerHTML = '<i></i>'; view.append(e); at(e.querySelector('i'), [{ t: 0, transform: 'translateX(0)' }, { t: 1700, transform: 'translateX(270%)' }]); return e; });
+  let slotK = 0;
+  const outs = plan.map((p, j) => {
+    const o = document.createElement('div');
+    o.className = 'out';
+    if (p.kind === 'text') {
+      Object.assign(o.style, { left: 0, top: 0, width: MW + 'cqw', height: MH + 'cqw', zIndex: 5, overflow: 'visible' });
+      o.innerHTML = '<div class="line" style="background:none"></div>';
+      view.append(o);
+      return o;
+    }
+    const k = slotK++, b = bento[k];
+    const lit = T_ALL + ALLT + k * 90;
+    Object.assign(o.style, { left: b.x + 'cqw', top: b.y + 'cqw', width: b.w + 'cqw', height: b.h + 'cqw', zIndex: 10 + k });
+    o.innerHTML = p.kind === 'picture' || p.kind === 'model' ? drawStill() : p.kind === 'film' ? drawFilm() : drawVoice();
+    view.append(o);
+    const T = LAND[j];
+    const full = 'inset(0 0% 0 0% round 0.7cqw)';
+    const keys = k === 0 ? [{ t: 0, opacity: 1, transform: 'none', clipPath: full }]
+      : [{ t: 0, opacity: 0, transform: 'none', clipPath: full }, { t: T - 40, opacity: 0, transform: 'none', clipPath: full, e: OUTE }, { t: T + 260, opacity: 1, transform: 'none', clipPath: full }];
+    if (k > 0) {
+      at(o.querySelector('.art'), [{ t: 0, transform: 'scale(1.08)' }, { t: T - 40, transform: 'scale(1.08)', e: OUTE }, { t: T + 800, transform: 'none' }]);
+      at(waits[k - 1], [{ t: 0, opacity: 1 }, { t: T + 200, opacity: 1 }, { t: T + 260, opacity: 0 }]);
+    }
+    // then into the row: it keeps its 16:9 middle
+    if (P > K) {
+      const sl = slots[k], ow = b.w, oh = b.h;
+      const cw = Math.min(ow, oh * 4 / 3), ch = cw * 3 / 4, cl = (ow - cw) / 2, ct = (oh - ch) / 2, ks = TW / cw;
+      const tC = T_C + k * 60;
+      const end = { opacity: 1, transform: `translate(${(sl.x - b.x - cl * ks).toFixed(3)}cqw, ${(sl.y - b.y - ct * ks).toFixed(3)}cqw) scale(${ks.toFixed(4)})`, clipPath: `inset(${(ct / oh * 100).toFixed(3)}% ${(cl / ow * 100).toFixed(3)}% ${(ct / oh * 100).toFixed(3)}% ${(cl / ow * 100).toFixed(3)}% round ${(0.6 / ks).toFixed(3)}cqw)` };
+      keys.push({ t: tC, opacity: 1, transform: 'none', clipPath: full, e: DROP }, Object.assign({ t: tC + DROP_DUR }, end));
+    }
+    at(o, keys);
+    const sh = document.createElement('i'); sh.className = 'shine'; o.querySelector('.art').append(sh);
+    at(sh, [{ t: 0, opacity: 0, transform: 'translateX(-60%)' }, { t: lit - 1, opacity: 0, transform: 'translateX(-60%)' }, { t: lit, opacity: 1, transform: 'translateX(-60%)', e: 'cubic-bezier(.4,0,.2,1)' }, { t: lit + 650, opacity: 1, transform: 'translateX(60%)' }, { t: lit + 651, opacity: 0, transform: 'translateX(60%)' }]);
+    return o;
+  });
+
+  // ——— threads: every model wired in from the start; each lights as it runs, all at once at the end ———
+  const threadOf = (i) => {
+    const a = [COL.x + COL.w, items[i].y];
+    const dx = (inP[0] - a[0]) * 0.55;
+    const pts = [a, [a[0] + dx, a[1]], [inP[0] - dx, inP[1]], inP];
+    const d = `M${a.join(' ')} C${pts[1].join(' ')} ${pts[2].join(' ')} ${inP.join(' ')}`;
+    const mk = (cls) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('class', 'wire ' + cls); p.setAttribute('d', d); p.setAttribute('pathLength', '1'); svg.append(p); return p; };
+    const base = mk('base'); base.style.strokeDasharray = '1 1';
+    base.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 420, delay: i * 70, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+    const lit = mk('lit'); lit.style.strokeDasharray = '1 1';
+    const mkBead = (cls, r) => { const b = document.createElementNS(NS, 'circle'); b.setAttribute('class', cls); b.setAttribute('r', r); b.setAttribute('cx', '0'); b.setAttribute('cy', '0'); svg.append(b); return b; };
+    return { lit, halo: mkBead('bead-h', '1.3'), bead: mkBead('bead', '0.6'), core: mkBead('bead-c', '0.24'), walk: even(pts) };
+  };
+  const wired = names.map((_, i) => threadOf(i));
+  const turn = names.map(() => null);
+  plan.forEach((p, j) => (turn[p.i] = j));
+  wired.forEach((th, i) => {
+    const j = turn[i];
+    const T = j != null ? LAND[j] : null, t0 = T != null ? T - DRAWT : null;
+    const next = j != null && LAND[j + 1] != null ? LAND[j + 1] - DRAWT : null;
+    const a0 = T_ALL + i * STAG;
+    anim(th.lit, kf((t) => {
+      let f = 0, o = 1;
+      if (t0 != null && t < a0) {
+        f = t < t0 ? 0 : t >= T ? 1 : DRAW((t - t0) / DRAWT);
+      }
+      if (t >= a0) { const stays = j != null && next == null; f = stays ? 1 : DRAW(clamp((t - a0) / ALLT)); o = 1; }
+      return { strokeDashoffset: (1 - f).toFixed(4), opacity: (f <= 0.002 ? 0 : o).toFixed(3) };
+    }));
+    const runs = [];
+    if (t0 != null) runs.push([t0, DRAWT]);
+    runs.push([a0, ALLT]);
+    [th.halo, th.bead, th.core].forEach((b) => anim(b, kf((t) => {
+      let f = -1;
+      runs.forEach(([s, d]) => { if (t >= s && t <= s + d) f = DRAW((t - s) / d); });
+      const p = th.walk(Math.max(0, f));
+      return { transform: `translate(${p[0].toFixed(3)}px, ${p[1].toFixed(3)}px)`, opacity: f < 0 ? 0 : (1 - clamp((f - 0.9) / 0.1)).toFixed(3) };
+    })));
+    // the model's own node: lit while it runs; its port stays filled once it has made something
+    const it = items[i];
+    const rk = [{ t: 0, opacity: 0 }];
+    if (T != null) rk.push({ t: Math.max(0, t0), opacity: 0, e: OUTE }, { t: Math.max(1, t0 + 160), opacity: 1 });
+    if (next != null) rk.push({ t: next, opacity: 1 }, { t: next + 260, opacity: 0 });
+    const lastO = rk[rk.length - 1].opacity;
+    rk.push({ t: a0, opacity: lastO, e: OUTE }, { t: a0 + 140, opacity: 1 }, { t: a0 + ALLT + 160, opacity: 1, e: 'cubic-bezier(.4,0,.2,1)' }, { t: a0 + ALLT + 700, opacity: 0 });
+    at(it.e.querySelector('.ring'), rk);
+    const pk = [{ t: 0, opacity: 0 }];
+    if (T != null) pk.push({ t: Math.max(0, t0), opacity: 0 }, { t: Math.max(1, t0 + 80), opacity: 1 });
+    pk.push({ t: a0, opacity: pk[pk.length - 1].opacity }, { t: a0 + 80, opacity: 1 });
+    at(it.e.querySelector('.port i'), pk);
+  });
+  const port = $('.port.in');
+  port.style.cssText = `left: ${inP[0]}cqw; top: ${inP[1]}cqw; z-index: 40;`;
+  at($('.port.in i'), [{ t: 0, opacity: 0 }, { t: LAND[0] - 1, opacity: 0 }, { t: LAND[0] + 80, opacity: 1 }]);
+  const T_ARR = arrive(n - 1);
+  at($('.card .glow'), [{ t: 0, opacity: 0 }, { t: T_ARR - 20, opacity: 0, e: 'cubic-bezier(.2,.7,.3,1)' }, { t: T_ARR + 120, opacity: 1, e: 'cubic-bezier(.4,0,.2,1)' }, { t: T_ARR + 900, opacity: 0.55 }]);
+  at($('.port.in .halo'), [{ t: 0, opacity: 0, transform: 'scale(0.2)' }, { t: T_ARR - 40, opacity: 0, transform: 'scale(0.2)', e: 'cubic-bezier(.2,.7,.3,1)' }, { t: T_ARR + 60, opacity: 0.9, transform: 'scale(0.45)', e: 'cubic-bezier(.2,.7,.3,1)' }, { t: T_ARR + 900, opacity: 0, transform: 'scale(1.7)' }]);
+  {
+    const keys = [{ t: 0, transform: 'scale(1)' }];
+    { const t = arrive(0); keys.push({ t: t - 1, transform: 'scale(1)', e: 'cubic-bezier(.3,0,.3,1)' }, { t: t + 70, transform: 'scale(1.6)', e: 'cubic-bezier(.3,0,.3,1)' }, { t: t + 320, transform: 'scale(1)' }); }
+    at(port, keys);
+  }
+
+  // ——— each thing keeps playing, in front and then in the tray ———
+  plan.forEach((p, j) => {
+    const o = outs[j], T = LAND[j];
+    if (p.kind === 'picture' || p.kind === 'model') {
+      at(o.querySelector('.art'), [{ t: 0, transform: 'scale(1.1)' }, { t: D, transform: 'none' }]);
+      // it is being made as the shot opens: the colour first, then the ranges, the stars, the launch
+      at(o.querySelector('.sky'), [{ t: 0, opacity: 0.35 }, { t: 700, opacity: 1 }]);
+      o.querySelectorAll('.aur').forEach((a) => at(a, [{ t: 0, opacity: 0.2 }, { t: 650, opacity: 0.85 }]));
+      at(o.querySelector('.ridges'), [{ t: 0, transform: 'translateY(60%)' }, { t: 200, transform: 'translateY(60%)', e: OUTE }, { t: 850, transform: 'none' }]);
+      o.querySelectorAll('.star').forEach((st, k) => at(st, [{ t: 0, opacity: 0 }, { t: 350 + (k % 9) * 45, opacity: 0 }, { t: 560 + (k % 9) * 45, opacity: 1 }]));
+      // the launch climbs the whole time: the line grows up out of the glow
+      at(o.querySelector('.rk'), [{ t: 0, transform: 'translateY(26%)', opacity: 0 }, { t: 300, transform: 'translateY(22%)', opacity: 1, e: 'cubic-bezier(.3,0,.6,1)' }, { t: D, transform: 'translateY(-4%)', opacity: 1 }]);
+    }
+    if (p.kind === 'film') {
+      // the rocket clears the cloud, the cloud swells under it, the film plays on
+      at(o.querySelector('.rk'), [{ t: 0, transform: 'translateY(16%)' }, { t: T - 200, transform: 'translateY(16%)', e: 'cubic-bezier(.35,0,.65,1)' }, { t: D, transform: 'translateY(-10%)' }]);
+      at(o.querySelector('.puffs'), [{ t: 0, transform: 'scale(0.92)', transformOrigin: '50% 100%' }, { t: T - 200, transform: 'scale(0.92)', transformOrigin: '50% 100%' }, { t: D, transform: 'scale(1.1)', transformOrigin: '50% 100%' }]);
+      at(o.querySelector('.scrub i'), [{ t: 0, transform: 'scaleX(0.06)' }, { t: T, transform: 'scaleX(0.06)' }, { t: D, transform: 'scaleX(0.82)' }]);
+      at(o.querySelector('.kw'), [{ t: 0, transform: 'translateX(6%)' }, { t: T, transform: 'translateX(6%)' }, { t: D, transform: 'translateX(82%)' }]);
+    }
+    if (p.kind === 'voice') {
+      at(o.querySelector('.hw'), [{ t: 0, transform: 'translateX(24%)' }, { t: T, transform: 'translateX(24%)' }, { t: D, transform: 'translateX(70%)' }]);
+      at(o.querySelector('.bars.played'), [{ t: 0, clipPath: 'inset(0 76% 0 0)' }, { t: T, clipPath: 'inset(0 76% 0 0)' }, { t: D, clipPath: 'inset(0 30% 0 0)' }]);
+      o.querySelectorAll('.bars').forEach((b) => at(b, [{ t: 0, transform: 'scaleY(0.3)' }, { t: T - 40, transform: 'scaleY(0.3)', e: OUTE }, { t: T + 380, transform: 'none' }]));
+    }
+  });
+
+  // ——— the line, set in the front view by the model that writes ———
+  const h = $('.headline');
+  const words = h.textContent.trim().split(/\s+/).filter(Boolean);
+  h.textContent = '';
+  const inner = words.map((w, i) => {
+    const o = document.createElement('span'), x = document.createElement('span');
+    o.className = 'w'; x.className = 'wi'; x.textContent = w;
+    o.append(x); h.append(o);
+    if (i < words.length - 1) h.append(' ');
+    return x;
+  });
+  outs[P - 1].querySelector('.line').append(h);
+  const T_TEXT = LAND[P - 1];
+  // each line rises out of its own mask as the pieces leave the front for the tray
+  const T_W = T_C + 300, W_GAP = 130;
+  const wordAnims = inner.map((x) => x.animate([{ transform: 'translateY(132%)' }, { transform: 'none' }], { duration: 640, delay: T_W, easing: 'cubic-bezier(.2,.75,.2,1)', fill: 'both' }));
+
+  // ——— camera: still while the models work, then one deliberate move in as they all light ———
+  const camAt = (t) => 0.94 + 0.06 * Math.sin(Math.PI / 2 * clamp(t / 4900));
+  anim(cam, kf((t) => { const s = camAt(t); return { transform: `translate(${(50 - 50 * s).toFixed(3)}cqw, ${(28.125 - 28.1 * s).toFixed(3)}cqw) scale(${s.toFixed(4)})` }; }));
+  anim(ground, kf((t) => ({ transform: `scale(${(1 + (camAt(t) - 1) * 0.35).toFixed(4)})` })));
+
+  // ——— measured layout ———
+  const layout = () => {
+    const u = stage.getBoundingClientRect().width / 100;
+    if (!(u > 0)) return;
+    // the line: as wide as the front view, two lines at most, in whatever font; its left edge on the tiles'
+    // room above it, and more below it than above (the tray's row is its own tier)
+    const TOPP = 1.6, GAPB = 4.4, W = MW - 1.0, H = MH + TG - TOPP - GAPB;
+    h.style.width = W + 'cqw'; h.style.maxWidth = '';
+    let fs = 10;
+    for (let k = 0; k < 60; k++) {
+      h.style.fontSize = fs + 'cqw';
+      const lines = new Set(inner.map((x) => Math.round(x.parentNode.offsetTop))).size;
+      if (lines <= 2 && h.scrollWidth <= h.clientWidth + 1 && h.offsetHeight / u <= H) break;
+      fs *= 0.97;
+    }
+    h.style.width = 'auto'; h.style.maxWidth = W + 'cqw';
+    const hh = h.offsetHeight / u;
+    h.style.left = '0cqw';
+    h.style.top = (TOPP + Math.max(0, H - hh) * 0.45) + 'cqw';
+    const tops = [...new Set(inner.map((x) => Math.round(x.parentNode.offsetTop)))].sort((a, b) => a - b);
+    inner.forEach((x, i) => wordAnims[i].effect.updateTiming({ delay: T_W + tops.indexOf(Math.round(x.parentNode.offsetTop)) * W_GAP }));
+    // the models' names: one size for all, as big as the longest allows
+    const nms = items.map((it) => it.e.querySelector('.nm'));
+    let ns = 1.7;
+    for (let k = 0; k < 12; k++) { nms.forEach((e) => (e.style.fontSize = ns + 'cqw')); if (nms.every((e) => e.scrollWidth <= e.clientWidth + 1) || ns <= 1.15) break; ns *= 0.96; }
+  };
+  layout();
+  if (document.fonts) { document.fonts.ready.then(layout); document.fonts.addEventListener('loadingdone', layout); }
+  addEventListener('resize', layout);
+  if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
+})();
+</script>
+</body>
+</html>

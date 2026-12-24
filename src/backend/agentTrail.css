@@ -1,0 +1,191 @@
+/* What Claude did with Fil's tools in a reply (AgentTrail.jsx): one quiet
+   line, opened to its steps. */
+.lv-trail {
+  max-width: 460px;
+  margin-top: 6px;
+}
+.lv-trail-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.lv-trail-h {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.lv-trail-h:hover {
+  color: var(--fg);
+}
+.lv-trail-h .i {
+  width: 13px;
+  height: 13px;
+}
+.lv-trail-h .chev {
+  transition: transform 0.15s ease;
+}
+.lv-trail.open .lv-trail-h .chev {
+  transform: rotate(180deg);
+}
+.lv-trail-l {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  list-style: none;
+  border-radius: 10px;
+  background: var(--surface-2);
+  outline: var(--hair) solid var(--line-2);
+  outline-offset: calc(var(--hair) * -1);
+}
+.lv-trail-l li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--fg-2);
+}
+.lv-trail-l li > .i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--fg-3);
+}
+.lv-trail-w {
+  flex: none;
+  white-space: nowrap;
+}
+.lv-trail-l li > :nth-child(3):not(em) {
+  min-width: 0;
+}
+/* A step's node: its name, a link to it. */
+.lv-trail-l em {
+  margin-left: auto;
+  flex: none;
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--fg-3);
+}
+.lv-trail-l li.is-bad .lv-trail-w,
+.lv-trail-l li.is-bad em {
+  color: var(--bad);
+}
+
+/* Claude's plan, ticked as it goes (AgentTodo). */
+.lv-todo {
+  max-width: 460px;
+  margin: 8px 0 4px;
+}
+.lv-todo-h {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.lv-todo ol {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lv-todo li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-2);
+}
+.lv-todo-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 30%, transparent);
+}
+.lv-todo-box .i {
+  width: 10px;
+  height: 10px;
+  stroke-width: 1.5;
+}
+.lv-todo li.is-doing {
+  color: var(--fg);
+}
+.lv-todo li.is-doing .lv-todo-box {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 75%, transparent);
+}
+.lv-todo li.is-doing .lv-todo-box::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg);
+  animation: lv-todo-on 1.4s ease-in-out infinite;
+}
+.lv-todo li.is-done {
+  color: var(--fg-3);
+}
+.lv-todo li.is-done .lv-todo-box {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+@keyframes lv-todo-on {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv-todo li.is-doing .lv-todo-box::after {
+    animation: none;
+  }
+}
+/* Undo beside the steps (server/turnUndo.js): as quiet as the line it's
+   on, and Undone once it's done, with what stayed as it was. */
+.lv-trail-undo {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.lv-trail-undo:hover {
+  color: var(--fg);
+}
+:where(html[data-tabbing]) .lv-trail-h:focus-visible,
+:where(html[data-tabbing]) .lv-trail-undo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.lv-trail-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.lv-trail-undo .i,
+.lv-trail-done .i {
+  width: 12px;
+  height: 12px;
+}
+.lv-trail-done .spin {
+  width: 10px;
+  height: 10px;
+}
+.lv-trail-kept {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}

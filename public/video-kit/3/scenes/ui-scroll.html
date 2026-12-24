@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<meta name="fil:sounds" content="1.32 scroll · 2.64 pop-soft">
+<title>A scroll away</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .stage * { box-sizing: border-box; }
+  /* Tints the frames are drawn with, from the variables above: dark mode
+     lights the ground with the screen's own glow, light mode casts shadows. */
+  .stage {
+    --wbar: color-mix(in srgb, var(--card) 90%, var(--ink));
+    --wedge: color-mix(in srgb, var(--ink) 17%, transparent);
+    --whi: color-mix(in srgb, var(--ink) 16%, transparent);
+    --wshadow: 0 0 0 0.08cqw color-mix(in srgb, var(--bg) 60%, transparent), 0 0 6cqw color-mix(in srgb, var(--accent) 9%, transparent), 0 2.4cqw 6cqw color-mix(in srgb, var(--bg) 85%, transparent);
+    --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+    --lift: color-mix(in srgb, var(--card) 70%, var(--bg));
+    --hi: var(--ink);
+  }
+  [data-mode="light"] .stage {
+    --wbar: color-mix(in srgb, var(--card) 93%, var(--ink));
+    --wedge: color-mix(in srgb, var(--ink) 15%, transparent);
+    --whi: color-mix(in srgb, var(--card) 80%, transparent);
+    --wshadow: 0 0.12cqw 0.3cqw color-mix(in srgb, var(--ink) 9%, transparent), 0 1.4cqw 3.2cqw color-mix(in srgb, var(--ink) 11%, transparent), 0 4.5cqw 9cqw color-mix(in srgb, var(--ink) 13%, transparent);
+    --glow: color-mix(in srgb, var(--accent) 9%, transparent);
+    --lift: var(--card);
+    --hi: var(--card);
+  }
+  .ground { position: absolute; inset: 0; background: radial-gradient(80% 70% at 50% 100%, var(--lift), var(--bg) 72%); }
+  .headline {
+    position: absolute; left: 6cqw; top: 5cqw; width: 88cqw; margin: 0; text-wrap: balance;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 6.2cqw; line-height: 1.02;
+  }
+  .headline .w { display: inline-block; white-space: pre; clip-path: inset(-0.25em -0.3em -0.28em -0.3em); }
+  .headline .wi { display: inline-block; }
+
+  /* The window: the camera rig (perspective), the rise and tilt (.pane, about
+     the window's foot), the push (.push, about its top centre), the frame
+     with its title bar, and the view the page scrolls in. The picture slot
+     (.screen) is a plain 16:10 box: only it moves, never what is in it. */
+  .rig { position: absolute; inset: 0; perspective: 90cqw; perspective-origin: 50% 12%; }
+  .pane { position: absolute; left: 10cqw; width: 80cqw; top: 23cqw; transform-origin: 50% 100%; }
+  .push { position: relative; transform-origin: 50% 0%; }
+  .frame { position: relative; border-radius: 1.1cqw 1.1cqw 0 0; background: var(--wbar); box-shadow: var(--wshadow); }
+  .frame::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 0.09cqw var(--wedge), inset 0 0.1cqw 0 var(--whi); }
+  .frame .bar { position: relative; height: 2.4cqw; display: flex; align-items: center; gap: 0.5cqw; padding: 0 1.05cqw; }
+  .frame .bar i { width: 0.62cqw; height: 0.62cqw; border-radius: 50%; background: color-mix(in srgb, var(--ink) 19%, transparent); }
+  .view { position: relative; overflow: hidden; background: var(--card); }
+  .screen { position: absolute; left: 0; top: 0; display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden;
+    border-radius: 0; background: var(--card); container-type: inline-size; }
+  /* While the page moves, what slides under the title bar softens into a
+     short blur and fade instead of being cut: a blurred copy of the page,
+     masked to a band at the top. At rest (the page's top) the band is off. */
+  .view .haze { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 2.6cqw; overflow: hidden; pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, black 30%, transparent); mask-image: linear-gradient(to bottom, black 30%, transparent); }
+  .view .haze .screen { filter: blur(0.3cqw); }
+  .view .veil { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 2.2cqw; pointer-events: none;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--wbar) 78%, transparent), color-mix(in srgb, var(--wbar) 30%, transparent) 55%, transparent); }
+  .view .rule { position: absolute; z-index: 4; left: 0; right: 0; top: 0; height: 0.09cqw; background: var(--wedge); }
+  .view .thumb { z-index: 5; position: absolute; right: 0.55cqw; top: 0; width: 0.42cqw; border-radius: 0.3cqw;
+    background: color-mix(in srgb, var(--ink) 38%, transparent); }
+  [data-mode="light"] .view .thumb { background: color-mix(in srgb, var(--ink) 30%, transparent); }
+
+  /* The stand-in: a library page in the scene's colours, sized in its slot's
+     own units (cqw = a hundredth of the slot's width; the page is 62.5 tall). */
+  .lib { position: absolute; inset: 0; background: var(--card); color: var(--ink); font-family: var(--font-text);
+    font-size: 1.4cqw; line-height: 1.3; overflow: hidden; text-align: left; }
+  .lib p { margin: 0; }
+  .lib .top { position: absolute; left: 0; right: 0; top: 0; height: 5.6cqw; display: flex; align-items: center; gap: 2.4cqw;
+    padding: 0 3.2cqw; border-bottom: 0.1cqw solid var(--line); white-space: nowrap; }
+  .lib .brand { display: flex; align-items: center; gap: 1cqw; font-weight: 600; font-size: 1.6cqw; margin-right: 3cqw; }
+  .lib .brand i { width: 2.2cqw; height: 2.2cqw; border-radius: 0.65cqw; background: conic-gradient(from 220deg, var(--c1), var(--c2), var(--c3), var(--c1)); }
+  .lib .tabs { display: flex; gap: 0.6cqw; color: var(--muted); font-size: 1.3cqw; }
+  .lib .tabs span { padding: 0.55cqw 1.1cqw; border-radius: 0.8cqw; }
+  .lib .tabs span.on { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .lib .sp { flex: 1; }
+  .lib .find { width: 15cqw; height: 2.7cqw; border-radius: 0.8cqw; display: flex; align-items: center; gap: 0.8cqw; padding: 0 1.1cqw;
+    color: var(--muted); font-size: 1.2cqw; box-shadow: inset 0 0 0 0.1cqw var(--line); }
+  .lib .find::before { content: ''; width: 0.9cqw; height: 0.9cqw; border-radius: 50%; box-shadow: inset 0 0 0 0.15cqw currentColor; flex: none; }
+  .lib .me { width: 2.6cqw; height: 2.6cqw; border-radius: 50%; background: linear-gradient(140deg, var(--c3), var(--accent)); flex: none; }
+  .lib .sec { position: absolute; left: 3.2cqw; right: 3.2cqw; display: flex; align-items: baseline; gap: 1cqw; white-space: nowrap;
+    font-weight: 600; font-size: 1.9cqw; letter-spacing: -0.01em; }
+  .lib .sec span { color: var(--muted); font-weight: 400; font-size: 1.3cqw; letter-spacing: 0; }
+  .lib .sec em { margin-left: auto; font-style: normal; font-weight: 400; color: var(--muted); font-size: 1.2cqw; letter-spacing: 0; }
+  .lib .s1 { top: 7.6cqw; } .lib .s2 { top: 52.4cqw; }
+  .lib .row { position: absolute; left: 3.2cqw; right: 3.2cqw; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.8cqw; }
+  .lib .r1 { top: 11.4cqw; } .lib .r2 { top: 31.6cqw; } .lib .r3 { top: 56.2cqw; }
+  .lib .tile { display: flex; flex-direction: column; gap: 0.85cqw; min-width: 0; }
+  .lib .tile > p { display: flex; flex-direction: column; gap: 0.15cqw; white-space: nowrap; overflow: hidden; }
+  .lib .tile > p b { font-weight: 550; font-size: 1.35cqw; }
+  .lib .tile > p span { color: var(--muted); font-size: 1.15cqw; }
+  .lib .th { position: relative; height: 13.6cqw; border-radius: 1cqw; overflow: hidden;
+    box-shadow: inset 0 0 0 0.1cqw color-mix(in srgb, var(--ink) 7%, transparent); }
+  /* A dusk film still: sky, two ridges, a play button and its progress. */
+  .lib .film { background: radial-gradient(55% 80% at 72% 28%, color-mix(in srgb, var(--c1) 60%, var(--card)), transparent 70%),
+    linear-gradient(165deg, color-mix(in srgb, var(--c2) 48%, var(--card)), color-mix(in srgb, var(--accent) 42%, var(--bg))); }
+  .lib .film::before, .lib .pic::before { content: ''; position: absolute; inset: 0;
+    clip-path: polygon(0 100%, 0 64%, 16% 46%, 28% 57%, 44% 33%, 57% 50%, 68% 41%, 84% 60%, 100% 48%, 100% 100%);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 36%, var(--bg)), color-mix(in srgb, var(--accent) 16%, var(--bg))); }
+  .lib .film::after, .lib .pic::after { content: ''; position: absolute; inset: 0;
+    clip-path: polygon(0 100%, 0 82%, 22% 68%, 38% 78%, 60% 62%, 76% 74%, 100% 66%, 100% 100%); background: color-mix(in srgb, var(--bg) 80%, var(--accent)); }
+  .lib .play { position: absolute; z-index: 2; left: 50%; top: 44%; width: 3.6cqw; height: 3.6cqw; margin: -1.8cqw 0 0 -1.8cqw; border-radius: 50%;
+    background: color-mix(in srgb, var(--bg) 40%, transparent); box-shadow: inset 0 0 0 0.1cqw color-mix(in srgb, var(--hi) 45%, transparent); }
+  .lib .play::after { content: ''; position: absolute; left: 55%; top: 50%; transform: translate(-45%, -50%);
+    border-left: 1.05cqw solid var(--hi); border-top: 0.66cqw solid transparent; border-bottom: 0.66cqw solid transparent; }
+  .lib .th s { position: absolute; z-index: 2; left: 1.2cqw; right: 1.2cqw; bottom: 1.1cqw; height: 0.3cqw; border-radius: 1cqw; background: color-mix(in srgb, var(--hi) 28%, transparent); }
+  .lib .th s::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: inherit; background: var(--hi); }
+  .lib .cool { background: radial-gradient(60% 80% at 30% 25%, color-mix(in srgb, var(--c3) 55%, var(--card)), transparent 70%),
+    linear-gradient(170deg, color-mix(in srgb, var(--c3) 30%, var(--card)), color-mix(in srgb, var(--accent) 30%, var(--bg))); }
+  .lib .cool::before { background: linear-gradient(to bottom, color-mix(in srgb, var(--c3) 30%, var(--bg)), color-mix(in srgb, var(--c3) 12%, var(--bg))); }
+  /* A warm still: a sun over a horizon. */
+  .lib .pic { background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--hi) 55%, var(--c1)) 0 2.3cqw, transparent 2.4cqw),
+    linear-gradient(175deg, color-mix(in srgb, var(--c1) 50%, var(--card)), color-mix(in srgb, var(--c2) 40%, var(--bg))); }
+  .lib .pic::before { clip-path: polygon(0 100%, 0 66%, 100% 66%, 100% 100%); background: color-mix(in srgb, var(--c2) 30%, var(--bg)); }
+  .lib .pic::after { clip-path: polygon(0 100%, 0 80%, 100% 74%, 100% 100%); background: color-mix(in srgb, var(--bg) 70%, var(--c2)); }
+  /* A product page, small. */
+  .lib .page { background: color-mix(in srgb, var(--ink) 4%, var(--card)); padding: 1.3cqw 1.4cqw; display: flex; flex-direction: column; gap: 0.7cqw; }
+  .lib .page i { display: block; border-radius: 0.3cqw; background: color-mix(in srgb, var(--ink) 16%, transparent); height: 0.5cqw; }
+  .lib .page i.n { width: 30%; height: 0.4cqw; background: color-mix(in srgb, var(--ink) 12%, transparent); margin-bottom: 0.5cqw; }
+  .lib .page i.h { width: 70%; height: 1.05cqw; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+  .lib .page i.h2 { width: 48%; height: 1.05cqw; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+  .lib .page i.b { width: 26%; height: 1.4cqw; border-radius: 0.7cqw; background: var(--accent); margin-top: 0.3cqw; }
+  .lib .page i.im { position: absolute; right: 1.4cqw; bottom: 1.3cqw; width: 36%; height: 46%; border-radius: 0.6cqw;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c2) 50%, var(--card)), color-mix(in srgb, var(--c1) 45%, var(--card))); }
+  /* A product model: a lit sphere on a floor. */
+  .lib .model { background: radial-gradient(70% 50% at 50% 100%, color-mix(in srgb, var(--ink) 9%, transparent), transparent 70%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--ink) 3%, var(--card)), color-mix(in srgb, var(--ink) 7%, var(--card))); }
+  .lib .model::before { content: ''; position: absolute; left: 50%; top: 48%; width: 7.4cqw; height: 7.4cqw; margin: -3.7cqw 0 0 -3.7cqw; border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--hi) 85%, var(--c3)), color-mix(in srgb, var(--c3) 75%, var(--bg)) 45%, color-mix(in srgb, var(--c3) 25%, var(--bg)) 80%); }
+  .lib .model::after { content: ''; position: absolute; left: 50%; top: 79%; width: 6cqw; height: 0.9cqw; margin-left: -3cqw; border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--bg) 55%, transparent), transparent); }
+  /* A brand kit: type and swatches. */
+  .lib .kit { background: color-mix(in srgb, var(--ink) 4%, var(--card)); display: flex; flex-direction: column; justify-content: space-between; padding: 1.4cqw 1.5cqw; }
+  .lib .kit b { font-family: var(--font-display); font-weight: var(--display-weight); font-size: 4.4cqw; line-height: 1; letter-spacing: -0.02em; }
+  .lib .kit span { display: flex; gap: 0.6cqw; } .lib .kit span i { width: 1.9cqw; height: 1.9cqw; border-radius: 50%; }
+  .lib .kit span i:nth-child(1) { background: var(--c1); } .lib .kit span i:nth-child(2) { background: var(--c2); }
+  .lib .kit span i:nth-child(3) { background: var(--c3); } .lib .kit span i:nth-child(4) { background: var(--accent); }
+  .lib .kit span i:nth-child(5) { background: var(--ink); }
+  /* A document: lines of copy. */
+  .lib .doc { background: color-mix(in srgb, var(--ink) 4%, var(--card)); padding: 1.5cqw 1.6cqw; display: flex; flex-direction: column; gap: 0.62cqw; }
+  .lib .doc i { display: block; height: 0.42cqw; border-radius: 0.3cqw; background: color-mix(in srgb, var(--ink) 15%, transparent); }
+  .lib .doc i:first-child { width: 58%; height: 0.8cqw; background: color-mix(in srgb, var(--ink) 50%, transparent); margin-bottom: 0.4cqw; }
+  .lib .doc i:nth-child(3) { width: 92%; } .lib .doc i:nth-child(5) { width: 74%; } .lib .doc i:nth-child(7) { width: 40%; }
+  .lib .rose { background: radial-gradient(60% 70% at 70% 70%, color-mix(in srgb, var(--c2) 55%, var(--card)), transparent 70%),
+    linear-gradient(200deg, color-mix(in srgb, var(--accent) 38%, var(--card)), color-mix(in srgb, var(--c2) 25%, var(--bg))); }
+  .lib .amber { background: linear-gradient(160deg, color-mix(in srgb, var(--c1) 45%, var(--card)), color-mix(in srgb, var(--c1) 18%, var(--bg))); }
+  [data-mode="light"] .lib .film, [data-mode="light"] .lib .pic, [data-mode="light"] .lib .cool, [data-mode="light"] .lib .rose, [data-mode="light"] .lib .amber { filter: saturate(1.25) contrast(1.05); }
+  [data-mode="light"] .lib .play { background: color-mix(in srgb, var(--ink) 30%, transparent); }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="ground"></div>
+  <h1 class="headline" data-fil-text="headline" data-fil-label="Headline">Everything you’ve made, a scroll away.</h1>
+  <div class="rig">
+    <div class="pane">
+      <div class="push">
+        <div class="frame">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="view">
+            <div class="screen" data-fil-image="shot" data-fil-label="Screenshot" data-fil-fit="cover">
+              <div class="lib" aria-hidden="true">
+                <div class="top"><p class="brand"><i></i>Library</p><p class="tabs"><span class="on">All</span><span>Pictures</span><span>Films</span><span>Pages</span><span>3D</span></p><span class="sp"></span><span class="find">Search</span><i class="me"></i></div>
+                <p class="sec s1">This week<span>14 new</span><em>Newest first</em></p>
+                <div class="row r1">
+                  <div class="tile"><div class="th film"><b class="play"></b><s></s></div><p><b>Launch film</b><span>Film · 0:45</span></p></div>
+                  <div class="tile"><div class="th pic"></div><p><b>Poster</b><span>Picture · 4 takes</span></p></div>
+                  <div class="tile"><div class="th page"><i class="n"></i><i class="h"></i><i class="h2"></i><i class="b"></i><i class="im"></i></div><p><b>Product page</b><span>Page · live</span></p></div>
+                  <div class="tile"><div class="th model"></div><p><b>Product model</b><span>3D · textured</span></p></div>
+                </div>
+                <p class="sec s2">Earlier<span>234 pieces</span><em>October</em></p>
+                <div class="row r2">
+                  <div class="tile"><div class="th kit"><b>Aa</b><span><i></i><i></i><i></i><i></i><i></i></span></div><p><b>Brand kit</b><span>Type · colour</span></p></div>
+                  <div class="tile"><div class="th film cool"><b class="play"></b><s></s></div><p><b>Teaser cut</b><span>Film · 0:15</span></p></div>
+                  <div class="tile"><div class="th doc"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p><b>Launch copy</b><span>Doc · 2 pages</span></p></div>
+                  <div class="tile"><div class="th rose"></div><p><b>Hero shot</b><span>Picture · 16:9</span></p></div>
+                </div>
+                <div class="row r3">
+                  <div class="tile"><div class="th amber"></div></div>
+                  <div class="tile"><div class="th model"></div></div>
+                  <div class="tile"><div class="th film"></div></div>
+                  <div class="tile"><div class="th cool"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="haze"></div><i class="veil"></i><i class="rule"></i><i class="thumb"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+  (() => {
+    const stage = document.querySelector('.stage');
+    // One animation from 0 s through timed steps: [[seconds, keyframe, easing to the next], ...].
+    const tl = (el, steps, o = {}) => {
+      const end = steps[steps.length - 1][0];
+      const kf = steps.map(([t, p, e]) => Object.assign({}, p, { offset: t / end, easing: e || 'linear' }));
+      if (kf[0].offset > 0) kf.unshift(Object.assign({}, steps[0][1], { offset: 0, easing: 'linear' }));
+      return el.animate(kf, Object.assign({ duration: end * 1000, fill: 'both' }, o));
+    };
+    // A headline's words, each in a mask: returns the inner spans.
+    const split = (el) => {
+      const words = el.textContent.trim().split(/\s+/).filter(Boolean);
+      el.textContent = '';
+      return words.map((w, i) => {
+        const o = document.createElement('span'), x = document.createElement('span');
+        o.className = 'w'; x.className = 'wi'; x.textContent = w;
+        o.append(x); el.append(o);
+        if (i < words.length - 1) el.append(' ');
+        return x;
+      });
+    };
+    const linesOf = (inner) => new Set(inner.map((x) => Math.round(x.parentNode.offsetTop))).size;
+    // As big as fits in `lines` lines (and no word wider than the box), from max down.
+    const fitWords = (el, inner, max, lines = 2, min = 1) => {
+      let fs = max;
+      for (let k = 0; k < 60; k++) {
+        el.style.fontSize = fs + 'cqw';
+        if ((linesOf(inner) <= lines && el.scrollWidth <= el.clientWidth + 1) || fs <= min) break;
+        fs *= 0.96;
+      }
+      return fs;
+    };
+    const unit = () => stage.getBoundingClientRect().width / 100;
+    const whenFonts = (fit) => {
+      fit();
+      if (document.fonts) { document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit); }
+      addEventListener('resize', fit);
+      if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+    };
+    // A cubic-bezier easing as a function, for paths sampled into keyframes.
+    const bez = (x1, y1, x2, y2) => (x) => {
+      const cx = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+      let lo = 0, hi = 1, t = x;
+      for (let k = 0; k < 40; k++) { t = (lo + hi) / 2; if (cx(t, x1, x2) < x) lo = t; else hi = t; }
+      return cx(t, y1, y2);
+    };
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const mix = (a, b, p) => a + (b - a) * p;
+    // A headline with a comma near its middle breaks there.
+    const commaBreak = (el, inner) => {
+      const n = inner.length, at = inner.findIndex((x, i) => i >= n * 0.25 && i < n * 0.75 && /,$/.test(x.textContent));
+      if (at < 0 || n < 5) return null;
+      const br = document.createElement('br');
+      const sp = inner[at].parentNode.nextSibling;
+      el.insertBefore(br, sp ? sp.nextSibling : null);
+      return br;
+    };
+
+    const h = document.querySelector('.headline');
+    const inner = split(h);
+    const pane = document.querySelector('.pane'), push = document.querySelector('.push');
+    const view = document.querySelector('.view'), shot = document.querySelector('.view .screen');
+    const veil = document.querySelector('.view .veil'), rule = document.querySelector('.view .rule'), thumb = document.querySelector('.view .thumb');
+
+    // Stage units (cqw). The window is W wide; its page (the slot) is W/1.6
+    // tall and the window runs off the foot of the frame (56.25).
+    const W = 80, PH = W / 1.6, BAR = 2.4, FOOT = 56.25, T = 5, N = 125, PAGE = 0.4 * PH;
+    view.style.height = PH + 'cqw';
+    // Times: the window rises and stands up 0–1.55 s, its page waiting far
+    // down; one flick sends the page up to its top 1.2–2.65 s, where it
+    // runs a touch past and springs back by 3.9 s; the camera pushes in
+    // on the top of the page 2.0–4.95 s, slowing to rest.
+    const S0 = 1.2, S1 = 3.9, P0 = 2.0, P1 = 4.95, PUSH = 1.1;
+    const pushE = bez(.45, 0, .25, 1), stand = bez(.16, .84, .3, 1);
+    const sOf = (t) => mix(1, PUSH, pushE(clamp01((t - P0) / (P1 - P0))));
+    // The flick: a spring let go at S0 (its push ramped in over 0.2 s), that
+    // runs a touch past the top of the page and comes back to rest by S1.
+    const Z = 0.73, OM = 2.6, OD = OM * Math.sqrt(1 - Z * Z), RAMP = 0.2;
+    const gOf = (t) => {
+      const a = t - S0;
+      if (a <= 0) return 0;
+      const v = a < RAMP ? (a * a) / (2 * RAMP) : a - RAMP / 2;
+      const spring = 1 - Math.exp(-Z * OM * v) * (Math.cos(OD * v) + (Z * OM / OD) * Math.sin(OD * v));
+      const hold = clamp01((t - (S1 - 0.5)) / 0.5), k = hold * hold * (3 - 2 * hold);
+      return mix(spring, 1, k);
+    };
+
+    // The window: low and leaning back, it rises and stands up flat (and
+    // then holds plain, so nothing in it is drawn in perspective).
+    {
+      const kW = [];
+      for (let i = 0; i <= N; i++) {
+        const t = (T * i) / N, e = stand(clamp01((t + 0.04) / 1.59));
+        kW.push({ offset: i / N, transform: e > 0.9995 ? 'none' : `translateY(${13 * (1 - e)}cqw) rotateX(${27 * (1 - e)}deg)` });
+      }
+      pane.animate(kW, { duration: T * 1000, fill: 'both' });
+    }
+
+    // The haze's copy of the page (with whatever the slot holds), made once at load.
+    const haze = document.querySelector('.view .haze'), copy = shot.cloneNode(true);
+    copy.setAttribute('aria-hidden', 'true');
+    haze.append(copy);
+    const copyAnim = copy.animate([{ transform: 'none' }, { transform: 'none' }], { duration: T * 1000, fill: 'both' });
+    const hazeAnim = haze.animate([{ opacity: 0 }, { opacity: 0 }], { duration: T * 1000, fill: 'both' });
+    const pageAnim = shot.animate([{ transform: 'none' }, { transform: 'none' }], { duration: T * 1000, fill: 'both' });
+    const pushAnim = push.animate([{ transform: 'none' }, { transform: 'none' }], { duration: T * 1000, fill: 'both' });
+    const thumbAnim = thumb.animate([{ opacity: 0 }, { opacity: 0 }], { duration: T * 1000, fill: 'both' });
+    const veilAnim = veil.animate([{ opacity: 0 }, { opacity: 0 }], { duration: T * 1000, fill: 'both' });
+    const ruleAnim = rule.animate([{ opacity: 0 }, { opacity: 0 }], { duration: T * 1000, fill: 'both' });
+
+    // Headline: each word rises in its mask; the last line stays a step
+    // quieter than the first.
+    inner.forEach((x, i) => tl(x, [[0.04 + i * 0.065, { transform: 'translateY(135%)' }, 'cubic-bezier(.2,.8,.2,1)'], [0.86 + i * 0.065, { transform: 'translateY(0%)' }]]));
+    const kTone = [];
+    kTone.push({ offset: 0, opacity: 0.46 }, { offset: 1, opacity: 0.46 });
+    const tone = inner.map((x) => x.parentNode.animate([{ opacity: 1 }, { opacity: 1 }], { duration: T * 1000, fill: 'both' }));
+    const retone = () => {
+      const tops = inner.map((x) => Math.round(x.parentNode.offsetTop)), last = Math.max(...tops), two = new Set(tops).size > 1;
+      inner.forEach((x, i) => tone[i].effect.setKeyframes(two && tops[i] === last ? kTone : [{ opacity: 1 }, { opacity: 1 }]));
+    };
+
+    // The scroll and the push, sampled into keyframes (they depend on where
+    // the headline leaves the window's top).
+    const build = (TOP) => {
+      const kP = [], kS = [], kTh = [], kV = [], kR = [];
+      // Where the page waits: two fifths of the way down, or as near its end
+      // as the frame allows, keeping its foot (and anything pinned there)
+      // below the frame.
+      const reach = Math.max(0, Math.min(PAGE, BAR + PH - (FOOT + 2.9 - TOP)));
+      for (let i = 0; i <= N; i++) {
+        const t = (T * i) / N, o = i / N, s = sOf(t), g = gOf(t);
+        const y = -reach * (1 - g);
+        kP.push({ offset: o, transform: `scale(${s})` });
+        kS.push({ offset: o, transform: `translateY(${y}cqw)` });
+        // The scroll bar: the part of the page in view, over the part of the view in frame.
+        const seen = (FOOT - TOP) / s - BAR, len = seen * (seen / PH), at = 0.5 + (seen - len - 1.4) * Math.max(0, -y / Math.max(reach, 0.01));
+        const on = clamp01((t - (S0 - 0.1)) / 0.2) * (1 - clamp01((t - 3.4) / 0.4));
+        kTh.push({ offset: o, height: len + 'cqw', transform: `translateY(${at}cqw)`, opacity: on });
+        kV.push({ offset: o, opacity: clamp01(-y / 1.6) });
+        kR.push({ offset: o, opacity: clamp01(-y / 3) });
+      }
+      pushAnim.effect.setKeyframes(kP); pageAnim.effect.setKeyframes(kS); copyAnim.effect.setKeyframes(kS); hazeAnim.effect.setKeyframes(kV);
+      thumbAnim.effect.setKeyframes(kTh); veilAnim.effect.setKeyframes(kV); ruleAnim.effect.setKeyframes(kR);
+    };
+
+    // As big as fits in two lines, with no line wider than about two thirds
+    // of the frame (so the two lines can step across it).
+    const fitHead = () => {
+      const u = unit();
+      let fs = 7.2;
+      for (let k = 0; k < 60; k++) {
+        h.style.fontSize = fs + 'cqw';
+        const hl = h.getBoundingClientRect().left;
+        const wide = Math.max(...inner.map((x) => x.parentNode.getBoundingClientRect().right)) - hl;
+        if ((linesOf(inner) <= 2 && h.scrollWidth <= h.clientWidth + 1 && (wide / u <= 62 || fs < 5.4)) || fs <= 2.4) break;
+        fs *= 0.97;
+      }
+    };
+    // Two lines step across the frame: the last one sets its end on the
+    // window's right edge, so the headline spans the width the window does.
+    const stagger = () => {
+      const ws = inner.map((x) => x.parentNode);
+      ws.forEach((w) => { w.style.position = 'relative'; w.style.left = '0'; });
+      const tops = ws.map((w) => Math.round(w.offsetTop)), last = Math.max(...tops);
+      if (new Set(tops).size < 2) return;
+      const u = unit(), hb = h.getBoundingClientRect();
+      const row = ws.filter((w, i) => tops[i] === last);
+      const right = Math.max(...row.map((w) => w.getBoundingClientRect().right));
+      const shift = (hb.right - right) / u;
+      row.forEach((w) => { w.style.left = shift + 'cqw'; });
+    };
+    let lastTop = null;
+    const fit = () => {
+      const u = unit();
+      if (!(u > 0)) return;
+      inner.forEach((x) => { x.parentNode.style.left = '0'; });
+      fitHead();
+      if (!h.querySelector('br')) commaBreak(h, inner);
+      fitHead();
+      retone();
+      stagger();
+      // The window sits a clear gap under the headline's last line.
+      const fs = parseFloat(h.style.fontSize) || 6.4;
+      const top = 5 + h.offsetHeight / u + Math.max(4, fs * 0.7);
+      if (top !== lastTop) { lastTop = top; pane.style.top = top + 'cqw'; build(top); }
+    };
+    whenFonts(fit);
+  })();
+</script>
+</body>
+</html>

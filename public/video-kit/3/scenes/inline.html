@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<title>In one sentence</title>
+<meta name="fil:sounds" content="0.32 pop-soft · 1.02 snap · 1.84 pop · 3.40 ting">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin lets the frame renderer read and embed the fonts; without it frames draw a fallback face. -->
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  /* The scene's own mode (dark, Fil's) and its fonts. Every colour and font
+     in the scene comes from these variables. */
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  /* The other mode's colours (the editor's Light). */
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+  }
+  .cam { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; }
+  /* The canvas moves with the camera: a faint dot grid. */
+  .grid {
+    position: absolute; left: -10cqw; right: -10cqw; top: -14cqw; bottom: -14cqw;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 13%, transparent) 0.06cqw, transparent 0.09cqw);
+    background-size: 2.5cqw 2.5cqw; background-position: 0.75cqw 0.6cqw;
+    -webkit-mask-image: radial-gradient(ellipse 56% 58% at 50% 50%, var(--ink) 40%, transparent 100%);
+    mask-image: radial-gradient(ellipse 56% 58% at 50% 50%, var(--ink) 40%, transparent 100%);
+  }
+  :root[data-mode="light"] .grid { background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 17%, transparent) 0.06cqw, transparent 0.09cqw); }
+  .src { display: none; }
+
+  /* The sentence: every word placed by the script on its line. */
+  .tok {
+    position: absolute; left: 0; top: 0; white-space: pre; line-height: 1;
+    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: max(var(--display-track), -0.03em);
+    color: var(--ink);
+  }
+  .tok i { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+
+  /* A word that becomes a node: its card forms round it, a title row on top. */
+  .card, .out {
+    position: absolute; left: 0; top: 0; border-radius: 1cqw; overflow: hidden;
+    background: var(--card);
+    box-shadow: 0 0 0 0.09cqw var(--line), 0 1.2cqw 3.2cqw color-mix(in srgb, var(--bg) 80%, transparent), 0 0.3cqw 0.8cqw color-mix(in srgb, var(--bg) 55%, transparent);
+  }
+  .card { opacity: 0; transform-origin: 50% 70%; }
+  :root[data-mode="light"] .card, :root[data-mode="light"] .out { box-shadow: 0 0 0 0.09cqw var(--line), 0 1cqw 2.8cqw color-mix(in srgb, var(--ink) 9%, transparent), 0 0.2cqw 0.5cqw color-mix(in srgb, var(--ink) 6%, transparent); }
+  .hdr { position: absolute; left: 0; right: 0; top: 0; height: 2.5cqw; display: flex; align-items: center; gap: 0.55cqw; padding: 0 0.95cqw; }
+  .dot { width: 0.65cqw; height: 0.65cqw; border-radius: 50%; flex: none; background: var(--kc); box-shadow: 0 0 0.7cqw color-mix(in srgb, var(--kc) 45%, transparent); }
+  .kind { font-family: var(--font-mono); font-size: 1.2cqw; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .ring { position: absolute; inset: 0; border-radius: 1cqw; box-shadow: inset 0 0 0 0.14cqw var(--accent); opacity: 0; }
+  .k-doc { --kc: var(--c1); } .k-film { --kc: var(--c2); } .k-page { --kc: var(--c3); }
+  .glow { position: absolute; left: 0; top: 0; border-radius: 1.4cqw; opacity: 0; box-shadow: 0 0 0 0.14cqw var(--accent), 0 0 3cqw color-mix(in srgb, var(--accent) 35%, transparent); }
+
+  /* What a node makes: its own card, threaded below its word. */
+  .out { clip-path: inset(0 0 100% 0 round 1cqw); }
+  .out .body { position: absolute; left: 0.75cqw; right: 0.75cqw; top: 2.5cqw; bottom: 0.75cqw; border-radius: 0.55cqw; overflow: hidden; background: var(--bg); }
+  .out .body > * { position: absolute; }
+
+  /* The film: a city at dusk, its lights sharp; the focus racks and they bloom. */
+  .scene { inset: 0; overflow: hidden;
+    --night: color-mix(in srgb, var(--accent) 16%, var(--bg)); --night2: color-mix(in srgb, var(--c2) 20%, var(--bg)); --haze: color-mix(in srgb, var(--c1) 42%, var(--bg)); --bld: color-mix(in srgb, var(--ink) 5%, var(--bg)); --bld2: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+  :root[data-mode="light"] .scene { --night: color-mix(in srgb, var(--accent) 50%, var(--ink)); --night2: color-mix(in srgb, var(--c2) 45%, var(--ink)); --haze: color-mix(in srgb, var(--c1) 60%, var(--ink));
+    --bld: color-mix(in srgb, var(--ink) 94%, var(--accent)); --bld2: color-mix(in srgb, var(--accent) 34%, var(--ink)); }
+  .scene > * { position: absolute; }
+  .scene .sky { inset: 0; background: linear-gradient(180deg, var(--night) 0%, var(--night2) 50%, var(--haze) 76%, var(--haze) 100%); }
+  .scene .far, .scene .city, .scene .soft { left: -3%; width: 106%; bottom: 0; }
+  .scene .far { height: 44%; opacity: 0.9; }
+  .scene .city, .scene .soft { height: 58%; }
+  .scene .soft { filter: blur(0.22cqw); }
+  .b { position: absolute; bottom: 0; background-color: var(--bld); }
+  .far .b { background-color: var(--bld2); }
+  /* Lit windows: a grid of lights, with dark runs of floors and columns over it. */
+  .b.w { background-image:
+      repeating-linear-gradient(90deg, var(--bld) 0 var(--ma), transparent var(--ma) var(--mb)),
+      repeating-linear-gradient(0deg, var(--bld) 0 var(--mc), transparent var(--mc) var(--md)),
+      radial-gradient(circle, color-mix(in srgb, var(--c1) 85%, var(--ink)) 0.045cqw, transparent 0.07cqw);
+    background-size: auto, auto, var(--wx) var(--wy); background-position: var(--ox) 0, 0 var(--oy), 0.1cqw 0.2cqw; }
+  .bks { inset: 0; }
+  .bk { position: absolute; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle closest-side, color-mix(in srgb, var(--bc) 70%, transparent) 0%, color-mix(in srgb, var(--bc) 34%, transparent) 55%, color-mix(in srgb, var(--bc) 10%, transparent) 82%, transparent 100%); }
+  .film .scrub { left: 4%; right: 4%; bottom: 5%; height: 0.2cqw; border-radius: 0.1cqw; background: color-mix(in srgb, var(--ink) 20%, transparent); }
+  :root[data-mode="light"] .film .scrub { background: color-mix(in srgb, var(--card) 30%, transparent); }
+  .film .scrub i { position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--ink) 85%, transparent); clip-path: inset(0 100% 0 0); }
+  :root[data-mode="light"] .film .scrub i { background: var(--card); }
+
+  /* The site: a launch page at its own address, a slot waiting for the film. */
+  .page { --pg: color-mix(in srgb, var(--ink) 5%, var(--card)); --pt: var(--ink); }
+  .out .body.page { background: var(--pg); box-shadow: inset 0 0 0 0.08cqw color-mix(in srgb, var(--pt) 12%, transparent); }
+  :root[data-mode="light"] .page { --pg: color-mix(in srgb, var(--c3) 9%, var(--card)); --pt: var(--ink); }
+  .page .nav { left: 0; right: 0; top: 0; height: 2.1cqw; display: flex; align-items: center; justify-content: space-between; gap: 0.6cqw; padding: 0 0.85cqw; box-shadow: inset 0 -0.08cqw color-mix(in srgb, var(--pt) 12%, transparent); }
+  .page .brand { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: max(var(--display-track), -0.03em); font-size: 1.15cqw; color: var(--pt); white-space: nowrap; display: flex; align-items: center; gap: 0.4cqw; }
+  .page .brand::before { content: ''; width: 0.55cqw; height: 0.55cqw; border-radius: 50%; background: var(--c3); }
+  .page .url { font-family: var(--font-mono); font-size: 0.82cqw; letter-spacing: 0.02em; color: color-mix(in srgb, var(--pt) 60%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .page .main { left: 0.85cqw; right: 0.85cqw; top: 2.1cqw; bottom: 0; display: flex; align-items: center; gap: 0.9cqw; }
+  .page .slot { position: relative; flex: none; width: 54%; aspect-ratio: 16 / 10; border-radius: 0.4cqw; overflow: hidden;
+    background: color-mix(in srgb, var(--pt) 5%, transparent); outline: 0.08cqw dashed color-mix(in srgb, var(--pt) 30%, transparent); outline-offset: -0.08cqw; }
+  .page .emb { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); }
+  .page .emb .scene { position: absolute; inset: auto; left: 0; top: 0; transform-origin: 0 0; }
+  .page .copy { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.75cqw; }
+  .page .hd { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: max(var(--display-track), -0.03em); font-size: 1.6cqw; line-height: 1.04; color: var(--pt); }
+  .page .btn { font-family: var(--font-text); font-size: 0.95cqw; font-weight: 600; color: var(--pg); background: var(--pt); padding: 0.3cqw 0.9cqw; border-radius: 1.2cqw; white-space: nowrap; }
+
+  /* Threads: from the first node down to the others, from each to what it made,
+     and from the film into the site. */
+  .wires { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; }
+  .wires path { fill: none; stroke-linecap: round; }
+  .wires .base { stroke: color-mix(in srgb, var(--ink) 34%, var(--bg)); stroke-width: 0.18; }
+  .wires .lit { stroke: var(--accent); stroke-width: 0.22; }
+  .port {
+    position: absolute; left: 0; top: 0; width: 1.05cqw; height: 1.05cqw; margin: -0.525cqw 0 0 -0.525cqw; border-radius: 50%;
+    background: var(--card); box-shadow: inset 0 0 0 0.13cqw color-mix(in srgb, var(--ink) 45%, var(--bg)); transform: scale(0);
+  }
+  .port i { position: absolute; inset: 0.3cqw; border-radius: 50%; background: var(--accent); transform: scale(0); }
+  .spark { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; }
+  .spark::before {
+    content: ''; position: absolute; left: -2.2cqw; top: -2.2cqw; width: 4.4cqw; height: 4.4cqw; border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 50%, transparent) 0%, color-mix(in srgb, var(--accent) 14%, transparent) 36%, transparent 68%);
+  }
+  .spark.soft::before { transform: scale(0.75); }
+  .spark::after { content: ''; position: absolute; left: -0.3cqw; top: -0.3cqw; width: 0.6cqw; height: 0.6cqw; border-radius: 50%; background: color-mix(in srgb, var(--accent) 35%, var(--ink)); }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam">
+    <div class="grid"></div>
+    <div class="glows"></div>
+    <svg class="wires" viewBox="0 0 100 56.25" aria-hidden="true"></svg>
+    <div class="outs"></div>
+    <div class="cards"></div>
+    <div class="ports"></div>
+    <div class="words"></div>
+  </div>
+  <h1 class="src" data-fil-text="sentence" data-fil-label="Sentence (words in [brackets] become nodes)">Turn a [Launch.md] into a [film] and a [site].</h1>
+  <p class="src" data-fil-text="brand" data-fil-label="Name on the site">Orbit</p>
+  <p class="src" data-fil-text="pagehead" data-fil-label="Site headline">Launch night.</p>
+  <p class="src" data-fil-text="button" data-fil-label="Site button">Join</p>
+</main>
+<script>
+  // The sentence is read from its marked element at load and set plainly.
+  // Its first [bracketed] word becomes a node in place: the line parts to make
+  // room and its card forms round the word. Threads run from it to the other
+  // bracketed words; as each arrives, the word lifts off its baseline and
+  // becomes a node too. What each one makes comes down its own thread into a
+  // row below (a film, a site), the camera following; then a thread runs from
+  // the film into the site's empty slot and the site takes the film. Layout
+  // is measured in the scene's fonts and redone when they arrive or the stage
+  // resizes, on the same Animation objects, so the timing never moves.
+  (() => {
+    const D = 5, FPS = 60, NK = D * FPS;
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    const $ = (s) => document.querySelector(s);
+    const said = (k, d) => (($(`[data-fil-text="${k}"]`) || {}).textContent || '').trim() || d;
+    const stage = $('.stage'), cam = $('.cam');
+    const wordsEl = $('.words'), cardsEl = $('.cards'), glowsEl = $('.glows'), portsEl = $('.ports'), outsEl = $('.outs'), svg = $('.wires');
+    const raw = said('sentence', 'Turn a [Launch.md] into a [film] and a [site].').replace(/\s+/g, ' ');
+    const brand = said('brand', 'Orbit'), pagehead = said('pagehead', 'Launch night.'), button = said('button', 'Join');
+
+    // Tokens: plain words and [nodes]; punctuation right after a node rides with it.
+    const toks = [];
+    raw.replace(/\[([^\]]+)\]([^\s\[]*)|([^\s\[]+)/g, (m, node, tail, word) => {
+      if (node != null) toks.push({ node: node.trim(), tail: tail || '' });
+      else toks.push({ word });
+      return m;
+    });
+    const nodes = toks.filter((t) => t.node).slice(0, 3);
+    toks.forEach((t) => { if (t.node && !nodes.includes(t)) { t.word = t.node + t.tail; delete t.node; } });
+    const KINDS = ['doc', 'film', 'page'];
+    const kindOf = (w, i) => (/\.(md|doc|txt)\b|brief|doc|script|note/i.test(w) ? 'doc' : /film|video|movie|clip|reel|trailer/i.test(w) ? 'film' : /page|site|web|landing/i.test(w) ? 'page' : KINDS[i]);
+    const used = new Set();
+    nodes.forEach((n, i) => { let k = kindOf(n.node, i); if (used.has(k)) k = KINDS.find((q) => !used.has(q)) || k; used.add(k); n.kind = k; });
+    // What gets made: every node after the first (or the only one, if it is not a doc).
+    const makers = nodes.length > 1 ? nodes.slice(1) : nodes.filter((n) => n.kind !== 'doc');
+
+    const mk = (cls, txt) => { const el = document.createElement('span'); el.className = cls; if (txt != null) el.textContent = txt; return el; };
+    for (const t of toks) {
+      t.text = t.node != null ? t.node + t.tail : t.word;
+      t.el = mk('tok', t.text);
+      t.probe = document.createElement('i'); t.el.append(t.probe);
+      wordsEl.append(t.el);
+    }
+    const space = mk('tok', 'x x'), xx = mk('tok', 'xx');
+    space.style.visibility = xx.style.visibility = 'hidden';
+    wordsEl.append(space, xx);
+
+    // A seeded random, so every render is the same.
+    let seed = 11;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    // A city at dusk: far towers, near towers with lit windows, and its lights
+    // as out-of-focus discs once the focus racks.
+    const skyline = (lo, hi, lit) => {
+      let city = '';
+      let x = 0;
+      while (x < 100) {
+        const w = 4 + 7 * rnd(), hgt = lo + hi * rnd() * (0.55 + 0.45 * Math.sin(x / 100 * Math.PI));
+        const r = (a, b) => (a + (b - a) * rnd()).toFixed(2);
+        const ma = r(0.2, 0.9), mc = r(0.3, 1.4);
+        const win = lit && rnd() < 0.75 ? ` w" style="--wx:${r(0.3, 0.42)}cqw;--wy:${r(0.4, 0.5)}cqw;--ma:${ma}cqw;--mb:${(+ma + +r(0.4, 1.2)).toFixed(2)}cqw;--mc:${mc}cqw;--md:${(+mc + +r(0.6, 1.8)).toFixed(2)}cqw;--ox:${r(0, 1)}cqw;--oy:${r(0, 1.5)}cqw;` : '" style="';
+        city += `<span class="b${win}left:${x.toFixed(1)}%;width:${w.toFixed(1)}%;height:${hgt.toFixed(1)}%"></span>`;
+        x += w + 0.3 + 1.4 * rnd();
+      }
+      return city;
+    };
+    const COLS = ['var(--c1)', 'var(--c1)', 'var(--c2)', 'var(--c1)', 'var(--c3)'];
+    const bokeh = (n) => {
+      let out = '';
+      for (let k = 0; k < n; k++) {
+        const x = 6 + 88 * rnd(), y = 62 + 30 * rnd(), d = 7 + 15 * rnd() * rnd() + 4 * rnd();
+        out += `<span class="bk" style="left:${(x - d / 2).toFixed(1)}%;top:${(y - d * 0.9).toFixed(1)}%;width:${d.toFixed(1)}%;--bc:${COLS[k % COLS.length]};opacity:${(0.5 + 0.4 * rnd()).toFixed(2)}"></span>`;
+      }
+      return out;
+    };
+    const sceneHTML = () => { const city = skyline(26, 62, true); return `<div class="scene"><div class="sky"></div><div class="far">${skyline(30, 50, false)}</div><div class="soft">${city}</div><div class="city">${city}</div><div class="bks">${bokeh(11)}</div></div>`; };
+    const pageHTML = () => `<div class="nav"><b class="brand"></b><span class="url"></span></div><div class="main"><div class="slot"><div class="emb"></div></div><div class="copy"><div class="hd"></div><span class="btn"></span></div></div>`;
+    const LABEL = { doc: 'Doc', film: 'Video', page: 'Code' };
+    const OUTLABEL = { doc: 'Doc', film: 'Film · 0:45', page: 'Site · Live' };
+    const hdr = (label) => `<div class="hdr"><i class="dot"></i><span class="kind">${label}</span></div>`;
+    const port = () => { const p = document.createElement('span'); p.className = 'port'; p.innerHTML = '<i></i>'; portsEl.append(p); return p; };
+    nodes.forEach((n) => {
+      const c = document.createElement('div'); c.className = 'card k-' + n.kind;
+      c.innerHTML = `${hdr(LABEL[n.kind])}<span class="ring"></span>`;
+      cardsEl.append(c); n.card = c;
+      const gl = document.createElement('span'); gl.className = 'glow'; glowsEl.append(gl); n.glow = gl;
+      n.pTop = port(); n.pBot = port();
+    });
+    const slug = brand.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'site';
+    let filmScene = null;
+    makers.forEach((n) => {
+      const o = document.createElement('div'); o.className = 'out k-' + n.kind;
+      o.innerHTML = `${hdr(OUTLABEL[n.kind])}<div class="body ${n.kind}">${n.kind === 'film' ? sceneHTML() + '<span class="scrub"><i></i></span>' : n.kind === 'page' ? pageHTML() : ''}</div><span class="ring"></span>`;
+      o.querySelectorAll('.brand').forEach((b) => { b.textContent = brand; });
+      o.querySelectorAll('.url').forEach((b) => { b.textContent = slug + '.example'; });
+      o.querySelectorAll('.btn').forEach((b) => { b.textContent = button; });
+      o.querySelectorAll('.hd').forEach((b) => { b.textContent = pagehead; });
+      outsEl.append(o); n.out = o;
+      if (n.kind === 'film') filmScene = o.querySelector('.scene');
+      n.pOut = port();
+    });
+    const filmM = makers.find((n) => n.kind === 'film'), pageM = makers.find((n) => n.kind === 'page');
+    // The site's slot shows the film: the same frame, cropped.
+    const emb = pageM ? pageM.out.querySelector('.emb') : null;
+    if (emb) { emb.insertAdjacentHTML('beforeend', filmScene ? filmScene.outerHTML : sceneHTML()); }
+    const feeds = filmM && pageM;
+    const pFeedA = feeds ? port() : null, pFeedB = feeds ? port() : null;
+    const mkWire = () => {
+      const base = document.createElementNS(SVGNS, 'path'), lit = document.createElementNS(SVGNS, 'path');
+      base.setAttribute('class', 'base'); lit.setAttribute('class', 'lit');
+      svg.append(base, lit);
+      const sp = document.createElement('span'); sp.className = 'spark'; portsEl.append(sp);
+      return { base, lit, sp };
+    };
+    const forks = nodes.slice(1).map(mkWire);         // first node -> each other node
+    const drops = makers.map(mkWire);                 // each maker -> what it made
+    const feed = feeds ? mkWire() : null;             // the film -> the site's slot
+
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const bez = (x1, y1, x2, y2) => (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let lo = 0, hi = 1, t = x;
+      for (let k = 0; k < 28; k++) {
+        t = (lo + hi) / 2;
+        const xt = 3 * (1 - t) * (1 - t) * t * x1 + 3 * (1 - t) * t * t * x2 + t * t * t;
+        if (xt < x) lo = t; else hi = t;
+      }
+      return 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t;
+    };
+    const ENTER = 'cubic-bezier(.2,.8,.2,1)', SPRING = 'cubic-bezier(.3,1.4,.5,1)';
+    const PART = bez(0.3, 0, 0.15, 1), DRAW = bez(0.45, 0, 0.25, 1), PAN = bez(0.45, 0, 0.25, 1);
+
+    // Timeline (s). The sentence is plain as the shot opens.
+    const T_DOC = 0.28;                         // the first word becomes a node (pop-soft)
+    const T_WIRE = 0.62, T_WIRE_END = 1.02;     // threads run from it to the others ...
+    const FORK_GAP = 0.08;                      // ... which become nodes as each arrives (snap)
+    const T_DROP = 1.36, T_DROP_END = 1.82;     // what they made comes down its own thread (pop as it lands)
+    const DROP_GAP = 0.08;
+    const T_CAM = 1.1, T_CAM_END = 2.3;         // the camera follows it down
+    const T_PLAY = 1.9;                         // the film plays
+    const T_RACK = 2.3, T_RACK_END = 2.85;      // its focus racks: the city's lights bloom
+    const T_FEED = 2.98, T_FEED_END = 3.36;     // a thread from the film into the site's slot ...
+    const T_FILL = 3.36, T_FILL_END = 3.72;     // ... and the site takes the film (ting)
+    const PARTS = 0.36, LIFT = 0.42, OPEN = 0.32;  // ... and the lines open apart for the threads            // how long a line takes to part; a word's lift
+
+    const opts = { duration: D * 1000, fill: 'both', easing: 'linear' };
+    const still = [{ transform: 'none' }, { transform: 'none' }];
+    const op0 = [{ opacity: 0 }, { opacity: 0 }];
+    const s0anim = [{ transform: 'scale(0)' }, { transform: 'scale(0)' }];
+    const dash0 = [{ strokeDashoffset: 0 }, { strokeDashoffset: 0 }];
+    const ports = [...portsEl.querySelectorAll('.port')];
+    const A = {
+      toks: toks.map((t) => t.el.animate(still, opts)),
+      cards: nodes.map((n) => n.card.animate(still, opts)),
+      hdr: nodes.map((n) => n.card.querySelector('.hdr').animate(still, opts)),
+      ring: nodes.map((n) => n.card.querySelector('.ring').animate(op0, opts)),
+      glow: nodes.map((n) => n.glow.animate(op0, opts)),
+      port: new Map(ports.map((p) => [p, p.animate(s0anim, opts)])),
+      dot: new Map(ports.map((p) => [p, p.querySelector('i').animate(s0anim, opts)])),
+      outs: makers.map((n) => n.out.animate([{ clipPath: 'inset(0 0 100% 0 round 1cqw)' }, { clipPath: 'inset(0 0 100% 0 round 1cqw)' }], opts)),
+      outRing: makers.map((n) => n.out.querySelector('.ring').animate(op0, opts)),
+      wires: [...forks, ...drops, ...(feed ? [feed] : [])].map((w) => ({ w, base: w.base.animate(dash0, opts), lit: w.lit.animate(dash0, opts), litOp: w.lit.animate([{ opacity: 1 }, { opacity: 1 }], opts), sp: w.sp.animate(still, opts) })),
+      sharp: [...document.querySelectorAll('.scene .city')].map((a) => a.animate([{ opacity: 1 }, { opacity: 1 }], opts)),
+      soft: [...document.querySelectorAll('.scene .soft')].map((a) => a.animate(op0, opts)),
+      bks: [...document.querySelectorAll('.scene .bk')].map((a) => a.animate(still, opts)),
+      bkLayer: [...document.querySelectorAll('.scene .bks')].map((a) => a.animate(still, opts)),
+      far: [...document.querySelectorAll('.scene .far')].map((a) => a.animate(still, opts)),
+      scrub: [...document.querySelectorAll('.film .scrub i')].map((a) => a.animate(still, opts)),
+      emb: emb ? emb.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], opts) : null,
+      cam: cam.animate(still, opts),
+    };
+    const W = new Map(A.wires.map((x) => [x.w, x]));
+    const set = (anim, frames) => anim && anim.effect.setKeyframes(frames);
+    const f3 = (v) => (Math.abs(v) < 1e-4 ? 0 : +v.toFixed(3));
+    const at = (t) => clamp(t / D);
+    const keys = (list) => list.map(([t, k, e]) => Object.assign({ offset: at(t) }, k, e ? { easing: e } : {}));
+    const cv = document.createElement('canvas').getContext('2d');
+    const sCurve = (x0, y0, x1, y1) => { const k = (y1 - y0) * 0.6; return `M ${f3(x0)} ${f3(y0)} C ${f3(x0)} ${f3(y0 + k)} ${f3(x1)} ${f3(y1 - k)} ${f3(x1)} ${f3(y1)}`; };
+
+    const build = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      // Measure every token at 10cqw: its advance and, for nodes, its ink.
+      [...toks.map((t) => t.el), space, xx].forEach((el) => { el.style.fontSize = '10cqw'; });
+      const fpx = 10 * u;
+      const cs = getComputedStyle(toks[0].el);
+      cv.font = `${cs.fontWeight} 100px ${cs.fontFamily}`;
+      const lsPx = parseFloat(cs.letterSpacing) || 0;
+      try { cv.letterSpacing = (lsPx / fpx * 100).toFixed(2) + 'px'; } catch (e) {}
+      const capEm = cv.measureText('H').actualBoundingBoxAscent / 100;
+      const spEm = Math.max(0.27, (space.getBoundingClientRect().width - xx.getBoundingClientRect().width) / fpx);
+      for (const t of toks) {
+        const r = t.el.getBoundingClientRect();
+        t.wEm = r.width / fpx; t.ascEm = (t.probe.getBoundingClientRect().top - r.top) / fpx;
+        if (t.node != null) { const m = cv.measureText(t.text); t.inkA = -m.actualBoundingBoxLeft / 100; t.inkB = m.actualBoundingBoxRight / 100; }
+      }
+      const PADX = 0.24;                           // em, each side of a node word's ink
+      const padEm = (t) => t.inkB - t.inkA + 2 * PADX;
+      const advEm = (t) => (t.node != null ? padEm(t) : t.wEm);
+
+      // Lines: the first node ends the first line when there are others to feed.
+      const split = (() => {
+        const n1 = nodes.length > 1 ? toks.indexOf(nodes[0]) : -1;
+        const widths = (a, b) => toks.slice(a, b).reduce((s, t, i) => s + advEm(t) + (i ? spEm : 0), 0);
+        if (n1 >= 0 && n1 < toks.length - 1) return [[0, n1 + 1], [n1 + 1, toks.length]];
+        const total = widths(0, toks.length);
+        if (total < 11.5) return [[0, toks.length]];
+        let best = 1, bs = 1e9;
+        for (let k = 1; k < toks.length; k++) { const s = Math.abs(widths(0, k) - widths(k, toks.length)); if (s < bs) { bs = s; best = k; } }
+        return [[0, best], [best, toks.length]];
+      })();
+      const lineW = split.map(([a, b]) => toks.slice(a, b).reduce((s, t, i) => s + advEm(t) + (i ? spEm : 0), 0));
+      const HDR = 2.5;                             // cqw, a node's title row
+      const GAP = 4.6;                             // cqw between lines' cards: room for the threads
+      const GAPO = 4.8;                            // cqw between the sentence and what it made
+      const nO = makers.length;
+      let F = Math.min(7.6, 80 / Math.max(...lineW));
+      // What's made: one row of equal cards (16:9 pictures), about as wide as the sentence.
+      const GO = 6.5;
+      const rowOf = (F) => {
+        const rowW = clamp(Math.max(...lineW) * F * 1.04, 40, 64);
+        const OW = nO ? Math.min(24, (rowW - GO * (nO - 1)) / nO) : 0;
+        return { OW, OH: nO ? HDR + (OW - 1.5) * 9 / 16 + 0.75 : 0 };
+      };
+      const titleH = (F) => HDR + 0.16 * F + capEm * F + 0.3 * F;
+      const blockH = (F) => (split.length - 1) * (titleH(F) + GAP) + titleH(F) + (nO ? GAPO + rowOf(F).OH : 0);
+      while (blockH(F) > 43 && F > 3) F *= 0.97;
+      const { OW, OH } = rowOf(F);
+      const tH = titleH(F), pitch = tH + GAP;
+      const top = (56.25 - blockH(F)) / 2 + 0.2;
+      const lines = split.map(([a, b], li) => ({ a, b, cardTop: top + li * pitch }));
+      lines.forEach((ln) => { ln.base = ln.cardTop + HDR + 0.16 * F + capEm * F; });
+
+      // When each node forms: the first at T_DOC, the others as their threads arrive.
+      nodes.forEach((n, i) => { n.tf = i === 0 ? T_DOC : T_WIRE_END + (i - 1) * FORK_GAP; });
+      // A line's layout at time t: each node word's room grows from its plain
+      // width to its card's as it forms; the line stays centred.
+      const grow = (t, n) => PART(clamp((t - n.tf) / PARTS));
+      const layout = (ln, t) => {
+        const xs = [];
+        let w = 0;
+        for (let k = ln.a; k < ln.b; k++) { const tk = toks[k]; const g = tk.node != null ? grow(t, tk) : 0; const adv = tk.node != null ? tk.wEm + (padEm(tk) - tk.wEm) * g : tk.wEm; xs.push({ tk, w0: w, adv, g }); w += adv + spEm; }
+        w -= spEm;
+        const x0 = 50 - w * F / 2;
+        return xs.map((q) => ({ tk: q.tk, slot: x0 + q.w0 * F, text: x0 + q.w0 * F + (q.tk.node != null ? (PADX - q.tk.inkA) * q.g * F : 0) }));
+      };
+      // Final positions.
+      lines.forEach((ln, li) => {
+        for (const q of layout(ln, D)) {
+          const t = q.tk;
+          t.line = li; t.el.style.fontSize = F + 'cqw';
+          t.x1 = q.text; t.el.style.left = q.text + 'cqw';
+          t.el.style.top = (ln.base - t.ascEm * F) + 'cqw';
+          if (t.node != null) { t.cx0 = q.slot; t.cw = padEm(t) * F; }
+        }
+      });
+      // The plain sentence is set close; the lines open apart as the first node forms.
+      const lineDy = (li, t) => (li - (lines.length - 1) / 2) * (1.2 * F - pitch) * (1 - PART(clamp((t - T_DOC) / OPEN)));
+      // Every word's place, frame by frame; a node word lifts as it becomes one.
+      const liftK = (tau) => { if (tau <= 0 || tau >= LIFT) return 0; const q = tau / LIFT; return q < 0.3 ? bez(0.2, 0.7, 0.4, 1)(q / 0.3) : 1 - bez(0.5, 0, 0.3, 1)((q - 0.3) / 0.7); };
+      const tf = toks.map(() => []);
+      for (let k = 0; k <= NK; k++) {
+        const t = k / FPS;
+        lines.forEach((ln) => {
+          const ly = lineDy(lines.indexOf(ln), t);
+          for (const q of layout(ln, t)) {
+            const i = toks.indexOf(q.tk);
+            const dy = ly + (q.tk.node != null ? -0.09 * F * liftK(t - q.tk.tf - 0.02) : 0);
+            tf[i].push({ offset: k / NK, transform: `translate(${f3(q.text - q.tk.x1)}cqw, ${f3(dy)}cqw)` });
+          }
+        });
+      }
+      toks.forEach((t, i) => set(A.toks[i], tf[i]));
+      const sentBottom = lines[lines.length - 1].cardTop + tH;
+
+      // Word cards, at their final places.
+      nodes.forEach((n) => {
+        const ln = lines[n.line];
+        n.x = n.cx0; n.w = n.cw; n.y = ln.cardTop; n.h = tH;
+        for (const el of [n.card, n.glow]) { el.style.left = n.x + 'cqw'; el.style.top = n.y + 'cqw'; el.style.width = n.w + 'cqw'; el.style.height = tH + 'cqw'; }
+      });
+      // What's made, in one row centred below.
+      const oy = sentBottom + GAPO;
+      makers.forEach((n, k) => {
+        n.ox = 50 - (nO * OW + (nO - 1) * GO) / 2 + k * (OW + GO);
+        const o = n.out;
+        o.style.left = n.ox + 'cqw'; o.style.top = oy + 'cqw'; o.style.width = OW + 'cqw'; o.style.height = OH + 'cqw';
+        n.pOut.style.left = (n.ox + OW / 2) + 'cqw'; n.pOut.style.top = oy + 'cqw';
+        n.pBot.style.left = (n.x + n.w / 2) + 'cqw'; n.pBot.style.top = (n.y + n.h) + 'cqw';
+      });
+      // The site's words fit their column; its slot shows a crop of the film.
+      if (pageM) {
+        const hd = pageM.out.querySelector('.hd');
+        let f = 1.6; hd.style.fontSize = f + 'cqw';
+        for (let k = 0; k < 20 && hd.scrollWidth > hd.clientWidth + 1; k++) { f *= 0.92; hd.style.fontSize = f + 'cqw'; }
+        if (emb) {
+          const sc = emb.querySelector('.scene');
+          const bw = OW - 1.5, bh = OH - HDR - 0.75;
+          const slot = pageM.out.querySelector('.slot').getBoundingClientRect();
+          const ew = slot.width / u, eh = slot.height / u;
+          const k = Math.max(ew / (bw * 0.62), eh / (bh * 0.62));
+          sc.style.width = bw + 'cqw'; sc.style.height = bh + 'cqw';
+          sc.style.transform = `translate(${f3(ew / 2 - bw * 0.52 * k)}cqw, ${f3(eh / 2 - bh * 0.6 * k)}cqw) scale(${f3(k)})`;
+        }
+      }
+
+      // Threads: the fork from the first node, each maker's drop, the feed.
+      const s0 = nodes[0];
+      const sx = s0.x + s0.w / 2, sy = s0.y + s0.h;
+      s0.pBot.style.left = sx + 'cqw'; s0.pBot.style.top = sy + 'cqw';
+      const setPath = (w, d) => { w.base.setAttribute('d', d); w.lit.setAttribute('d', d); w.len = w.base.getTotalLength(); w.base.style.strokeDasharray = w.lit.style.strokeDasharray = `${f3(w.len + 1)} ${f3(w.len + 1)}`; };
+      nodes.slice(1).forEach((n, i) => {
+        const tx = n.x + n.w / 2;
+        n.pTop.style.left = tx + 'cqw'; n.pTop.style.top = n.y + 'cqw';
+        if (n.line > s0.line) setPath(forks[i], sCurve(sx, sy, tx, n.y));
+        else { const by = sy + 2.2; n.pTop.style.top = (n.y + n.h) + 'cqw'; setPath(forks[i], `M ${f3(sx)} ${f3(sy)} C ${f3(sx)} ${f3(by)} ${f3(tx)} ${f3(by)} ${f3(tx)} ${f3(n.y + n.h)}`); }
+      });
+      makers.forEach((n, i) => setPath(drops[i], sCurve(n.x + n.w / 2, n.y + n.h, n.ox + OW / 2, oy)));
+      let fy = 0;
+      if (feeds) {
+        fy = oy + HDR + (OH - HDR - 0.75 + 2.1) / 2;
+        const xa = filmM.ox + OW, xb = pageM.ox;
+        setPath(feed, `M ${f3(xa)} ${f3(fy)} L ${f3(xb)} ${f3(fy)}`);
+        pFeedA.style.left = xa + 'cqw'; pFeedA.style.top = fy + 'cqw';
+        pFeedB.style.left = xb + 'cqw'; pFeedB.style.top = fy + 'cqw';
+      }
+
+      // ---- Keyframes ----
+      // A thread drawn from its start, a bright tip leading; its trail stays
+      // lit a moment, then settles to a quieter light.
+      const drawWire = (w, t0, t1, rest) => {
+        const x = W.get(w), L = w.len + 1;
+        const fr = [{ offset: 0, strokeDashoffset: f3(L) }], sp = [{ offset: 0, transform: 'translate(0,0)', opacity: 0 }];
+        for (let k = 0; k <= 24; k++) {
+          const t = t0 + (t1 - t0) * k / 24, q = DRAW(k / 24), p = w.base.getPointAtLength(q * w.len);
+          fr.push({ offset: at(t), strokeDashoffset: f3(L - q * w.len) });
+          sp.push({ offset: at(t), transform: `translate(${f3(p.x)}cqw, ${f3(p.y)}cqw)`, opacity: f3(Math.min(1, k / 3)) });
+        }
+        fr.push({ offset: 1, strokeDashoffset: 0 });
+        sp.push({ offset: at(t1 + 0.16), transform: sp[sp.length - 1].transform, opacity: 0 }, { offset: 1, transform: sp[sp.length - 1].transform, opacity: 0 });
+        set(x.base, fr); set(x.lit, fr); set(x.sp, sp);
+        set(x.litOp, keys([[0, { opacity: 1 }], [t1 + 0.1, { opacity: 1 }, 'ease-in-out'], [t1 + 0.7, { opacity: rest }], [D, { opacity: rest }]]));
+      };
+      const popPort = (p, t0, lit) => {
+        set(A.port.get(p), keys([[0, { transform: 'scale(0)' }], [t0, { transform: 'scale(0)' }, SPRING], [t0 + 0.26, { transform: 'scale(1)' }], [D, { transform: 'scale(1)' }]]));
+        set(A.dot.get(p), lit == null ? keys([[0, { transform: 'scale(0)' }], [D, { transform: 'scale(0)' }]]) : keys([[0, { transform: 'scale(0)' }], [lit, { transform: 'scale(0)' }, SPRING], [lit + 0.25, { transform: 'scale(1)' }], [D, { transform: 'scale(1)' }]]));
+      };
+      const SPR = bez(0.3, 1.4, 0.5, 1);
+      nodes.forEach((n, i) => {
+        const t0 = n.tf;
+        // the card forms round its word (with the line, if it is still opening)
+        const cfr = [];
+        for (let k = 0; k <= 40; k++) {
+          const t = t0 + 0.6 * k / 40, q = SPR(clamp((t - t0) / 0.42));
+          cfr.push({ offset: at(t), opacity: f3(clamp((t - t0) / 0.12)), transform: `translateY(${f3(lineDy(n.line, t))}cqw) scale(${f3(0.9 + 0.1 * q)}, ${f3(0.8 + 0.2 * q)})` });
+        }
+        set(A.cards[i], [{ offset: 0, opacity: 0, transform: cfr[0].transform }, ...cfr, { offset: 1, opacity: 1, transform: 'translateY(0) scale(1, 1)' }]);
+        set(A.hdr[i], keys([[0, { opacity: 0, transform: 'translateY(40%)' }], [t0 + 0.1, { opacity: 0, transform: 'translateY(40%)' }, ENTER], [t0 + 0.45, { opacity: 1, transform: 'none' }], [D, { opacity: 1, transform: 'none' }]]));
+        const tl = i === 0 ? T_WIRE - 0.06 : t0;
+        set(A.ring[i], keys([[0, { opacity: 0 }], [tl, { opacity: 0 }, 'ease-out'], [tl + 0.1, { opacity: 1 }, 'ease-in-out'], [tl + 0.7, { opacity: 0 }], [D, { opacity: 0 }]]));
+        set(A.glow[i], keys([[0, { opacity: 0 }], [tl, { opacity: 0 }, 'ease-out'], [tl + 0.12, { opacity: 0.8 }, 'ease-in-out'], [tl + 0.7, { opacity: 0 }], [D, { opacity: 0 }]]));
+      });
+      if (nodes.length > 1) popPort(s0.pBot, T_WIRE - 0.12, T_WIRE - 0.06);
+      nodes.slice(1).forEach((n, i) => {
+        const t0 = T_WIRE + i * FORK_GAP, t1 = T_WIRE_END + i * FORK_GAP;
+        drawWire(forks[i], t0, t1, 0.4);
+        popPort(n.pTop, t1 - 0.06, t1);
+      });
+      // What's made comes down its own thread, its card opening as the thread lands.
+      makers.forEach((n, i) => {
+        const t0 = T_DROP + i * DROP_GAP, t1 = T_DROP_END + i * DROP_GAP;
+        drawWire(drops[i], t0, t1, 0.4);
+        popPort(n.pBot, t0 - 0.1, t0 - 0.04);
+        popPort(n.pOut, t1 - 0.06, t1);
+        set(A.outs[i], keys([[0, { clipPath: 'inset(0 0 100% 0 round 1cqw)' }], [t1 - 0.05, { clipPath: 'inset(0 0 100% 0 round 1cqw)' }, 'cubic-bezier(.25,.8,.25,1)'], [t1 + 0.34, { clipPath: 'inset(0 0 0% 0 round 1cqw)' }], [D, { clipPath: 'inset(0 0 0% 0 round 1cqw)' }]]));
+      });
+      // The film into the site: its slot fills from the side the thread came in.
+      if (feeds) {
+        drawWire(feed, T_FEED, T_FEED_END, 0.7);
+        popPort(pFeedA, T_FEED - 0.12, T_FEED - 0.06);
+        popPort(pFeedB, T_FEED_END - 0.06, T_FEED_END);
+        set(A.emb, keys([[0, { clipPath: 'inset(0 100% 0 0)' }], [T_FILL, { clipPath: 'inset(0 100% 0 0)' }, 'cubic-bezier(.3,0,.2,1)'], [T_FILL_END, { clipPath: 'inset(0 0% 0 0)' }], [D, { clipPath: 'inset(0 0% 0 0)' }]]));
+        const ri = makers.indexOf(pageM);
+        set(A.outRing[ri], keys([[0, { opacity: 0 }], [T_FILL, { opacity: 0 }, 'ease-out'], [T_FILL + 0.12, { opacity: 0.9 }, 'ease-in-out'], [T_FILL + 0.8, { opacity: 0 }], [D, { opacity: 0 }]]));
+      } else if (emb) set(A.emb, [{ clipPath: 'inset(0 0% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }]);
+
+      // The film playing: towers drift past, the lights sharp, then the focus
+      // racks and they bloom (on the site's copy too, in step).
+      const BLOOM = 'cubic-bezier(.3,0,.2,1)';
+      A.bkLayer.forEach((a) => set(a, keys([[0, { transform: 'translateX(0)' }], [T_PLAY, { transform: 'translateX(0)' }, 'linear'], [D, { transform: 'translateX(-5%)' }]])));
+      A.far.forEach((a) => set(a, keys([[0, { transform: 'translateX(0)' }], [T_PLAY, { transform: 'translateX(0)' }, 'linear'], [D, { transform: 'translateX(-2%)' }]])));
+      A.bks.forEach((a, k) => set(a, keys([[0, { transform: 'scale(1)', opacity: 0.75 }], [T_RACK + 0.025 * (k % 6), { transform: 'scale(1)', opacity: 0.75 }, BLOOM], [T_RACK_END + 0.025 * (k % 6), { transform: 'scale(0.13)', opacity: 1 }], [D, { transform: 'scale(0.13)', opacity: 1 }]])));
+      A.soft.forEach((a) => set(a, keys([[0, { opacity: 1 }], [T_RACK, { opacity: 1 }, BLOOM], [T_RACK_END - 0.1, { opacity: 0 }], [D, { opacity: 0 }]])));
+      A.sharp.forEach((a) => set(a, keys([[0, { opacity: 0 }], [T_RACK, { opacity: 0 }, BLOOM], [T_RACK_END - 0.1, { opacity: 1 }], [D, { opacity: 1 }]])));
+      A.scrub.forEach((a) => set(a, keys([[0, { clipPath: 'inset(0 100% 0 0)' }], [T_PLAY, { clipPath: 'inset(0 100% 0 0)' }], [D, { clipPath: 'inset(0 62% 0 0)' }]])));
+
+      // The camera: on the sentence first, then down with what it made; one
+      // slow push-in throughout.
+      const dy = nO ? (GAPO + OH) / 2 : 0;
+      cam.style.transformOrigin = '50cqw 28.1cqw';
+      const cf = [];
+      for (let k = 0; k <= 60; k++) {
+        const t = D * k / 60;
+        const pan = dy * (1 - PAN(clamp((t - T_CAM) / (T_CAM_END - T_CAM))));
+        cf.push({ offset: k / 60, transform: `translateY(${f3(pan)}cqw) scale(${f3(1 + 0.035 * bez(0.3, 0, 0.7, 1)(t / D))})` });
+      }
+      set(A.cam, cf);
+    };
+    build();
+    if (document.fonts) { document.fonts.ready.then(build); document.fonts.addEventListener('loadingdone', build); }
+    addEventListener('resize', build);
+    if (window.ResizeObserver) new ResizeObserver(build).observe(stage);
+  })();
+</script>
+</body>
+</html>

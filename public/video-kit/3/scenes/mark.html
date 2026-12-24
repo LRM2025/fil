@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fil:duration" content="5">
+<title>The mark</title>
+<meta name="fil:sounds" content="1.22 snap · 1.75 pop-soft · 2.00 swish">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #08090a;
+    --ink: #f3f4f5;
+    --muted: #8a8e96;
+    --card: #141518;
+    --line: #26282c;
+    --accent: #a3abff;
+    --accent-ink: #0b0c10;
+    --c1: #efb36c;
+    --c2: #ef7d9b;
+    --c3: #82c1ee;
+    --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-text: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --display-weight: 560;
+    --display-track: -0.045em;
+  }
+  :root[data-mode="light"] {
+    --bg: #f5f5f3;
+    --ink: #111215;
+    --muted: #6a6e75;
+    --card: #ffffff;
+    --line: #dddcd8;
+    --accent: #5560e0;
+    --accent-ink: #ffffff;
+    --c1: #e39a45;
+    --c2: #e2617f;
+    --c3: #4f9fd8;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .stage {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, 177.78vh); aspect-ratio: 16 / 9;
+    container-type: size; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-text);
+    /* The scene's own light and shade, by mode. */
+    --hl: var(--ink); --sh: var(--bg);
+  }
+  :root[data-mode="light"] .stage { --hl: var(--card); --sh: var(--ink); }
+  [hidden] { display: none !important; }
+  .cam, .push { position: absolute; inset: 0; }
+  .cam { transform-origin: 0 0; }
+  .grid {
+    position: absolute; inset: -4cqw;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 15%, transparent) 0.05cqw, transparent 0.085cqw);
+    background-size: 2.5cqw 2.5cqw; background-position: 0.75cqw 0.6cqw;
+  }
+  :root[data-mode="light"] .grid { background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 20%, transparent) 0.05cqw, transparent 0.085cqw); }
+  .glow { position: absolute; width: 70cqw; height: 70cqw; margin: -35cqw 0 0 -35cqw; border-radius: 50%; opacity: 0;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 12%, transparent) 0%, color-mix(in srgb, var(--accent) 4%, transparent) 35%, transparent 65%); }
+  :root[data-mode="light"] .glow { background: radial-gradient(circle, color-mix(in srgb, var(--card) 90%, transparent) 0%, color-mix(in srgb, var(--card) 45%, transparent) 30%, transparent 62%); }
+
+  /* The canvas the nodes sit on: threads between them. */
+  .wires { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; }
+  .wire { position: absolute; left: 0; top: 0; width: 10cqw; height: 0.12cqw; transform-origin: 0 0; box-sizing: border-box;
+    border-bottom: 0.2cqw solid color-mix(in srgb, var(--ink) 52%, transparent); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+  .wires circle { display: none; }
+
+  /* The three nodes, each turned in depth onto its face of the mark. */
+  .fold { position: absolute; transform-origin: 0 0; }
+  .fold .shd { position: absolute; inset: 0; border-radius: 1.1cqw; box-shadow: 0 0.8cqw 2.4cqw color-mix(in srgb, var(--bg) 80%, transparent); }
+  :root[data-mode="light"] .fold .shd { box-shadow: 0 0.5cqw 1.6cqw color-mix(in srgb, var(--ink) 9%, transparent), 0 0.05cqw 0.15cqw color-mix(in srgb, var(--ink) 7%, transparent); }
+  .fold .card { position: absolute; inset: 0; border-radius: 1.1cqw; background: var(--card); box-shadow: inset 0 0 0 0.1cqw var(--line); overflow: hidden; }
+  .fold .k { position: absolute; inset: 0; overflow: hidden; clip-path: inset(0 100% 0 0); }
+  .fold .k .gl { position: absolute; top: -10%; bottom: -10%; left: 0; width: 45%; transform: translateX(-110%);
+    background: linear-gradient(100deg, transparent 0%, color-mix(in srgb, var(--hl) 26%, transparent) 50%, transparent 100%); }
+  :root[data-mode="light"] .fold .k .gl { background: linear-gradient(100deg, transparent 0%, color-mix(in srgb, var(--hl) 28%, transparent) 50%, transparent 100%); }
+  .fold .shade { position: absolute; inset: 0; opacity: 0; }
+  .fold.f1 .shade { background: linear-gradient(160deg, color-mix(in srgb, var(--hl) 14%, transparent), transparent 60%); }
+  .fold.f2 .shade { background: linear-gradient(180deg, color-mix(in srgb, var(--sh) 10%, transparent), color-mix(in srgb, var(--sh) 26%, transparent)); }
+  .fold.f3 .shade { background: linear-gradient(180deg, color-mix(in srgb, var(--sh) 24%, transparent), color-mix(in srgb, var(--sh) 42%, transparent)); }
+  .fold.f1 .k { background: var(--c1); } .fold.f2 .k { background: var(--c2); } .fold.f3 .k { background: var(--c3); }
+  .card .bar { position: absolute; left: 0; right: 0; top: 0; height: 3.6cqw; display: flex; align-items: center; gap: 0.62cqw; padding: 0 1.05cqw; box-sizing: border-box; }
+  .card .bar b { flex: none; width: 0.9cqw; height: 0.9cqw; border-radius: 50%; background: var(--kc); }
+  .card .bar span { font-family: var(--font-mono); font-weight: 500; font-size: 1.8cqw; letter-spacing: 0.06em; text-transform: uppercase; color: color-mix(in srgb, var(--ink) 80%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .card .body { position: absolute; left: 0.75cqw; right: 0.75cqw; top: 3.6cqw; bottom: 0.75cqw; border-radius: 0.55cqw; overflow: hidden; container-type: size; }
+  .art { position: absolute; inset: 0; overflow: hidden; }
+  .art p { margin: 0; }
+  .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* A type specimen: the brand's display face, its name, its colours. */
+  .art.type { background: var(--c1); }
+  .art.type .ty-aa, .art.type .ty-fn { color: var(--sh); }
+  .art.type .ty-gl { color: color-mix(in srgb, var(--sh) 62%, var(--c1)); }
+  :root[data-mode="light"] .art.type .ty-aa, :root[data-mode="light"] .art.type .ty-fn { color: var(--ink); }
+  .type .ty-aa { position: absolute; left: 0; right: 0; top: 27cqh; text-align: center; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 46cqh; line-height: 1; color: var(--ink); white-space: nowrap; }
+  .type .ty-r { position: absolute; left: 9cqw; right: 8cqw; top: 58cqh; bottom: 8cqh; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+  .type .ty-k { font-family: var(--font-mono); font-size: 7.5cqh; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .type .ty-fn { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 11cqh; line-height: 1; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .type .ty-gl { font-family: var(--font-display); font-weight: var(--display-weight); font-size: 8cqh; line-height: 1.15; letter-spacing: 0.02em; color: color-mix(in srgb, var(--ink) 62%, transparent); white-space: nowrap; overflow: hidden; }
+  .type .ty-sw { display: flex; gap: 2.2cqw; }
+  .type .ty-sw i { width: 7.5cqh; height: 7.5cqh; border-radius: 50%; box-shadow: 0 0 0 0.9cqh color-mix(in srgb, var(--sh) 18%, transparent); }
+  .type .ty-sw i:nth-child(1) { background: var(--c1); } .type .ty-sw i:nth-child(2) { background: var(--c2); } .type .ty-sw i:nth-child(3) { background: var(--c3); } .type .ty-sw i:nth-child(4) { background: var(--accent); }
+
+  /* A portrait poster: a figure in an arch, rim-lit, the title beneath. */
+  .art.poster { background: var(--c2); }
+  .po-arch { fill: color-mix(in srgb, var(--c1) 85%, var(--c2)); }
+  .po-arch2 { fill: color-mix(in srgb, var(--c2) 70%, var(--sh)); }
+  .po-bust { fill: color-mix(in srgb, var(--c2) 26%, var(--sh)); }
+  .po-rim { fill: color-mix(in srgb, var(--c1) 55%, var(--hl)); }
+  :root[data-mode="light"] .po-bust { fill: color-mix(in srgb, var(--c2) 40%, var(--sh)); }
+  .poster .po-top { position: absolute; left: 8cqw; right: 8cqw; top: 5.5cqh; display: flex; justify-content: space-between; font-weight: 400;
+    font-family: var(--font-mono); font-size: 5.6cqh; letter-spacing: 0.06em; text-transform: uppercase; color: color-mix(in srgb, var(--ink) 75%, transparent); }
+  .poster .po-t { position: absolute; left: 8cqw; right: 8cqw; bottom: 5cqh; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track);
+    font-size: 17cqh; line-height: 0.9; color: var(--ink); white-space: nowrap; overflow: hidden; }
+
+  /* A product still: an amber bottle and a sphere on a plinth. */
+  .art.prod { background: var(--c3); }
+  .pr-floor { fill: color-mix(in srgb, var(--c3) 78%, var(--sh)); }
+  .pr-pt { fill: color-mix(in srgb, var(--c3) 30%, var(--hl)); }
+  :root[data-mode="light"] .pr-pt { fill: var(--card); }
+  .pr-pb { fill: color-mix(in srgb, var(--c3) 55%, var(--hl)); }
+  .pr-pd { fill: color-mix(in srgb, var(--c3) 62%, var(--sh)); }
+  .pr-sh { fill: color-mix(in srgb, var(--sh) 30%, transparent); }
+  :root[data-mode="light"] .pr-pb { fill: color-mix(in srgb, var(--c3) 45%, var(--card)); }
+  :root[data-mode="light"] .pr-pd { fill: color-mix(in srgb, var(--c3) 75%, var(--sh)); }
+  :root[data-mode="light"] .pr-floor { fill: color-mix(in srgb, var(--c3) 80%, var(--sh)); }
+  :root[data-mode="light"] .pr-sh { fill: color-mix(in srgb, var(--sh) 16%, transparent); }
+  .pr-b { fill: var(--c1); }
+  .pr-bd { fill: color-mix(in srgb, var(--c1) 62%, var(--sh)); }
+  .pr-bl { fill: color-mix(in srgb, var(--c1) 40%, var(--hl)); }
+  .pr-lab { fill: color-mix(in srgb, var(--hl) 88%, var(--c1)); }
+  :root[data-mode="light"] .pr-lab { fill: var(--card); }
+  .pr-ln { fill: color-mix(in srgb, var(--sh) 55%, transparent); }
+  .pr-cap { fill: color-mix(in srgb, var(--sh) 82%, var(--c1)); }
+  .pr-caph { fill: color-mix(in srgb, var(--hl) 30%, var(--sh)); }
+  .pr-s { fill: var(--c2); }
+  .pr-sd { fill: color-mix(in srgb, var(--c2) 55%, var(--sh)); }
+  .pr-sl { fill: color-mix(in srgb, var(--c2) 35%, var(--hl)); }
+  .prod .pr-tag { position: absolute; left: 8cqw; top: 5.5cqh; font-family: var(--font-mono); font-size: 5.6cqh; letter-spacing: 0.06em; text-transform: uppercase; color: color-mix(in srgb, var(--ink) 75%, transparent); white-space: nowrap; }
+
+  /* The mark and its name. */
+  .grp { position: absolute; inset: 0; }
+  .poster .po-top b { font-weight: 400; }
+  .cube { position: absolute; transform-origin: 0 0; opacity: 0; }
+  .cube .in { position: absolute; inset: 0; transform-origin: 50% 55%; }
+  .face { position: absolute; overflow: hidden; }
+  .face.f1 { background: var(--c1); } .face.f2 { background: var(--c2); } .face.f3 { background: var(--c3); }
+  .word { position: absolute; margin: 0; white-space: nowrap; line-height: 1; z-index: 1; }
+  .folds { position: absolute; inset: 0; z-index: 2; }
+  .cube { z-index: 3; }
+  .word span { display: inline-block; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: max(min(var(--display-track), -0.03em), -0.032em); font-size: 12cqw; line-height: 1; font-optical-sizing: auto; }
+  .word .bl { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+  .line { position: absolute; margin: 0; text-align: left; white-space: nowrap;
+    font-family: var(--font-text); font-weight: 500; font-size: 2.9cqw; line-height: 1.2; letter-spacing: -0.012em; color: color-mix(in srgb, var(--ink) 86%, transparent); }
+  .line .ln { display: block; white-space: pre; }
+  .line .li, .addr .ai { display: inline-block; }
+  .tail { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.25cqw; overflow: visible; }
+  .tail path { fill: none; stroke-linecap: round; }
+  .tail, .port, .tip, .ring { display: none; }
+  .usvg { display: none; }
+  .usvg .under { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 0.12; stroke-linecap: round; }
+  .tail .tl { stroke: color-mix(in srgb, var(--ink) 92%, transparent); stroke-width: 0.2; stroke-linejoin: round; }
+  .port.foot { width: 0.8cqw; height: 0.8cqw; margin: -0.4cqw 0 0 -0.4cqw; }
+  .tip { position: absolute; left: 0; top: 0; width: 0.62cqw; height: 0.62cqw; margin: -0.31cqw 0 0 -0.31cqw; border-radius: 50%; background: var(--ink); opacity: 0; box-shadow: 0 0 0 0.16cqw color-mix(in srgb, var(--ink) 22%, transparent); }
+  .ring { position: absolute; width: 0.95cqw; height: 0.95cqw; margin: -0.475cqw 0 0 -0.475cqw; border-radius: 50%; box-shadow: inset 0 0 0 0.1cqw var(--ink); opacity: 0; }
+  .port { position: absolute; width: 0.95cqw; height: 0.95cqw; margin: -0.475cqw 0 0 -0.475cqw; border-radius: 50%; background: var(--ink); }
+  .addr { position: absolute; margin: 0; white-space: nowrap;
+    font-family: var(--font-text); font-weight: 450; font-size: 2.25cqw; letter-spacing: -0.005em; line-height: 1.1; color: color-mix(in srgb, var(--ink) 78%, transparent); }
+  .addr span { display: inline-block; }
+  .line .ln { will-change: auto; }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="cam"><div class="push">
+    <div class="grid"></div>
+    <div class="glow"></div>
+    <svg class="wires" viewBox="0 0 100 56.25" aria-hidden="true"></svg>
+    <div class="folds"></div>
+    <div class="grp">
+      <div class="cube"><div class="in"></div></div>
+      <h1 class="word" data-fil-text="name" data-fil-label="Name">Fil</h1>
+      <p class="line" data-fil-text="line" data-fil-label="Line">One thread from idea to finished work.</p>
+      <svg class="tail" viewBox="0 0 100 56.25" aria-hidden="true"><path class="tl"/></svg>
+      <span class="port"></span>
+      <p class="addr" data-fil-text="address" data-fil-label="Address">orbit.example</p>
+    </div>
+  </div></div>
+  <p hidden data-fil-text="parts" data-fil-label="The three nodes">Poster · Type · Product</p>
+</main>
+<script>
+  // Three nodes on a canvas, a poster, a type specimen and a product still,
+  // threaded together. The threads pull taut and the cards fold together
+  // into a large cube in the middle of the frame, the work still on its
+  // faces, and the cube turns. Then its faces flip, one after another, to
+  // Fil's three colours, and the finished mark travels into its place as the
+  // name slides out from behind it. One thread runs from the mark down past
+  // the line and the address, drawing each out as it passes. A slow push
+  // holds the end.
+  (() => {
+    const stage = document.querySelector('.stage');
+    const push = document.querySelector('.push');
+    const cube = document.querySelector('.cube'), cubeIn = cube.querySelector('.in');
+    const word = document.querySelector('.word');
+    const line = document.querySelector('.line');
+    const addr = document.querySelector('.addr');
+    const port = document.querySelector('.port');
+    const glow = document.querySelector('.glow');
+    const wires = document.querySelector('.wires');
+    const tl = document.querySelector('.tail .tl');
+    const ENTER = 'cubic-bezier(.2,.8,.2,1)';
+    const bez = (x1, y1, x2, y2) => (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let lo = 0, hi = 1, t = x;
+      for (let i = 0; i < 28; i++) { const cx = 3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t; if (cx < x) lo = t; else hi = t; t = (lo + hi) / 2; }
+      return 3 * y1 * t * (1 - t) * (1 - t) + 3 * y2 * t * t * (1 - t) + t * t * t;
+    };
+    const lerp = (a, b, k) => a + (b - a) * k;
+    const mix2 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const f3 = (v) => (+v).toFixed(3);
+    const nameText = word.textContent.trim();
+    const parts = document.querySelector('[data-fil-text="parts"]').textContent.split(' · ').map((s) => s.trim()).filter(Boolean);
+    while (parts.length < 3) parts.push(['Poster', 'Type', 'Product'][parts.length]);
+
+    // ---- The pictures the nodes hold ----
+    const ART = {
+      poster: () => `<div class="art poster"><svg viewBox="0 0 40 50" preserveAspectRatio="xMidYMid slice"><path class="po-arch2" d="M7 38 V19 A13 13 0 0 1 33 19 V38Z"/><path class="po-arch" d="M9.5 38 V19.5 A10.5 10.5 0 0 1 30.5 19.5 V38Z"/><path class="po-bust" d="M20 14.2 C 16.6 14.2 15 17.2 15.3 20.6 C 15.5 23.6 17.2 26.2 19.9 26.4 L 18.2 26.4 L 18 29 C 13.4 29.8 10.6 32.4 9.5 36.4 L 9.5 38 L 30.5 38 L 30.5 36.4 C 29.4 32.4 26.6 29.8 22 29 L 21.8 26.4 C 23.4 26 24.6 23.6 24.7 20.6 C 25 17.2 23.4 14.2 20 14.2Z"/><path class="po-rim" d="M20.4 14.3 C 23.8 14.5 25.2 17.4 24.9 20.7 C 24.7 23.4 23.6 25.6 21.6 26.2 C 23.9 24.6 24.6 17.6 20.4 14.3Z"/><path class="po-rim" d="M22.6 29.2 C 26.4 30.1 28.9 32.3 29.9 35.6 C 28.2 33.2 25.9 31.4 22.6 29.2Z"/></svg></div>`,
+      type: () => `<div class="art type"><p class="ty-aa">Aa</p></div>`,
+      product: () => `<div class="art prod"><svg viewBox="0 0 40 50" preserveAspectRatio="xMidYMax slice"><rect class="pr-floor" x="0" y="37" width="40" height="13"/><path class="pr-pb" d="M7 36.5 V43 A13 3 0 0 0 33 43 V36.5Z"/><path class="pr-pd" d="M26 36.5 V45.6 A13 3 0 0 0 33 43 V36.5Z"/><ellipse class="pr-pt" cx="20" cy="36.5" rx="13" ry="3"/><ellipse class="pr-sh" cx="18.5" cy="36.8" rx="7.2" ry="1.3"/><path class="pr-b" d="M13 36.6 V22 C13 20 14.3 19 16 18.6 L 16.6 18.4 V16 H 20.4 V18.4 L 21 18.6 C 22.7 19 24 20 24 22 V36.6 C 24 37.3 13 37.3 13 36.6Z"/><path class="pr-bd" d="M21.2 36.9 V22 C 21.2 20.4 20.6 19.2 19.4 18.6 C 22.2 18.9 24 20 24 22 V36.6 C 24 36.8 22.8 36.9 21.2 36.9Z"/><rect class="pr-bl" x="14.4" y="21.6" width="1.1" height="13.4" rx=".55"/><rect class="pr-lab" x="13" y="26" width="11" height="6.6"/><rect class="pr-ln" x="14.8" y="28" width="5.4" height=".7" rx=".35"/><rect class="pr-ln" x="14.8" y="29.6" width="3.4" height=".5" rx=".25"/><rect class="pr-cap" x="15.9" y="11" width="5.2" height="5.4" rx=".7"/><rect class="pr-caph" x="16.6" y="11.6" width=".8" height="4.2" rx=".4"/><circle class="pr-s" cx="28.6" cy="34" r="3.2"/><path class="pr-sd" d="M30.4 31.4 A3.2 3.2 0 0 1 26.2 36.2 A3.6 3.6 0 0 0 30.4 31.4Z"/><circle class="pr-sl" cx="27.6" cy="32.9" r=".8"/></svg></div>`,
+    };
+    const KINDS = [['type', /type|font|specimen|letter|brand|logo|identity|word/i], ['product', /product|still|shot|pack|object|3d|model|render|bottle/i], ['poster', /poster|portrait|cover|print|picture|image|photo|art/i]];
+    const POS = ['poster', 'type', 'product'];
+    const kinds = [];
+    parts.slice(0, 3).forEach((p, i) => { const m = KINDS.find(([k, re]) => re.test(p) && !kinds.includes(k)); kinds.push(m ? m[0] : null); });
+    kinds.forEach((k, i) => { if (!k) kinds[i] = POS.find((p) => !kinds.includes(p)) || POS[i]; });
+
+    // Fil's cube in its own 32-unit drawing, for the finished mark.
+    const FACES = [
+      { cls: 'f1', pts: [[16, 5], [26, 11], [16, 17], [6, 11]] },
+      { cls: 'f2', pts: [[6, 11], [16, 17], [16, 28], [6, 22]] },
+      { cls: 'f3', pts: [[26, 11], [16, 17], [16, 28], [26, 22]] },
+    ];
+    const GROW = 0.012;
+    FACES.forEach((f) => {
+      const c = f.pts.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]);
+      f.out = f.pts.map(([x, y]) => [x + (x - c[0]) * GROW, y + (y - c[1]) * GROW]);
+      f.box = [Math.min(...f.pts.map((p) => p[0])), Math.min(...f.pts.map((p) => p[1])), Math.max(...f.pts.map((p) => p[0])), Math.max(...f.pts.map((p) => p[1]))];
+    });
+    // The same mark as a box seen from above at a turn φ: at φ = 45° it is the drawing.
+    // Each face's corners in card order (top-left, top-right, bottom-left).
+    const HB = 0.944;
+    const BOX = [
+      [[-1, 1, -1], [1, 1, -1], [-1, 1, 1]],     // top: the type card
+      [[-1, 1, -1], [-1, 1, 1], [-1, -HB, -1]],  // left: the poster
+      [[-1, 1, 1], [1, 1, 1], [-1, -HB, 1]],     // right: the product still
+    ];
+    const project = ([x, y, z], phi, O, S, al = 0.6435) => {
+      const c = Math.cos(phi), s = Math.sin(phi), SA = Math.sin(al), CA = Math.cos(al);
+      const x1 = x * c + z * s, z1 = -x * s + z * c;
+      const y2 = y * CA - z1 * SA;
+      return [O[0] + S * x1, O[1] - S * y2];
+    };
+
+    // The opening canvas: big cards around the middle, threaded left to right.
+    const NODES = [
+      { r: [6, 11.1, 27, 34], face: 1 },
+      { r: [36.5, 11.1, 27, 34], face: 0 },
+      { r: [67, 11.1, 27, 34], face: 2 },
+    ];
+    const KC = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
+    const fontName = (v) => (getComputedStyle(document.documentElement).getPropertyValue(v).split(',')[0] || '').trim().replace(/^["']|["']$/g, '');
+    const folds = NODES.map((nd, i) => {
+      const F = FACES[nd.face];
+      const el = document.createElement('div');
+      el.className = 'fold ' + F.cls;
+      const [x, y, w, h] = nd.r;
+      Object.assign(el.style, { left: x + 'cqw', top: y + 'cqw', width: w + 'cqw', height: h + 'cqw' });
+      el.innerHTML = `<i class="shd"></i><div class="card" style="--kc:${KC[nd.face]}"><div class="bar"><b></b><span></span></div><div class="body">${ART[kinds[i]]()}</div><i class="shade"></i><i class="k"><i class="gl"></i></i></div>`;
+      el.querySelector('.bar span').textContent = parts[i];
+      el.querySelectorAll('.po-t').forEach((t) => { t.textContent = nameText; });
+      document.querySelector('.folds').append(el);
+      return { el, nd, face: nd.face, card: el.querySelector('.card'), k: el.querySelector('.k'), shd: el.querySelector('.shd') };
+    });
+    const setFontNames = () => document.querySelectorAll('.ty-fn').forEach((t) => {
+      t.textContent = fontName('--font-display') || 'Display';
+      let f = 11; t.style.fontSize = f + 'cqh';
+      for (let k = 0; k < 12 && t.clientWidth > 0 && t.scrollWidth > t.clientWidth + 1; k++) { f *= 0.9; t.style.fontSize = f + 'cqh'; }
+    });
+    setFontNames();
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const wireEls = [[0, 1], [1, 2]].map(([a, b]) => {
+      const p = document.createElement('i'); p.className = 'wire';
+      wires.before(p);
+      const dots = [0, 1].map(() => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', 0.32); c.setAttribute('cx', 0); c.setAttribute('cy', 0); wires.append(c); return c; });
+      return { a, b, p, dots };
+    });
+    const faceEls = FACES.map((f) => { const el = document.createElement('div'); el.className = 'face ' + f.cls; cubeIn.append(el); return el; });
+
+    // ——— Time (s) ———
+    const ASM = [0.32, 1.3];                 // the cards lean in, then fold into the mark, right where it will stay
+    const RESOLVE = [1.48, 1.98];             // face by face, a clean wipe of flat colour crosses each picture
+    const ZOOM = [1.92, 2.75];               // the camera, close on the mark until now, pulls back to the lockup
+    const TRAVEL = [9, 9.1];                 // (the mark never moves: the camera does)
+    const TURN = 2.3;                        // it turns and tilts the whole way, landing a touch past the drawing's angle...
+    const SETTLE = 4.4;                      // ...and eases back to it through the hold
+    const WIPE = [1.92, 2.16];                // the whole name slides out from behind the mark
+    const LIFT = [9, 9.1];                   // (no lift: the lockup lands where it stays)
+    const T_SWAP = SETTLE;                   // the faces are the mark to the end
+    const T_TAIL = 9, TAIL = 0.5;            // (no end thread: the threads are the cards')
+    const T_TEXT2 = 2.55;                    // the line, then the address
+    const T_TEXT = 2.7;                      // (the line and the address rise as the thread passes them)
+    const D_CARD = T_SWAP * 1000;
+
+    const A = {
+      fold: folds.map((f) => f.el.animate([{}, {}], { duration: D_CARD, delay: 0, easing: 'linear', fill: 'both' })),
+      wire: wireEls.map((w) => w.p.animate([{}, {}], { duration: 1650, delay: 0, easing: 'linear', fill: 'both' })),
+      wdot: wireEls.map((w) => w.dots.map((d) => d.animate([{}, {}], { duration: 1650, delay: 0, easing: 'linear', fill: 'both' }))),
+      lift: document.querySelector('.grp').animate([{}, {}], { duration: (LIFT[1] - LIFT[0]) * 1000, delay: LIFT[0] * 1000, easing: 'linear', fill: 'both' }),
+      push: push.animate([{ transform: 'none' }, { transform: 'none', offset: 0.55 }, { transform: 'scale(1.025)' }], { duration: 5000, delay: 0, easing: 'cubic-bezier(.3,0,.7,1)', fill: 'both' }),
+      cam: document.querySelector('.cam').animate([{}, {}], { duration: 3000, delay: 0, easing: 'linear', fill: 'both' }),
+    };
+    wireEls.forEach((w) => [w.p, ...w.dots].forEach((e) => e.animate([{ opacity: 1 }, { opacity: 1, offset: 0.78 }, { opacity: 0 }], { duration: 1600, delay: 0, easing: 'linear', fill: 'both' })));
+    // The opening: the threads draw from card to card as the cards settle.
+    wireEls.forEach((w, j) => w.p.animate([{ clipPath: 'inset(-50% 100% -50% 0)' }, { clipPath: 'inset(-50% 0% -50% 0)' }], { duration: 300, delay: 20 + j * 90, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'both' }));
+    // The opening: each card rises onto the canvas in turn, the threads drawn between them.
+    folds.forEach((f, i) => {
+      [f.card, f.shd].forEach((e) => e.animate([{ transform: 'translateY(2.6cqw) scale(.965)' }, { transform: 'none' }], { duration: 520, delay: i * 70, easing: ENTER, fill: 'both' }));
+      f.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: i * 70, easing: 'linear', fill: 'both' });
+    });
+    folds.forEach((f) => {
+      f.card.animate([{ borderRadius: '1.1cqw', boxShadow: 'inset 0 0 0 0.1cqw var(--line)' }, { borderRadius: '0cqw', boxShadow: 'inset 0 0 0 0.1cqw transparent' }], { duration: 800, delay: 520, easing: 'ease-in', fill: 'both' });
+      // The card's chrome falls away as it folds, so each face is the work itself.
+      f.el.querySelector('.bar').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, delay: 580, easing: 'ease-in', fill: 'both' });
+      f.el.querySelector('.body').animate([{ left: '0.75cqw', right: '0.75cqw', top: '3.6cqw', bottom: '0.75cqw', borderRadius: '0.55cqw' }, { left: '0cqw', right: '0cqw', top: '0cqw', bottom: '0cqw', borderRadius: '0cqw' }], { duration: 620, delay: 620, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'both' });
+      f.shd.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, delay: 520, easing: 'ease-in', fill: 'both' });
+      // Once it is a box, light falls on it from above: the top bright, the sides in shade.
+      f.el.querySelector('.shade').animate([{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1300, delay: 700, easing: 'linear', fill: 'both' });
+      // The picture shrinks away into the face's own colour (the ground it was drawn on), crisply.
+      // Then, face by face (left, top, right), a hard-edged wipe of the face's own colour crosses its picture.
+      const ord = [1, 0, 2].indexOf(f.face), wd = 0.27;
+      const t0 = RESOLVE[0] + ord * (RESOLVE[1] - RESOLVE[0] - wd) / 2;
+      f.k.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: wd * 1000, delay: t0 * 1000, easing: 'cubic-bezier(.6,0,.25,1)', fill: 'both' });
+      // In the hold, one slow light passes across the finished mark, face after face.
+      f.k.querySelector('.gl').animate([{ transform: 'translateX(-110%)' }, { transform: 'translateX(230%)' }], { duration: 1000, delay: (3.35 + ord * 0.16) * 1000, easing: 'cubic-bezier(.45,0,.4,1)', fill: 'both' });
+    });
+    glow.animate([{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: 1500, delay: 1800, easing: ENTER, fill: 'both' });
+    document.querySelector('.grid').animate([{ opacity: 1 }, { opacity: 0.45 }], { duration: 1300, delay: 1400, easing: 'ease-in-out', fill: 'both' });
+
+    // The name, the line and the address.
+    const wordIn = document.createElement('span');
+    wordIn.textContent = nameText;
+    const bl = document.createElement('i'); bl.className = 'bl'; wordIn.append(bl);
+    word.textContent = ''; word.append(wordIn);
+    A.word = wordIn.animate([{ transform: 'translateX(-1.2cqw)' }, { transform: 'none' }], { duration: (WIPE[1] - WIPE[0] + 0.2) * 1000, delay: WIPE[0] * 1000, easing: 'cubic-bezier(.2,.7,.25,1)', fill: 'both' });
+    A.wordClip = word.animate([{}, {}], { duration: (WIPE[1] - WIPE[0]) * 1000, delay: WIPE[0] * 1000, easing: 'linear', fill: 'both' });
+    const lw = line.textContent.trim().split(/\s+/).filter(Boolean);
+    line.textContent = '';
+    const lineEls = [0, 1].map(() => { const e = document.createElement('span'); e.className = 'ln'; const x = document.createElement('span'); x.className = 'li'; e.append(x); line.append(e); return e; });
+    const addrText = addr.textContent.trim();
+    addr.textContent = '';
+    const addrIn = document.createElement('span'); addrIn.className = 'ai'; addrIn.textContent = addrText; addr.append(addrIn);
+    // One masked rise per line, on its own baseline, as the thread passes it.
+    const rises = [...lineEls.map((e) => e.firstChild), addrIn].map((e, i) => e.animate([{ transform: 'translateY(0.45em)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, delay: (T_TEXT + i * 0.12) * 1000, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }));
+    const under = document.createElementNS('http://www.w3.org/2000/svg', 'path'); under.setAttribute('class', 'under');
+    document.querySelector('.tail').after(Object.assign(document.createElementNS('http://www.w3.org/2000/svg', 'svg'), {}));
+    const usvg = document.querySelector('.tail').nextSibling; usvg.setAttribute('class', 'usvg'); usvg.setAttribute('viewBox', '0 0 100 56.25'); usvg.append(under);
+    const underA = under.animate([{}, {}], { duration: 900, delay: 3700, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'both' });
+    const portA = port.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.3)', offset: 0.45 }, { transform: 'none' }], { duration: 420, delay: 0, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'both' });
+    A.tail = tl.animate([{}, {}], { duration: TAIL * 1000, delay: T_TAIL * 1000, easing: 'linear', fill: 'both' });
+    // The thread's bright tip, and the ring it sends out from the address's dot when it lands.
+    const tip = document.createElement('i'); tip.className = 'tip'; port.before(tip);
+    const foot = document.createElement('i'); foot.className = 'port foot'; port.before(foot);
+    foot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.25)', offset: 0.5 }, { transform: 'none' }], { duration: 340, delay: T_TAIL * 1000, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'both' });
+    const ring = document.createElement('i'); ring.className = 'ring'; port.before(ring);
+    A.tip = tip.animate([{}, {}], { duration: TAIL * 1000, delay: T_TAIL * 1000, easing: 'linear', fill: 'both' });
+    tip.animate([{ opacity: 0 }, { opacity: 1, offset: 0.04 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], { duration: TAIL * 1000, delay: T_TAIL * 1000, easing: 'linear', fill: 'both' });
+    A.ring = ring.animate([{ transform: 'scale(1)', opacity: 0 }, { transform: 'scale(1)', opacity: 0.9, offset: 0.05 }, { transform: 'scale(3.2)', opacity: 0 }], { duration: 760, delay: (T_TAIL + TAIL) * 1000, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+    const tailE = bez(.4, .1, .3, 1);
+
+    const layout = () => {
+      const u = stage.getBoundingClientRect().width / 100;
+      if (!(u > 0)) return;
+      setFontNames();
+      const serif = /(^|,)\s*serif\s*$|georgia|times/i.test(getComputedStyle(document.documentElement).getPropertyValue('--font-display'));
+      wordIn.style.letterSpacing = serif ? '-0.03em' : '';
+      const cs = getComputedStyle(wordIn);
+      const g = document.createElement('canvas').getContext('2d');
+      // The line: two lines with a balanced rag, one clear step below the name.
+      let lf = 3.1;
+      const lcs = getComputedStyle(line);
+      const tw = (t) => { g.font = `${lcs.fontWeight} ${lf * u}px ${lcs.fontFamily}`; return g.measureText(t).width / u; };
+      const split = () => {
+        if (lw.length < 2 || tw(lw.join(' ')) <= 26) return [lw.join(' '), ''];
+        let best = 1, bw = Infinity;
+        for (let j = 1; j < lw.length; j++) {
+          const w1 = tw(lw.slice(0, j).join(' ')), w2 = tw(lw.slice(j).join(' '));
+          const score = Math.max(w1, w2) + (w2 > w1 ? (w2 - w1) * 0.35 : 0);
+          if (score < bw) { bw = score; best = j; }
+        }
+        return [lw.slice(0, best).join(' '), lw.slice(best).join(' ')];
+      };
+      let [L1, L2] = split();
+      let lineWd = Math.max(tw(L1), L2 ? tw(L2) : 0);
+      // The name dominates, and is never much narrower than the line beneath it.
+      let fs = 14;
+      const measure = () => {
+        wordIn.style.fontSize = fs + 'cqw';
+        g.font = `${cs.fontWeight} ${fs * u}px ${cs.fontFamily}`;
+        const m = g.measureText('H'), m0 = g.measureText(nameText[0] || 'H');
+        return { ww: wordIn.offsetWidth / u, cap: (m.actualBoundingBoxAscent || fs * u * 0.7) / u, base: bl.offsetTop / u, ink: -(m0.actualBoundingBoxLeft || 0) / u };
+      };
+      let M = measure();
+      fs = fs * 11.6 / M.cap; M = measure();
+      for (let k = 0; k < 12 && lineWd > M.ww * 1.12 && lf > 2.8; k++) { lf *= 0.97; [L1, L2] = split(); lineWd = Math.max(tw(L1), L2 ? tw(L2) : 0); }
+      if (M.ww < lineWd * 0.88) { fs = Math.min(fs * lineWd * 0.88 / M.ww, fs * 14 / M.cap); M = measure(); }
+      for (let k = 0; k < 30 && M.ww + M.cap * 1.1 > 70; k++) { fs *= 0.96; M = measure(); }
+      if (M.ww < lineWd * 0.88) { lf *= M.ww / (lineWd * 0.88); [L1, L2] = split(); lineWd = Math.max(tw(L1), L2 ? tw(L2) : 0); }
+      line.style.fontSize = lf + 'cqw';
+      lineEls[0].firstChild.textContent = L1; lineEls[1].firstChild.textContent = L2; lineEls[1].style.display = L2 ? '' : 'none';
+      const lineH = line.offsetHeight / u, nLines = L2 ? 2 : 1;
+      g.font = `${lcs.fontWeight} ${lf * u}px ${lcs.fontFamily}`;
+      const lineInk = -(g.measureText(L1[0] || 'O').actualBoundingBoxLeft || 0) / u;
+      // The mark stands as tall as the name's capitals, from cap line to baseline.
+      const cubeH = M.cap, s = cubeH / 23, cubeW = 20 * s;
+      const gap = Math.max(0.8, 2.65 - M.ink);
+      let af = lf * 0.74; addr.style.fontSize = af + 'cqw';
+      const acs = getComputedStyle(addr);
+      g.font = `${acs.fontWeight} ${af * u}px ${acs.fontFamily}`;
+      const addrInk = -(g.measureText(addrText[0] || 'f').actualBoundingBoxLeft || 0) / u;
+      const total = cubeW + gap + Math.max(M.ww, lineWd, addr.offsetWidth / u + 0.5);
+      const lineGap = 1.9, addrGap = lf * 0.45;
+      const blockH = cubeH + lineGap + lineH + addrGap + af * 1.05;
+      // The whole group on the optical centre.
+      const OPT = 27.5;
+      const cubeTop = OPT - blockH / 2;
+      const left = 50 - total / 2;
+      Object.assign(cube.style, { left: left + 'cqw', top: cubeTop + 'cqw', width: cubeW + 'cqw', height: cubeH + 'cqw' });
+      const wordLeft = left + cubeW + gap;
+      const stem = wordLeft + M.ink;
+      Object.assign(word.style, { left: wordLeft + 'cqw', top: (cubeTop + cubeH - M.base) + 'cqw' });
+      FACES.forEach((f, i) => {
+        const [x0, y0, x1, y1] = f.box;
+        const bx = (x0 - 6) * s, by = (y0 - 5) * s;
+        Object.assign(faceEls[i].style, { left: bx + 'cqw', top: by + 'cqw', width: ((x1 - x0) * s) + 'cqw', height: ((y1 - y0) * s) + 'cqw' });
+        faceEls[i].style.clipPath = `polygon(${f.out.map(([X, Y]) => `${((X - x0) * s).toFixed(3)}cqw ${((Y - y0) * s).toFixed(3)}cqw`).join(', ')})`;
+      });
+      glow.style.left = (left + total / 2) + 'cqw'; glow.style.top = OPT + 'cqw';
+      push.style.transformOrigin = `${f3(left + total / 2)}cqw ${f3(OPT)}cqw`;
+
+      // The big mark in the middle, and the finished one in its place: origin and scale of each.
+      const S1 = 7.07 * s;                                   // world unit → cqw, final
+      const O1 = [left + 10 * s, cubeTop + 11.66 * s];       // the box's origin, final
+      const HBIG = 31;                                       // the big mark's height on screen
+      // One gesture, sampled: the cards fold onto the faces with weight, the box keeps
+      // turning as it travels into its place, and its faces flip to colour on the way.
+      const asmE = bez(.42, 0, .28, 1.1), turnE = bez(.25, .1, .45, 1), travE = bez(.38, 0, .16, 1), settleE = bez(.4, 0, .35, 1);
+      const phiAt = (t) => (t < TURN ? 12 + 37 * turnE(clamp01((t - 0.2) / (TURN - 0.2))) : 49 - 4 * settleE(clamp01((t - TURN) / (SETTLE - TURN)))) * Math.PI / 180;
+      // It tips toward the viewer as it turns: the pitch reaches the drawing's (sin 0.6) as it lands.
+      const alAt = (t) => (22 + 14.87 * bez(.35, 0, .3, 1)(clamp01((t - 0.2) / (TURN - 0.2)))) * Math.PI / 180;
+      // Its size only ever shrinks: the height on screen is held, then eased down to the name's capitals.
+      const CORNERS = [[-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1], [-1, -HB, -1], [-1, -HB, 1], [1, -HB, 1]];
+      const unitBox = (t) => { const ps = CORNERS.map((p) => project(p, phiAt(t), [0, 0], 1, alAt(t))); const xs = ps.map((q) => q[0]), ys = ps.map((q) => q[1]); return { h: Math.max(...ys) - Math.min(...ys), c: [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2] }; };
+      const C1 = [left + cubeW / 2, cubeTop + cubeH / 2];
+      // The mark is folded where it will stay, its height on screen held to the name's capitals.
+      const placeAt = (t) => { const U = unitBox(t), S = cubeH / U.h; return { O: [C1[0] - S * U.c[0], C1[1] - S * U.c[1]], S }; };
+      // The camera: close on that spot (the mark a little over half the frame tall), then out.
+      const Z0 = 30 / cubeH, FC = [50, 28.4];
+      const camAt = (t) => {
+        const drift = 1 - 0.06 * bez(.3, 0, .6, 1)(clamp01(t / ZOOM[0]));
+        const k = bez(.45, 0, .15, 1)(clamp01((t - ZOOM[0]) / (ZOOM[1] - ZOOM[0])));
+        const Z = Math.exp(lerp(Math.log(Z0 * drift), 0, k)), F = mix2(FC, C1, k);
+        return { Z, T: [F[0] - Z * C1[0], F[1] - Z * C1[1]] };
+      };
+      { const kf = []; for (let q = 0; q <= 40; q++) { const t = (q / 40) * 3; const c = camAt(t); kf.push({ offset: q / 40, transform: `translate(${f3(c.T[0])}cqw, ${f3(c.T[1])}cqw) scale(${c.Z.toFixed(4)})` }); } A.cam.effect.setKeyframes(kf); }
+      // The cards: the row on screen at the start, placed in the camera's world.
+      const toWorld = ([X, Y]) => { const c = camAt(0); return [(X - c.T[0]) / c.Z, (Y - c.T[1]) / c.Z]; };
+      const N = 120, stateAt = [];
+      const grow = (Q, cen) => Q.map((p) => [cen[0] + (p[0] - cen[0]) * 1.008, cen[1] + (p[1] - cen[1]) * 1.008]);
+      folds.forEach((f, i) => {
+        const [x, y, w, h] = f.nd.r;
+        const rect = [toWorld([x, y]), toWorld([x + w, y]), toWorld([x, y + h])];
+        const fr = [], st = [];
+        for (let q = 0; q <= N; q++) {
+          const t = (q / N) * T_SWAP;
+          const phi = phiAt(t), P = placeAt(t);
+          let [TL, TR, BL] = BOX[f.face].map((p) => project(p, phi, P.O, P.S, alAt(t)));
+          { const cen = [(TR[0] + BL[0]) / 2, (TR[1] + BL[1]) / 2]; [TL, TR, BL] = grow([TL, TR, BL], cen); }
+          // A beat to read the cards while they lean in a little, then the fold.
+          const lean = 0.07 * bez(.3, 0, .6, 1)(clamp01(t / (ASM[0] + i * 0.04)));
+          const e = t < ASM[0] + i * 0.04 ? lean : lerp(0.07, 1, asmE(clamp01((t - ASM[0] - i * 0.04) / (ASM[1] - ASM[0] - 0.08))));
+          const [tl0, tr0, bl0] = [0, 1, 2].map((j) => mix2(rect[j], [TL, TR, BL][j], e));
+          const a = (tr0[0] - tl0[0]) / w, b = (tr0[1] - tl0[1]) / w, c = (bl0[0] - tl0[0]) / h, d = (bl0[1] - tl0[1]) / h;
+          fr.push({ offset: q / N, transform: `matrix(${a.toFixed(5)}, ${b.toFixed(5)}, ${c.toFixed(5)}, ${d.toFixed(5)}, ${f3((tl0[0] - x) * u)}, ${f3((tl0[1] - y) * u)})` });
+          st.push({ tl0, tr0, bl0 });
+        }
+        f.el.style.transformOrigin = '0 0';
+        A.fold[i].effect.setKeyframes(fr);
+        stateAt.push(st);
+      });
+      // The threads between the cards: slack, pulled taut, carried with their ports.
+      const portOf = (st, right) => right ? [st.tr0[0] + (st.bl0[0] - st.tl0[0]) * 0.5, st.tr0[1] + (st.bl0[1] - st.tl0[1]) * 0.5]
+        : [st.tl0[0] + (st.bl0[0] - st.tl0[0]) * 0.5, st.tl0[1] + (st.bl0[1] - st.tl0[1]) * 0.5];
+      const taut = bez(.3, 0, .2, 1);
+      wireEls.forEach((wv, j) => {
+        const fr = [], d0 = [], d1 = [], NW = 24;
+        for (let q = 0; q <= NW; q++) {
+          const tq = (q / NW) * 1.65, qi = Math.min(N, Math.round(tq / T_SWAP * N));
+          const P = portOf(stateAt[wv.a][qi], true), Q = portOf(stateAt[wv.b][qi], false);
+          const k = 1 - taut(Math.min(1, tq / 0.8));
+          const len = Math.hypot(Q[0] - P[0], Q[1] - P[1]), ang = Math.atan2(Q[1] - P[1], Q[0] - P[0]);
+          fr.push({ offset: q / NW, transform: `translate(${f3(P[0])}cqw, ${f3(P[1])}cqw) rotate(${ang.toFixed(4)}rad)`, width: f3(len) + 'cqw', height: f3(0.12 + 1.2 * k) + 'cqw' });
+          d0.push({ offset: q / NW, transform: `translate(${f3(P[0])}px, ${f3(P[1])}px)` });
+          d1.push({ offset: q / NW, transform: `translate(${f3(Q[0])}px, ${f3(Q[1])}px)` });
+        }
+        A.wire[j].effect.setKeyframes(fr);
+        A.wdot[j][0].effect.setKeyframes(d0); A.wdot[j][1].effect.setKeyframes(d1);
+      });
+      // The whole name slides out from behind the mark's right edge in one move.
+      word.style.clipPath = `inset(-30% -10% -30% ${f3(-gap + 0.15)}cqw)`;
+      A.wordClip.effect.setKeyframes([{ opacity: 1 }, { opacity: 1 }]);
+      A.word.effect.setKeyframes([{ transform: `translateX(${f3(-(M.ww + gap + 0.3))}cqw)` }, { transform: 'none' }]);
+      A.word.effect.updateTiming({ delay: WIPE[0] * 1000, duration: (WIPE[1] - WIPE[0]) * 1000, easing: 'cubic-bezier(.3,.7,.2,1)' });
+      // The line and the address hang from the F's stem; the thread heads straight for the address.
+      const lineTop = cubeTop + cubeH + lineGap;
+      Object.assign(line.style, { left: (stem - lineInk) + 'cqw', top: lineTop + 'cqw' });
+      {
+        // The thread beneath the line: a gentle curve under its last line, drawn through the hold.
+        const lastW = (L2 ? tw(L2) : tw(L1)), uy = lineTop + lineH + lf * 0.08 + 0.75, x0 = stem, x1 = stem + lastW;
+        const dU = `M${f3(x0)} ${f3(uy)} C${f3(x0 + (x1 - x0) * 0.35)} ${f3(uy + 0.5)} ${f3(x0 + (x1 - x0) * 0.65)} ${f3(uy - 0.35)} ${f3(x1)} ${f3(uy + 0.1)}`;
+        under.setAttribute('d', dU);
+        const UL = under.getTotalLength(); under.style.strokeDasharray = `${UL} ${UL + 1}`;
+        underA.effect.setKeyframes([{ strokeDashoffset: UL }, { strokeDashoffset: 0 }]);
+      }
+      const ay = lineTop + lineH + addrGap + af * 0.5;
+      Object.assign(addr.style, { left: (stem - addrInk) + 'cqw', top: (ay - af * 0.6) + 'cqw' });
+      const px = Math.min(stem - 2.6, left + cubeW + 0.3), footX = left + cubeW, footY = cubeTop + 17 * s;   // the mark's output: its lower right corner
+      Object.assign(port.style, { left: px + 'cqw', top: ay + 'cqw' });
+      const dy = ay - footY, dx = px - footX;
+      // It leaves the mark's corner and runs down, clear of the line, to the address.
+      const d = `M${f3(footX)} ${f3(footY)} C${f3(footX + 0.4)} ${f3(footY + (ay - footY) * 0.45)} ${f3(px)} ${f3(ay - (ay - footY) * 0.4)} ${f3(px)} ${f3(ay)}`;
+      Object.assign(foot.style, { left: footX + 'cqw', top: footY + 'cqw' });
+      tl.setAttribute('d', d);
+      const L = tl.getTotalLength();
+      tl.style.strokeDasharray = `${L} ${L + 1}`;
+      const tf = [];
+      for (let q = 0; q <= 24; q++) tf.push({ offset: q / 24, strokeDashoffset: L * (1 - tailE(q / 24)) });
+      A.tail.effect.setKeyframes(tf);
+      { const kf = []; for (let q = 0; q <= 30; q++) { const pt = tl.getPointAtLength(L * tailE(q / 30)); kf.push({ offset: q / 30, transform: `translate(${f3(pt.x)}cqw, ${f3(pt.y)}cqw)` }); } A.tip.effect.setKeyframes(kf); }
+      Object.assign(ring.style, { left: px + 'cqw', top: ay + 'cqw' });
+      portA.effect.updateTiming({ delay: (T_TAIL + TAIL - 0.08) * 1000 });
+      // Each line rises as the thread's tip comes level with it; the address when the thread reaches it.
+      const lenAtY = (yy) => { let lo = 0, hi = L; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (tl.getPointAtLength(m).y < yy) lo = m; else hi = m; } return lo; };
+      const timeAt = (len) => { const frac = len / L; let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (tailE(m) < frac) lo = m; else hi = m; } return T_TAIL + lo * TAIL; };
+      const each = lineH / nLines;
+      rises.forEach((a, i) => {
+        const t = T_TEXT2 + (i < nLines ? i * 0.12 : nLines * 0.12 + 0.2);
+        a.effect.updateTiming({ delay: t * 1000 });
+      });
+    };
+    layout();
+    if (document.fonts) { document.fonts.ready.then(layout); document.fonts.addEventListener('loadingdone', layout); }
+    addEventListener('resize', layout);
+    if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
+  })();
+</script>
+</body>
+</html>

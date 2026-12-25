@@ -749,7 +749,7 @@ export async function compileCode(cmd, { root, anims, key, height }) {
           values = { ...values, [k]: randomSeed(was.settings[k], values[k]) };
       }
       const out = await inWorker('build', { code, all, joints, body, values });
-      const obj = tidy(new ObjectLoader().parse(out.json));
+      const obj = tidy(new ObjectLoader().parse(ownPixels(out.json)));
       obj.name = (was ? again.name : cmd.name) || obj.name || 'Made by code';
       obj.userData.code = true;
       obj.traverse((x) => {
@@ -998,6 +998,21 @@ export async function compileCode(cmd, { root, anims, key, height }) {
       throw new Error(`Unknown code command ${cmd.do}.`);
   }
   return { ops, models, facts, region };
+}
+
+/** What code sent back (three's JSON) as it is, once its pictures are all
+    pixels of its own: one by its address would be fetched by Fil's window,
+    a way out the worker itself doesn't have. */
+export function ownPixels(json) {
+  if (
+    (json?.images || []).some((i) =>
+      [i?.url].flat().some((u) => typeof u === 'string'),
+    )
+  )
+    throw new Error(
+      'Code can’t load a picture from an address: draw it as pixels (a DataTexture), or use colours.',
+    );
+  return json;
 }
 
 /** What code built, with the pieces it didn't name merged by material

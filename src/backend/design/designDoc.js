@@ -127,6 +127,10 @@ export function cleanTyped(d, id, html) {
   const t = document.createElement('template');
   t.innerHTML = html;
   const out = document.createElement('template');
+  // Everything is made in the template's own document, where nothing loads
+  // or runs: made in Fil's, a page's picture or video that fails to load
+  // would run its onerror with everything Fil can do.
+  const inert = out.content.ownerDocument;
   // Each of the file's elements once, and only from inside the one typed
   // into: a copy a script made (same id) is unwrapped like anything else.
   const seen = new Set();
@@ -143,15 +147,15 @@ export function cleanTyped(d, id, html) {
       if (own) seen.add(k);
       if (own && known.namespaceURI === SVGNS) {
         // An icon in the text, as the file has it.
-        into.append(document.importNode(known, true));
+        into.append(inert.importNode(known, true));
       } else if (own) {
         // The file's element, with the file's attributes.
-        const el = document.createElement(known.localName);
+        const el = inert.createElement(known.localName);
         for (const a of known.attributes) el.setAttribute(a.name, a.value);
         fill(n, el);
         into.append(el);
       } else if (FORMAT.test(n.localName)) {
-        const el = document.createElement(n.localName);
+        const el = inert.createElement(n.localName);
         if (n.localName === 'a' && n.getAttribute('href'))
           el.setAttribute('href', n.getAttribute('href'));
         fill(n, el);
@@ -160,7 +164,7 @@ export function cleanTyped(d, id, html) {
         n.localName === 'span' &&
         TYPED.some((p) => n.style?.getPropertyValue(p))
       ) {
-        const el = document.createElement('span');
+        const el = inert.createElement('span');
         for (const p of TYPED) {
           const v = n.style.getPropertyValue(p);
           if (v) el.style.setProperty(p, v);

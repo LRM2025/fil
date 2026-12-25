@@ -23,39 +23,35 @@ import { GEAR_KIT } from './gearKit.js';
 
 // No way out: the code reads what it's given and sends back what it makes.
 // What keeps it in is the policy this file is served with (workerPolicy in
-// server/local/app.js): the browser refuses every request it makes. These
-// names go too, here and on what the worker inherits from, where a second
-// copy of each is.
-for (const k of [
-  'fetch',
-  'XMLHttpRequest',
-  'WebSocket',
-  'WebSocketStream',
-  'EventSource',
-  'importScripts',
-  'indexedDB',
-  'caches',
-  'cookieStore',
-  'BroadcastChannel',
-  'Worker',
-  'SharedWorker',
-  'WebTransport',
-])
+// server/local/app.js): the browser refuses every request it makes, import()
+// too. These names go as well, the network's and those of what Fil stores in
+// this browser, here and on what the worker inherits from, where another copy
+// of each is.
+const hide = (from, names) => {
   for (
-    let on = self;
+    let on = from;
     on && on !== Object.prototype;
     on = Object.getPrototypeOf(on)
   )
-    try {
-      if (on === self || Object.hasOwn(on, k))
-        Object.defineProperty(on, k, {
-          value: undefined,
-          writable: false,
-          configurable: false,
-        });
-    } catch {
-      /* already gone */
-    }
+    for (const k of names)
+      try {
+        if (on === from || Object.hasOwn(on, k))
+          Object.defineProperty(on, k, {
+            value: undefined,
+            writable: false,
+            configurable: false,
+          });
+      } catch {
+        /* already gone */
+      }
+};
+hide(
+  self,
+  'fetch XMLHttpRequest WebSocket WebSocketStream WebTransport EventSource importScripts FontFace fonts Notification indexedDB caches cookieStore BroadcastChannel webkitRequestFileSystem webkitRequestFileSystemSync webkitResolveLocalFileSystemURL webkitResolveLocalFileSystemSyncURL Worker SharedWorker'.split(
+    ' ',
+  ),
+);
+hide(self.navigator, ['storage', 'storageBuckets', 'locks', 'serviceWorker']);
 
 /* The kit. */
 const { Vector3, Color } = THREE;

@@ -334,12 +334,12 @@ export async function openFil({ origin, dir, memory = false, env = ENV } = {}) {
 /** The policy procWorker.js is served with. It runs code a model wrote, in
     a worker of this address, so the browser is told to refuse every request
     it makes: with one it could ask Fil for a session. A worker keeps the
-    policy its own file came with. */
+    policy its own file came with. The built one is a single file; only the
+    one of `npm run dev` has imports of its own to load. */
 export const workerPolicy = (path) =>
   /\/procWorker[\w.-]*\.js(\?|$)/.test(path)
     ? {
-        'content-security-policy':
-          "default-src 'none'; script-src 'self' 'unsafe-eval'; worker-src 'none'",
+        'content-security-policy': `default-src 'none'; script-src 'unsafe-eval'${path.startsWith('/assets/') ? '' : " 'self'"}; worker-src 'none'`,
       }
     : null;
 

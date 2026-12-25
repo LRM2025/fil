@@ -6,7 +6,12 @@
    whole file once it's there, else its parts as they come
    (src/backend/video/fileParts.js, whose names these are). A part still
    to come is waited for and asked for, so the tab downloading the file
-   fetches it next. It never fetches a file itself. */
+   fetches it next. It never fetches a file itself.
+
+   Only a player's: these are other people's files on Fil's own address, so
+   one opened as a page (an SVG or HTML kept here, its address in a link)
+   would run its scripts as Fil. An address opened in a tab or a frame is
+   refused, and every answer says it's a video or a sound, or nothing. */
 
 const CHUNK = 2 * 1024 * 1024;
 const WHOLE = 'fil-media-v1';
@@ -33,8 +38,19 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin || e.request.method !== 'GET') return;
   if (url.pathname === '/fil-media/ping') return e.respondWith(new Response('fil-media', { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } }));
-  if (url.pathname.startsWith(STREAM)) e.respondWith(answer(e.request, decodeURIComponent(url.pathname.slice(STREAM.length))));
+  if (!url.pathname.startsWith(STREAM)) return;
+  if (isPage(e.request)) return e.respondWith(new Response('This is a file for Fil’s video editor.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...SAFE } }));
+  e.respondWith(answer(e.request, decodeURIComponent(url.pathname.slice(STREAM.length))));
 });
+
+/** Whether request `r` would open what it answers as a page: in a tab, a
+    frame, an <object> or an <embed>. */
+const isPage = (r) => r.mode === 'navigate' || ['document', 'iframe', 'frame', 'object', 'embed'].includes(r.destination);
+// Were it opened as one all the same: no scripts.
+const SAFE = { 'Content-Security-Policy': "default-src 'none'; sandbox" };
+// Its type, a video's or a sound's; anything else is bytes alone.
+const typed = (type) =>
+  /^(video|audio)\/[\w.+-]+(;|$)/i.test(type || '') ? { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', ...SAFE } : { 'Content-Type': 'application/octet-stream', ...SAFE };
 
 const enc = encodeURIComponent;
 const wholeKey = (id) => `${location.origin}/fil-media/${enc(id)}`;
@@ -82,7 +98,7 @@ function rangeOf(h, size) {
 const partial = (body, a, b, size, type) =>
   new Response(body, {
     status: 206,
-    headers: { 'Content-Type': type || 'application/octet-stream', 'Content-Length': String(b - a + 1), 'Content-Range': `bytes ${a}-${b}/${size}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' },
+    headers: { ...typed(type), 'Content-Length': String(b - a + 1), 'Content-Range': `bytes ${a}-${b}/${size}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' },
   });
 const refused = (size) => new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
 
@@ -95,7 +111,7 @@ async function answer(req, id) {
     if (whole) {
       const blob = await whole.blob();
       const r = rangeOf(req.headers.get('range'), blob.size);
-      if (!r) return new Response(blob, { headers: { 'Content-Type': blob.type || whole.headers.get('content-type') || '', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' } });
+      if (!r) return new Response(blob, { headers: { ...typed(blob.type || whole.headers.get('content-type')), 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' } });
       return r.a > r.b ? refused(blob.size) : partial(blob.slice(r.a, r.b + 1), r.a, r.b, blob.size, blob.type);
     }
     // Else its parts: from the first asked for, as many as are here in a row.

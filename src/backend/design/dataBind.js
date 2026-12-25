@@ -150,8 +150,26 @@ export function cleanHtml(html) {
     }
   };
   walk(box);
-  return box.innerHTML;
+  return richText(box);
 }
+// Written out here, not by the parser: only these tags and attributes, and
+// every word coded, so it reads back the same whichever parser read it (a
+// comment, or markup one parser takes as text, never stays).
+const richText = (node) =>
+  [...node.childNodes]
+    .map((n) => {
+      if (n.nodeType === 3)
+        return esc(n.data)
+          .replace(/&quot;/g, '"')
+          .replace(/\u00a0/g, '&nbsp;');
+      if (n.nodeType !== 1 || !RICH_TAGS.has(n.localName)) return '';
+      const tag = n.localName;
+      const open = `<${tag}${[...n.attributes].map((a) => ` ${a.name.toLowerCase()}="${esc(a.value).replace(/\u00a0/g, '&nbsp;')}"`).join('')}>`;
+      return /^(br|hr|img)$/.test(tag)
+        ? open
+        : `${open}${richText(n)}</${tag}>`;
+    })
+    .join('');
 /** A little Markdown as HTML: headings, paragraphs, lists, quotes, bold,
     italic, code and links. */
 export function markdownHtml(md) {

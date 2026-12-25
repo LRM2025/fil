@@ -12,6 +12,7 @@ import {
   READ_TOOLS,
   SKILL_TOOLS,
   SKILL_TOOL_NAMES,
+  readsFor,
   readTools,
 } from './agentReads.js';
 import {
@@ -136,6 +137,21 @@ const NOTE_TOOLS = [
   },
 ];
 
+/** Installs the skill the person pressed Do it for (agentReads.js). */
+async function installHeld(ctx, args) {
+  const r = await readsFor({
+    admin: ctx.admin,
+    installs: { user: ctx.user, workspaceId: ctx.workspaceId, yes: true },
+  }).run({ name: 'install_skill', input: args });
+  if (r.is_error) throw new ToolError(r.content);
+  // (Its first line: what's in, and from where. The rest tells an agent how
+  // to go on.)
+  const text = /^(Installed|Updated)/.test(r.content)
+    ? r.content.split('\n')[0]
+    : r.content;
+  return { content: [{ type: 'text', text }] };
+}
+
 const BY_NAME = new Map(
   [
     ...TOOLS,
@@ -144,6 +160,8 @@ const BY_NAME = new Map(
       name: t.name,
       description: t.description,
       inputSchema: t.input_schema,
+      // (Run here once the person has pressed Do it: runHeld.)
+      ...(t.name === 'install_skill' ? { run: installHeld } : {}),
     })),
   ].map((t) => [t.name, t]),
 );

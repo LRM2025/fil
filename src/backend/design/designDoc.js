@@ -234,6 +234,29 @@ export function run(d, ops) {
   return { done, undo };
 }
 
+/** Design sheet `css` with `set`, [[part, class, property, value or null]…].
+    They come from someone else's editor too (live edits): only a sheet's
+    own parts, design classes and properties, never a name every object has
+    ("__proto__", "constructor"), which would change them all. */
+function withRules(css, set) {
+  const model = parseSheet(css);
+  for (const row of Array.isArray(set) ? set : []) {
+    if (!Array.isArray(row)) continue;
+    const [part, cls, p, v] = row;
+    if (
+      !Object.hasOwn(model, part) ||
+      !/^fd-[a-z0-9]+$/.test(cls) ||
+      typeof p !== 'string' ||
+      !/^-{0,2}[a-z][\w-]*$/i.test(p)
+    )
+      continue;
+    const rule = (model[part][cls] ||= {});
+    if (v == null) delete rule[p];
+    else rule[p] = v;
+    if (!Object.keys(rule).length) delete model[part][cls];
+  }
+  return buildSheet(model);
+}
 const isSceneScript = (el) =>
   el.localName === 'script' &&
   (el.hasAttribute('data-fil-scene') ||

@@ -80,6 +80,19 @@ const local = new Matrix4();
 const ax = [new Vector3(), new Vector3(), new Vector3()];
 const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 
+/** What a web page at `url` may do in its frame: run, take forms and open
+    its links in new tabs. One on the address of the page it's in runs apart
+    from it, so it can't reach into it. */
+export function frameRules(url, here = globalThis.location?.origin) {
+  let own = true;
+  try {
+    own = new URL(url).origin === here;
+  } catch {
+    // (No address to tell by: apart.)
+  }
+  return `allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox${own ? '' : ' allow-same-origin'}`;
+}
+
 export function createWebs(
   root,
   {
@@ -143,6 +156,8 @@ export function createWebs(
     const wrap = document.createElement('div');
     wrap.style.cssText = 'overflow:hidden;background:#fff;pointer-events:auto';
     const frame = document.createElement('iframe');
+    // (Set before its address: it can't take the page it's on elsewhere.)
+    frame.setAttribute('sandbox', frameRules(P.p.url));
     frame.src = P.p.url;
     frame.title = P.p.title || 'Web page';
     frame.setAttribute('allow', 'fullscreen; clipboard-write');

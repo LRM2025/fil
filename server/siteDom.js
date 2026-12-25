@@ -1,4 +1,9 @@
-import { DOMParser as LinkedomParser } from 'linkedom';
+import {
+  Attr,
+  Comment,
+  DOMParser as LinkedomParser,
+  HTMLTitleElement,
+} from 'linkedom';
 
 /* The page tools the studio runs in the browser (design/dataBind.js,
    design/components.js, siteFinish.js, siteSync.js) need a DOM: on the
@@ -54,6 +59,62 @@ class ServerDOMParser extends LinkedomParser {
     );
   }
 }
+
+/* What linkedom writes, as a browser would read it back. As it comes, it
+   writes some text without coding it again, so words someone types into a
+   site's data (a client, a synced sheet, a translation) could end the
+   element they're in and run as a page's own code:
+   - a title's or textarea's text ("</title><script>…");
+   - an attribute's "&": a link's address "javascript&colon;…" passes a
+     check on its value, then reads back as javascript:;
+   - a comment holding "--!>" or "-->", which ends it for a browser.
+   Only what a browser would read otherwise is coded, so the rest of a page
+   stays as it was written. */
+// (In an attribute, "&copy=2" is as written: a name followed by = or a
+// letter isn't a character there.)
+const AMP_ATTR = /&(?=#|[a-zA-Z][a-zA-Z0-9]*(?![a-zA-Z0-9=]))/g;
+const AMP_TEXT = /&(?=[#a-zA-Z])/g;
+const attrText = Attr.prototype.toString;
+// (An XML document, an SVG file, is written right already.)
+const pages = new WeakMap();
+const isPage = (doc) => {
+  if (!doc) return true;
+  if (!pages.has(doc)) {
+    const amp = doc.createAttribute('x');
+    amp.value = '&';
+    pages.set(doc, attrText.call(amp) === 'x="&"');
+  }
+  return pages.get(doc);
+};
+Attr.prototype.toString = function () {
+  const v = this.value;
+  if (!v || !/&|<\//.test(v) || !isPage(this.ownerDocument))
+    return attrText.call(this);
+  return `${this.name}="${v.replace(AMP_ATTR, '&amp;').replace(/<\//g, '&lt;/').replace(/"/g, '&quot;')}"`;
+};
+const textElement = Object.getPrototypeOf(HTMLTitleElement.prototype);
+const elementText = Object.getPrototypeOf(textElement).toString;
+textElement.toString = function () {
+  const tag = this.localName.toLowerCase();
+  const t = String(this.textContent ?? '');
+  const held =
+    tag === 'title'
+      ? t.replace(AMP_TEXT, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      : tag === 'textarea'
+        ? t.replace(/<(?=\/textarea)/gi, '&lt;')
+        : // (The same to CSS, and in a script's words and JSON.)
+          t.replace(new RegExp(`<(?=/${tag})`, 'gi'), '<\\');
+  const own = elementText.call(this.cloneNode());
+  const at = own.lastIndexOf('></') + 1;
+  return own.slice(0, at) + held + own.slice(at);
+};
+const commentText = Comment.prototype.toString;
+Comment.prototype.toString = function () {
+  const d = String(this.data ?? '');
+  return /--!?>|^-?>/.test(d)
+    ? `<!--${d.replace(/--(!?)>/g, '--$1 >').replace(/^(-?)>/, ' $1>')}-->`
+    : commentText.call(this);
+};
 
 /** Makes DOMParser there for those tools (once). Only DOMParser: code
     that asks whether there's a document (to know it's in a browser) still

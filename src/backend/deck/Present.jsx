@@ -86,6 +86,15 @@ const hostOf = (url) => {
 };
 const stop = (e) => e.stopPropagation();
 
+/** Whether `url` is on the address this page is on. */
+const filsOwn = (url) => {
+  try {
+    return new URL(url).origin === location.origin;
+  } catch {
+    return false;
+  }
+};
+
 /** The page a thing's link opens, in a drawer over the show: its address,
     Reload, Open in browser and Close; the slide beside it closes it too. */
 function PageDrawer({ page, workspaceId, onClose }) {
@@ -188,7 +197,9 @@ function PageDrawer({ page, workspaceId, onClose }) {
               src={url}
               // Without credentials it has none of the person's sign-ins.
               credentialless
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+              // (A page on this address runs apart from it, or it could reach
+              // the studio.)
+              sandbox={`allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox${filsOwn(url) ? '' : ' allow-same-origin'}`}
               referrerPolicy="no-referrer"
               allow="fullscreen; clipboard-write"
               onLoad={() => setReady(true)}

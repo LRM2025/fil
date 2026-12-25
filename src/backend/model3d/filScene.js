@@ -3,6 +3,7 @@ import {
   Box3,
   Clock,
   LoaderUtils,
+  LoadingManager,
   LoopOnce,
   LoopRepeat,
   NeutralToneMapping,
@@ -512,9 +513,23 @@ export function mountScene(host, options = {}) {
   // (Nobody need wait for it.)
   ready.catch(() => {});
   const draco = new DRACOLoader().setDecoderPath(opts.draco);
+  // Only what the model holds, or its own address does: one that names a
+  // file elsewhere would tell that address who opened it, and when.
+  const ownFiles = new LoadingManager().setURLModifier((u) => {
+    try {
+      const at = new URL(u, location.href);
+      return /^(data|blob):$/.test(at.protocol) ||
+        at.origin === location.origin ||
+        at.origin === new URL(href, location.href).origin
+        ? u
+        : 'data:,';
+    } catch {
+      return 'data:,';
+    }
+  });
   // KTX2 textures read with `ktx2`; with false, left out.
   const loaderFor = (ktx2) => {
-    const l = new GLTFLoader()
+    const l = new GLTFLoader(ownFiles)
       .setMeshoptDecoder(MeshoptDecoder)
       .setDRACOLoader(draco);
     if (ktx2) l.setKTX2Loader(ktx2);

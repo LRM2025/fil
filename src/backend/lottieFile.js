@@ -244,9 +244,24 @@ export async function readDotLottie(bytes) {
   };
 }
 
+// Picture `a` as one held in the file, whatever it said: its own when it's
+// one, else none. (The player puts `u` before `p` unless `e` is set, and
+// makes text of whatever `p` is, a list too.)
+function ownPicture(a) {
+  if (
+    typeof a.p !== 'string' ||
+    !/^data:image\/(png|jpe?g|webp|gif|avif|svg\+xml);/i.test(a.p)
+  )
+    a.p = NO_PICTURE;
+  a.u = '';
+  a.e = 1;
+}
+
 /** Lottie `j` made safe to play in the studio (in place, and returned):
     fonts only by name, never loaded from a link, and pictures only from
-    inside the file. */
+    inside the file: its assets, and its slots (a theme's values, which the
+    player writes over the asset that asks for one). Data it would fetch for
+    its expressions is left out: none are run. */
 export function safeLottie(j) {
   for (const f of j.fonts?.list || []) {
     if (!f || typeof f !== 'object') continue;
@@ -257,13 +272,23 @@ export function safeLottie(j) {
     // A name, only: never anything a style rule could be made of.
     f.fFamily = f.fFamily.replace(/[^\w \-]/g, '').slice(0, 80) || 'sans-serif';
   }
+  const thing = (v) => !!v && typeof v === 'object';
+  if (j.assets) j.assets = j.assets.filter((a) => !(thing(a) && a.t === 3));
   for (const a of j.assets || []) {
-    if (!a || typeof a.p !== 'string' || a.layers) continue;
-    if (!/^data:image\/(png|jpe?g|webp|gif|avif|svg\+xml);/i.test(a.p)) {
-      a.u = '';
-      a.p = NO_PICTURE;
-      a.e = 1;
-    }
+    if (!thing(a)) continue;
+    // An animation inside this one has layers and no address; a layer can
+    // still ask for it as a picture.
+    if (a.layers) for (const k of ['p', 'u', 'e']) delete a[k];
+    else ownPicture(a);
+  }
+  for (const s of Object.values(thing(j.slots) ? j.slots : {})) {
+    const v = thing(s) && s.p;
+    if (!thing(v)) continue;
+    // (Written over an asset, this one would change what it inherits.)
+    if (Object.hasOwn(v, '__proto__')) delete v['__proto__'];
+    // A colour, a number or words have none of these; a gradient's `p` is
+    // how many colours it has.
+    if ('u' in v || 'e' in v || ('p' in v && !num(v.p))) ownPicture(v);
   }
   return j;
 }

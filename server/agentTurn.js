@@ -216,6 +216,20 @@ export function webSteps(m) {
       .map((b) => ({ tool: b.name, what: webWords(b.name, b.input || {}) }))
   );
 }
+/** What the web's tools answered in `messages` (a search's results, a
+    page), for the links in it (agentReads.js see). */
+export const webFound = (messages) =>
+  messages.flatMap((m) =>
+    Array.isArray(m?.content)
+      ? m.content
+          .filter(
+            (b) =>
+              b.type === 'web_search_tool_result' ||
+              b.type === 'web_fetch_tool_result',
+          )
+          .map((b) => b.content)
+      : [],
+  );
 const PASS_SEARCH =
   /^(?:no-?op|none|null|nothing|n\/a|test|pass|skip|done|ok|x|\.+|-+|)$/i;
 /** What a web tool's doing, in a few words. */

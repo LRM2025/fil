@@ -1,5 +1,6 @@
 import shot from 'modern-screenshot/dist/index.js?raw';
 import { sceneRuntime, withSceneRuntime } from './sceneRuntime.js';
+import { askedKinds } from './sceneKinds.js';
 import { sceneAlpha, sceneDuration } from './scene.js';
 
 /* HTML scenes drawn as video (media.js): the scene loads in a frame of its
@@ -110,6 +111,9 @@ let blank = null;
 async function defaultsFor(keys) {
   blank ||= new Promise((ok) => {
     const f = document.createElement('iframe');
+    // It's Fil's own page, to be read from here, and no script or handler
+    // runs in it.
+    f.setAttribute('sandbox', 'allow-same-origin');
     f.setAttribute('aria-hidden', 'true');
     f.tabIndex = -1;
     Object.assign(f.style, {
@@ -126,7 +130,7 @@ async function defaultsFor(keys) {
   const f = await blank;
   const doc = f.contentDocument;
   const out = {};
-  for (const [key, k] of Object.entries(keys || {})) {
+  for (const [key, k] of askedKinds(keys)) {
     if (!defaults.has(key)) {
       let root, el;
       if (k.svg) {

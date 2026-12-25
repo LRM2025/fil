@@ -2009,8 +2009,14 @@ export async function runChat(admin, { message: id }, { startCode } = {}) {
       ? { input: 0, cached: 0, cacheWrite: 0, cacheWrite1h: 0, output: 0 }
       : null;
     if (agent) {
-      const { toolTurn, addUsage, webSteps, chargedTokens, WEB_SEARCH_USD } =
-        await import('./agentTurn.js');
+      const {
+        toolTurn,
+        addUsage,
+        webFound,
+        webSteps,
+        chargedTokens,
+        WEB_SEARCH_USD,
+      } = await import('./agentTurn.js');
       const { CHAT_ROUNDS, CHAT_TURN_MS, OUT_OF_ROOM } =
         await import('./chatAgent.js');
       // The most its run may cost (toolCredits).
@@ -2075,6 +2081,7 @@ export async function runChat(admin, { message: id }, { startCode } = {}) {
           // What it searched and read on the web, among its steps.
           seen: (m) => {
             const web = webSteps(m);
+            reads.see(webFound([m]));
             agent.turn.did.push(...web);
             if (web.length) stepping(web.at(-1).what);
           },

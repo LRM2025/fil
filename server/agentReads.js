@@ -148,6 +148,14 @@ export const linksIn = (text) =>
     m[0].replace(/[.,;:!?*_~]+$/, ''),
   );
 
+// The words anywhere in `v`: a tool's input, what one answered.
+const textsIn = (v) =>
+  typeof v === 'string'
+    ? [v]
+    : v && typeof v === 'object' && v.type !== 'image' && v.type !== 'document'
+      ? Object.values(v).flatMap(textsIn)
+      : [];
+
 /** Where a link to a file on GitHub is read from: its raw file. */
 export function rawLink(u) {
   const m =
@@ -310,8 +318,11 @@ const PICTURES = /^image\/(png|jpe?g|gif|webp|avif)$/;
 /** One reply's reads: `skills` the workspace's skills turned on, `allowed` the text the links
     may come from (the people's messages, the canvas). `fetch` is
     fetchLink (a stand-in in tests), `timeout` how long a link may take.
-    `read()` lists what was read as text,
-    in order ({ kind: skill or url, name, file or title, text }), for an
+    `wrote(input)` notes the links Claude writes in a tool's input and
+    `see(answer)` those it's shown, so `shown(link)` tells one it was given
+    or shown from one it made up, whose address could carry what it read to
+    whoever's site it is. `read()` lists what was read as text, in order
+    ({ kind: skill or url, name, file or title, text }), for an
     edit that goes on from it (server/agentMedia.js). */
 export function readsFor({
   admin,
@@ -324,11 +335,21 @@ export function readsFor({
   // (Installing one adds it here, to read at once.)
   skills = [...skills];
   const ok = new Set();
+  // Links Claude wrote before anyone gave them: one that comes back to it
+  // (a note it made, read again) still isn't given.
+  const own = new Set();
+  // Every link it was shown, a page's and a search's too.
+  const shown = new Set();
+  const keysIn = (text) => linksIn(text).map(linkKey).filter(Boolean);
   const allow = (text) => {
-    for (const l of linksIn(text)) {
-      const k = linkKey(l);
-      if (k) ok.add(k);
-    }
+    for (const k of keysIn(text)) if (!own.has(k)) ok.add(k);
+  };
+  const see = (v) => {
+    for (const k of textsIn(v).flatMap(keysIn)) if (!own.has(k)) shown.add(k);
+  };
+  const wrote = (v) => {
+    for (const k of textsIn(v).flatMap(keysIn))
+      if (!ok.has(k) && !shown.has(k)) own.add(k);
   };
   for (const t of allowed) allow(t);
   let count = 0;
@@ -575,7 +596,10 @@ export function readsFor({
   return {
     run,
     allow,
+    see,
+    wrote,
     allowed: (u) => ok.has(linkKey(u)),
+    shown: (u) => [ok, shown].some((s) => s.has(linkKey(u))),
     read: () => log.toSorted((a, b) => a.at - b.at).map(({ at, ...r }) => r),
   };
 }

@@ -272,6 +272,18 @@ export async function videoImportRequest(
       !/^[\w.-]{1,200}$/.test(parts[2])
     )
       throw fail('Invalid import request.');
+    // One already in the library isn't an upload waiting to be kept:
+    // refusing it below would delete it.
+    if (
+      take(
+        await admin
+          .from('assets')
+          .select('id')
+          .eq('storage_path', path)
+          .limit(1),
+      )?.length
+    )
+      throw fail('That file is already in the library.', 409);
     const facts = await objectFacts(admin, path);
     if (!facts?.size)
       throw fail('The video didn’t finish uploading. Try again.', 409);

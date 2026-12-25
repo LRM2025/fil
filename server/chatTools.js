@@ -28,7 +28,8 @@ import { money } from '../src/data/money.js';
    run as the person who asked. What spends money or can't be undone goes by
    the person's approvals: a paid tool is priced first and starts at once
    within what the chat lets start unasked, else it's kept on the reply for
-   one press of Run; removing nodes waits for Do it. */
+   one press of Run; removing nodes, and fetching a link Claude put together,
+   wait for Do it. */
 
 const clip = (s, n) => {
   const t = String(s ?? '').trim();
@@ -44,8 +45,22 @@ const PAID = new Set(
 // Those that wait for the person's OK every time, and what their card says.
 const ASK_FIRST = {
   remove_node: () => 'Remove from the canvas',
+  update_canvas_page: (a) =>
+    a.remove && a.nodes_to_trash > 0
+      ? `Delete the page and move its ${a.nodes_to_trash} node${a.nodes_to_trash === 1 ? '' : 's'} to the Trash`
+      : null,
+  // A link neither given nor shown to Claude, one it put together, could
+  // carry what it read here to that site: the person sees it first.
+  add_file: (a, ctx) =>
+    a.url && ctx.reads && !ctx.reads.shown(a.url)
+      ? `Get a file from ${clip(a.url, 160)}`
+      : null,
 };
-const ICONS = { remove_node: 'trash' };
+const ICONS = {
+  remove_node: 'trash',
+  update_canvas_page: 'trash',
+  add_file: 'globe',
+};
 // Fil's tools a canvas's chat doesn't take: those that need a computer's
 // own files, the skills', which the chat's own reads (agentReads.js) stand
 // for, and those reaching past its canvas.
@@ -193,7 +208,7 @@ const resultContent = (r) =>
 
 /** What a held call does, in a few words, for its card. */
 function heldWords(name, a, data) {
-  if (ASK_FIRST[name]) return ASK_FIRST[name](a) || name;
+  if (name === 'remove_node') return ASK_FIRST[name](a);
   const what = data?.node_name ? `“${data.node_name}”` : '';
   if (name === 'generate')
     return [
@@ -274,7 +289,9 @@ export async function runTool(ctx, turn, u) {
   const held = turn.held.length;
   const auto = turn.auto.length;
   const mark = turn.rec?.mark();
+  ctx.reads?.wrote(u.input);
   const r = await oneTool(ctx, turn, u);
+  ctx.reads?.see(r?.content);
   if (turn.did) {
     const data = turn.seen || {};
     const on = {
@@ -329,7 +346,7 @@ async function oneTool(ctx, turn, u) {
   let ask;
   try {
     args = await inWorkspace(ctx, u.name, checkArgs(tool.inputSchema, u.input));
-    ask = ASK_FIRST[u.name]?.(args);
+    ask = ASK_FIRST[u.name]?.(args, ctx);
   } catch (e) {
     return { content: e.message, is_error: true };
   }

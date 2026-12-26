@@ -17,6 +17,7 @@ import { take, uuid, updateJob, settleCredits, insertAsset } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { ASSET_COLUMNS, withLengths } from './canvasRead.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
+import { endFailed } from './failedRuns.js';
 import {
   EYE_MAX_S,
   EYE_MODEL,
@@ -356,6 +357,8 @@ export async function runEyeContact(
       .maybeSingle(),
   );
   if (!claimed) return;
+  // What NVIDIA was paid, once it's made it.
+  let usd = 0;
   try {
     const [a] = await withLengths(
       admin,
@@ -400,6 +403,7 @@ export async function runEyeContact(
     });
     video = null;
     const back = await asked;
+    usd = eyeUsd(seconds);
     const got2 = Buffer.isBuffer(back)
       ? { parts: [back], size: back.length }
       : back;
@@ -460,7 +464,6 @@ export async function runEyeContact(
       )?.id;
     }
     if (!made) throw new Error('The video couldn’t be kept.');
-    const usd = eyeUsd(seconds);
     await updateJob(admin, job, {
       status: 'completed',
       error: null,
@@ -468,11 +471,10 @@ export async function runEyeContact(
     });
     await settleCredits(admin, job, usd * 100);
   } catch (e) {
-    const error = String(e?.message || 'Eye contact couldn’t be made.').slice(
-      0,
-      400,
-    );
-    await updateJob(admin, job, { status: 'failed', error }).catch(() => {});
+    await endFailed(admin, job, {
+      why: e?.message || 'Eye contact couldn’t be made.',
+      usd,
+    });
   }
 }
 

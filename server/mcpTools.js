@@ -361,6 +361,7 @@ import {
   toolName,
 } from '../src/backend/imageTools.js';
 import { findInPicture, readPictureText } from './pictureText.js';
+import { countHelp } from './helperRuns.js';
 import { promptOf } from '../src/backend/editPrompt.js';
 import { areasMask, cropPicture, cropRect } from './imageEdits.js';
 import { effectsPicture, FX_MAX_PIXELS } from './imageEffects.js';
@@ -5367,10 +5368,10 @@ const RUN = {
         missingKey('anthropic', 'Reading a picture’s words').message,
       );
     const { body, nat } = await pictureBytes(ctx, image, src);
-    await claimLook(ctx, canvas, 'pictureText');
+    const look = await claimLook(ctx, canvas, 'pictureText');
     let lines;
     try {
-      ({ lines } = await readPictureText({ image: body }));
+      ({ lines } = await look(() => readPictureText({ image: body })));
     } catch (e) {
       throw new ToolError(
         e.status ? e.message : 'Claude couldn’t read this picture. Try again.',
@@ -5380,7 +5381,7 @@ const RUN = {
     if (!a.changes?.length)
       return toolResult(
         lines.length
-          ? `The words in “${src.name}”, free to read:\n${listed}\nTo change them, call edit_image_text again with changes: each line’s words as from, and what it should say as to (empty takes it out).`
+          ? `The words in “${src.name}”:\n${listed}\nTo change them, call edit_image_text again with changes: each line’s words as from, and what it should say as to (empty takes it out).`
           : `“${src.name}” has no words Claude can read for certain.`,
         { lines: lines.map((l) => l.text), node_id: src.id },
       );
@@ -5611,14 +5612,7 @@ const RUN = {
       throw new ToolError(missingKey('anthropic', 'Splitting gear').message);
     if (image.size_bytes > 20 * 1024 * 1024)
       throw new ToolError('That picture is over 20 MB: split a smaller one.');
-    // (A small call, as planning is, within the same daily allowance.)
-    take(
-      await ctx.admin.rpc('claim_generation_helper', {
-        u: ctx.user.id,
-        w: canvas.workspace_id,
-        action_name: 'splitGear',
-      }),
-    );
+    const look = await claimLook(ctx, canvas, 'splitGear');
     const bytes = Buffer.from(
       await take(
         await ctx.admin.storage.from('library').download(image.storage_path),
@@ -5626,11 +5620,13 @@ const RUN = {
     );
     let plan;
     try {
-      plan = await planGear({
-        image: bytes,
-        prompt: a.prompt ?? src.c.prompt ?? '',
-        name: src.name,
-      });
+      plan = await look(() =>
+        planGear({
+          image: bytes,
+          prompt: a.prompt ?? src.c.prompt ?? '',
+          name: src.name,
+        }),
+      );
     } catch (e) {
       throw new ToolError(
         e.status
@@ -10213,10 +10209,34 @@ async function pictureBytes(ctx, image, src) {
 }
 // What Angle starts on in the editor (ImageTools.jsx).
 const ANGLE_MODEL = 'seedream-5-pro';
+// What Claude looks at a picture for: the most it costs, in cents (the
+// picture and all it may write back), and how the key's activity says it.
+const LOOKS = {
+  pictureText: {
+    most: 5,
+    tool: 'edit_image_text',
+    did: 'Read a picture’s words',
+  },
+  pictureFind: {
+    most: 2,
+    tool: 'edit_image',
+    did: 'Found a spot in a picture',
+  },
+  splitGear: { most: 10, tool: 'split_gear', did: 'Planned a gear split' },
+};
 /** A look at a picture by Claude, a small call on the person's Anthropic
     key with no price asked first, as planning is, within the same daily
-    allowance. */
-async function claimLook(ctx, canvas, action) {
+    allowance: what to run it with. An agent key's counts toward what it may
+    spend a day (`times`: how many are asked for at once). */
+async function claimLook(ctx, canvas, action, times = 1) {
+  const { most, tool, did } = LOOKS[action];
+  if (ctx.key?.daily_credits) {
+    const spent = await spentToday(ctx.admin, ctx.key.id);
+    if (spent + most * times > ctx.key.daily_credits)
+      throw new ToolError(
+        `This key may spend ${money(ctx.key.daily_credits)} a day and ${money(spent)} is used, so Claude looking at this picture, up to ${money(most * times)}, would go over.`,
+      );
+  }
   take(
     await ctx.admin.rpc('claim_generation_helper', {
       u: ctx.user.id,
@@ -10224,6 +10244,19 @@ async function claimLook(ctx, canvas, action) {
       action_name: action,
     }),
   );
+  return (look) =>
+    countHelp(
+      look,
+      (usd) =>
+        usd > 0 &&
+        logCall(ctx.admin, ctx, {
+          tool,
+          workspaceId: canvas.workspace_id,
+          canvasId: canvas.id,
+          credits: Math.ceil(usd * 100),
+          summary: did,
+        }),
+    );
 }
 /** `areas` with each one's `find` turned into a box, by Claude looking at the
     picture. */
@@ -10233,13 +10266,16 @@ async function foundAreas(ctx, canvas, areas, body) {
     throw new ToolError(
       missingKey('anthropic', 'Finding things in a picture').message,
     );
+  const times = areas.filter((b) => b.find).length;
   return Promise.all(
     areas.map(async (b) => {
       if (!b.find) return b;
-      await claimLook(ctx, canvas, 'pictureFind');
+      const look = await claimLook(ctx, canvas, 'pictureFind', times);
       let box;
       try {
-        ({ box } = await findInPicture({ image: body, what: b.find }));
+        ({ box } = await look(() =>
+          findInPicture({ image: body, what: b.find }),
+        ));
       } catch (e) {
         throw new ToolError(
           e.status

@@ -19,6 +19,20 @@ export const SVG_MAX = 10 * 1024 * 1024;
 export const svgDataUrl = (text) =>
   'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
 
+/** An address for `blob` (a file, or a file's bytes) to show it from. One made
+    with URL.createObjectURL belongs to this site: an SVG or a page opened on
+    its own from there ("Open image in new tab") is a page of Fil's, and its
+    scripts run with what Fil can reach. So an SVG gets a data: address,
+    which no browser opens as a page, and a page is given as plain text,
+    which is how it's read here. */
+export async function showUrl(blob) {
+  const type = String(blob?.type || '').toLowerCase();
+  if (type.startsWith('image/svg')) return svgDataUrl(await blob.text());
+  return URL.createObjectURL(
+    /html|xml/.test(type) ? new Blob([blob], { type: 'text/plain' }) : blob,
+  );
+}
+
 /** Whether `file` is an SVG. */
 export const isSvg = (f) =>
   f?.type === 'image/svg+xml' || /\.svg$/i.test(f?.name || '');

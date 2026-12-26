@@ -67,8 +67,6 @@ export const GRACE_MS = 30 * 1000;
 // Messages read back for the words a task was asked with.
 const BACK = 30;
 const ACTIVE = ['submitting', 'queued', 'in_progress', 'saving'];
-// Runs that cost nothing.
-const REFUNDED = ['failed', 'nsfw', 'canceled'];
 // What a plan's nodes are (ChatPanel.jsx madeBy).
 const GENS = ['image', 'video', '3d', 'code', 'audio'];
 
@@ -213,9 +211,9 @@ export async function stepOfReply(admin, reply, canvasId, at = Date.now()) {
   }
   s.failed = tried > 0 && bad === tried;
   s.since = at - from;
+  // (A run that failed before anything was made holds nothing.)
   const cost = [...jobs.values()].reduce(
-    (sum, j) =>
-      sum + (REFUNDED.includes(j.status) ? 0 : Number(j.credits) || 0),
+    (sum, j) => sum + (Number(j.credits) || 0),
     0,
   );
   return { s, made: [...new Set(made)], cost, settled };

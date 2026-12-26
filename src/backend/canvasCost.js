@@ -18,7 +18,7 @@ export const countOf = (kind, n) =>
   `${n.toLocaleString('en-US')} ${(NOUNS[kind] || NOUNS.code)[n === 1 ? 0 : 1]}`;
 
 /** Runs `runs` (generation_jobs rows) as the breakdown shows them: those
-    finished and charged, by kind and model, the dearest first. A run
+    that ended and cost something, by kind and model, the dearest first. A run
     counts each file it made (`made(id)`, its takes; 1 when unknown) for
     images, videos, 3D models and sounds; chat replies (`chat`, run ids) are a
     kind of their own. Each group: { key, kind, model, count, credits, min, max
@@ -32,7 +32,8 @@ export function costBreakdown(runs, { chat = new Set(), made = () => 1 } = {}) {
   for (const j of runs) {
     if (['submitting', 'queued', 'in_progress', 'saving'].includes(j.status))
       running++;
-    if (j.status !== 'completed' || !(j.credits > 0)) continue;
+    if (!['completed', 'failed'].includes(j.status) || !(j.credits > 0))
+      continue;
     const kind = chat.has(j.id) ? 'chat' : j.medium;
     const model = modelLabel(j.model);
     const key = kind + '|' + model;

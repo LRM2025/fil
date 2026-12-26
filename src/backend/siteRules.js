@@ -3,6 +3,8 @@
    list it), read from its head and changed there. Plain functions over
    text, shared by the browser and the server. */
 
+import { blocks, firstTag, openTags } from './tagScan.js';
+
 /* ---------- pages' addresses ---------- */
 
 /** A page path as written (about.html, /products/sunrise, index) in the
@@ -45,9 +47,8 @@ const escapeHtml = (s) =>
 
 /** Where a page's head is: [start of its content, its end]; null without one. */
 function headOf(html) {
-  const open = /<head\b[^>]*>/i.exec(html);
-  if (!open) return null;
-  const from = open.index + open[0].length;
+  const from = firstTag(html, 'head')?.end;
+  if (!from) return null;
   const close = /<\/head\s*>/i.exec(html.slice(from));
   return close ? [from, from + close.index] : null;
 }
@@ -70,22 +71,22 @@ export function pageFacts(html) {
   const s = String(html || '');
   const h = headOf(s);
   const head = h ? s.slice(h[0], h[1]) : s.slice(0, 20000);
-  const title = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(head)?.[1];
+  const title = blocks(head, 'title').next().value?.inner;
   let description = '',
     image = '',
     noindex = false,
     path = null;
-  for (const m of head.matchAll(/<meta\b[^>]*>/gi)) {
-    const name = attr(m[0], 'name') || '';
-    const prop = attr(m[0], 'property') || '';
-    const content = attr(m[0], 'content') || '';
+  for (const { text: tag } of openTags(head, 'meta')) {
+    const name = attr(tag, 'name') || '';
+    const prop = attr(tag, 'property') || '';
+    const content = attr(tag, 'content') || '';
     if (/^description$/i.test(name) && !description) description = content;
     else if (/^og:image(:url)?$/i.test(prop) && !image) image = content.trim();
     else if (/^(robots|googlebot)$/i.test(name) && /noindex/i.test(content))
       noindex = true;
     else if (PATH_META.test(name) && path == null) path = cleanPath(content);
   }
-  const lang = attr(/<html\b[^>]*>/i.exec(s)?.[0] || '', 'lang') || '';
+  const lang = attr(firstTag(s, 'html')?.text || '', 'lang') || '';
   return {
     title: decode(title || '')
       .replace(/\s+/g, ' ')
@@ -105,15 +106,31 @@ export function pageHeadBound(html) {
   const s = String(html || '');
   const h = headOf(s);
   const head = h ? s.slice(h[0], h[1]) : '';
-  const title = /<title\b[^>]*>/i.exec(head)?.[0];
-  const description = [...head.matchAll(/<meta\b[^>]*>/gi)]
-    .map((m) => m[0])
+  const title = firstTag(head, 'title')?.text;
+  const description = [...openTags(head, 'meta')]
+    .map((t) => t.text)
     .find((t) => /^description$/i.test(attr(t, 'name') || ''));
   return {
     title: (title && attr(title, 'data-fil-bind')) || null,
     description:
       (description && attr(description, 'data-fil-bind-content')) || null,
   };
+}
+
+/** The title and meta tags in `head`, in order: { index, text }, a title
+    with its words and its closing tag. */
+function headTags(head) {
+  const titles = [...blocks(head, 'title')].map((b) => ({
+    index: b.index,
+    end: b.end,
+    text: head.slice(b.index, b.end),
+  }));
+  let i = 0;
+  const metas = [...openTags(head, 'meta')].filter((t) => {
+    while (titles[i]?.end <= t.index) i++;
+    return !(titles[i]?.index <= t.index);
+  });
+  return [...titles, ...metas].sort((a, b) => a.index - b.index);
 }
 
 /** `html` with the settings in its head changed (`changes`: { title?,
@@ -126,18 +143,17 @@ export function withPageHead(html, changes) {
   let s = String(html ?? '');
   if (!headOf(s)) {
     // A head where a browser would put one.
-    const at = /<html\b[^>]*>/i.exec(s) || /^\s*<!doctype[^>]*>/i.exec(s);
-    const i = at ? at.index + at[0].length : 0;
+    const i =
+      firstTag(s, 'html')?.end ||
+      /^\s*<!doctype[^>]*>/i.exec(s)?.[0].length ||
+      0;
     s = `${s.slice(0, i)}<head></head>${s.slice(i)}`;
   }
   const [from, to] = headOf(s);
   let head = s.slice(from, to);
-  const tags = () => [
-    ...head.matchAll(/<title\b[^>]*>[\s\S]*?<\/title\s*>|<meta\b[^>]*>/gi),
-  ];
   const insert = (tag) => {
-    const last = tags().at(-1);
-    const i = last ? last.index + last[0].length : 0;
+    const last = headTags(head).at(-1);
+    const i = last ? last.index + last.text.length : 0;
     // Indented as the tag before it is.
     const indent = last
       ? /(?:^|\n)([ \t]*)$/.exec(head.slice(0, last.index))?.[1] || ''
@@ -146,13 +162,16 @@ export function withPageHead(html, changes) {
   };
   // Taken out with the space before it on its line.
   const remove = (m) => {
-    const before = head.slice(0, m.index).replace(/\n?[ \t]*$/, '');
-    head = before + head.slice(m.index + m[0].length);
+    let from = m.index;
+    while (/[ \t]/.test(head[from - 1] || '')) from--;
+    if (head[from - 1] === '\n') from--;
+    head = head.slice(0, from) + head.slice(m.index + m.text.length);
   };
   const metaOf = (key, value) =>
-    tags().find(
+    headTags(head).find(
       (m) =>
-        /^<meta/i.test(m[0]) && (attr(m[0], key) || '').toLowerCase() === value,
+        /^<meta/i.test(m.text) &&
+        (attr(m.text, key) || '').toLowerCase() === value,
     );
   const meta = (key, value, content) => {
     const m = metaOf(key, value);
@@ -161,17 +180,16 @@ export function withPageHead(html, changes) {
       return insert(
         `<meta ${key}="${value}" content="${escapeHtml(content)}">`,
       );
-    if (attr(m[0], 'content') === content) return;
-    const tag = /\scontent\s*=/i.test(m[0])
-      ? m[0].replace(
+    if (attr(m.text, 'content') === content) return;
+    const says = `content="${escapeHtml(content)}"`;
+    const end = /\/?>$/.exec(m.text)[0];
+    const tag = /\scontent\s*=/i.test(m.text)
+      ? m.text.replace(
           /\scontent\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i,
-          ` content="${escapeHtml(content)}"`,
+          () => ` ${says}`,
         )
-      : m[0].replace(
-          /\s*\/?>$/,
-          (end) => ` content="${escapeHtml(content)}"${end.trim()}`,
-        );
-    head = head.slice(0, m.index) + tag + head.slice(m.index + m[0].length);
+      : `${m.text.slice(0, -end.length).trimEnd()} ${says}${end}`;
+    head = head.slice(0, m.index) + tag + head.slice(m.index + m.text.length);
   };
   const clean = (v, max) =>
     String(v ?? '')
@@ -180,18 +198,18 @@ export function withPageHead(html, changes) {
       .slice(0, max);
   if ('title' in changes) {
     const v = clean(changes.title, 300);
-    const m = tags().find((x) => /^<title/i.test(x[0]));
+    const m = headTags(head).find((x) => /^<title/i.test(x.text));
     const words = escapeHtml(v).replace(/&quot;/g, '"');
     if (!m) v && insert(`<title>${words}</title>`);
     else if (!v) remove(m);
     else
       head =
         head.slice(0, m.index) +
-        m[0].replace(
+        m.text.replace(
           /(<title\b[^>]*>)[\s\S]*?(<\/title\s*>)$/i,
           (_, open, close) => open + words + close,
         ) +
-        head.slice(m.index + m[0].length);
+        head.slice(m.index + m.text.length);
   }
   if ('description' in changes)
     meta('name', 'description', clean(changes.description, 500));
@@ -199,7 +217,7 @@ export function withPageHead(html, changes) {
     meta('property', 'og:image', clean(changes.image, 2000));
   if ('noindex' in changes) {
     const rest = String(
-      attr(metaOf('name', 'robots')?.[0] || '', 'content') || '',
+      attr(metaOf('name', 'robots')?.text || '', 'content') || '',
     )
       .split(',')
       .map((x) => x.trim())

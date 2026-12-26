@@ -79,7 +79,7 @@ export const adminClient = () =>
     process.env.SUPABASE_SERVICE_ROLE_KEY,
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
-/** Marks a run as costing nothing: it failed, so its provider made nothing. */
+/** Marks a run as costing nothing: its provider made nothing. */
 export async function refundJob(admin, id) {
   const { error } = await admin.rpc('refund_generation', { job: id });
   if (error) console.warn('Could not clear the cost of', id, error.message);
@@ -101,19 +101,27 @@ const writeJob = (admin, fields, where) =>
       .from('generation_jobs')
       .update({ ...kept(fields), updated_at: new Date().toISOString() }),
   );
-export async function updateJob(admin, id, fields) {
+/** Ends the cost of run `id`, now `status`. One that failed or was blocked
+    costs nothing, unless its provider was paid all the same: `spent`, in
+    cents, which is then recorded as any run's cost is (failedRuns.js); null
+    when the provider doesn't say (settleCredits). */
+async function endCost(admin, id, status, spent) {
+  if (!['failed', 'nsfw'].includes(status)) return;
+  if (spent === null || spent > 0) await settleCredits(admin, id, spent);
+  else await refundJob(admin, id);
+}
+export async function updateJob(admin, id, fields, { spent = 0 } = {}) {
   const job = take(
     await writeJob(admin, fields, (q) => q.eq('id', id).select().single()),
   );
-  // A run that failed or was blocked costs nothing.
-  if (['failed', 'nsfw'].includes(fields.status)) await refundJob(admin, id);
+  await endCost(admin, id, fields.status, spent);
   return job;
 }
 /** Like updateJob, but only while the run is as `job` was read (its status
     and last write). When another worker moved it on meanwhile, nothing
     changes and this resolves to null, so a run ends, and its cost is
     settled, once. */
-export async function moveJob(admin, job, fields) {
+export async function moveJob(admin, job, fields, { spent = 0 } = {}) {
   const moved = take(
     await writeJob(admin, fields, (q) =>
       q
@@ -124,8 +132,7 @@ export async function moveJob(admin, job, fields) {
         .maybeSingle(),
     ),
   );
-  if (moved && ['failed', 'nsfw'].includes(fields.status))
-    await refundJob(admin, job.id);
+  if (moved) await endCost(admin, job.id, fields.status, spent);
   return moved;
 }
 export const currentJob = async (admin, id) =>

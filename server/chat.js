@@ -1302,7 +1302,9 @@ export async function runChat(admin, { message: id }, { startCode } = {}) {
   let paid = false,
     // Its work with Fil's tools so far (chatAgent.js): kept if the reply
     // fails after it.
-    worked = null;
+    worked = null,
+    // What the reply has used so far: { usage, cents }, or null for nothing.
+    spent = () => null;
   try {
     const chat = take(
       await admin
@@ -2032,6 +2034,14 @@ export async function runChat(admin, { message: id }, { startCode } = {}) {
           (tokens.searches || 0) * WEB_SEARCH_USD) *
         100;
       worked = { agent, tokens, brain, cost };
+      const { withSearches } = await import('./chatTools.js');
+      spent = () =>
+        cost() > 0
+          ? {
+              usage: withSearches(tokenUsage(brain, tokens), tokens.searches),
+              cents: cost(),
+            }
+          : null;
       // Still at work, from the start, while a round or a tool takes long.
       agent.begin();
       try {
@@ -2090,6 +2100,19 @@ export async function runChat(admin, { message: id }, { startCode } = {}) {
         agent.stop();
       }
     }
+    if (!agent)
+      spent = () => {
+        const usage =
+          counted &&
+          tokenUsage(brain, {
+            input: used.input_tokens,
+            cached: used.cache_read_input_tokens,
+            cacheWrite: used.cache_creation_input_tokens,
+            output: used.output_tokens,
+          });
+        const cents = usage ? costCents('anthropic', usage) : 0;
+        return cents > 0 ? { usage, cents } : null;
+      };
     for (let round = 0; !agent; round++) {
       raw = '';
       message = await client.beta.messages
@@ -2301,11 +2324,20 @@ export async function runChat(admin, { message: id }, { startCode } = {}) {
         console.error('Chat reply not kept', id, kept?.message);
       }
     }
+    // Refused, cut off or broken after Claude worked on it: it cost what
+    // that used.
+    const cost = paid ? null : spent();
     if (!paid)
-      await updateJob(admin, id, {
-        status: 'failed',
-        error: chatError(e),
-      }).catch(() => {});
+      await updateJob(
+        admin,
+        id,
+        {
+          status: 'failed',
+          error: chatError(e),
+          ...(cost ? { usage: cost.usage } : {}),
+        },
+        { spent: cost?.cents || 0 },
+      ).catch(() => {});
     await admin
       .from('canvas_chat_messages')
       .update({ status: 'failed', error: chatError(e), updated_at: now() })

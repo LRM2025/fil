@@ -779,11 +779,20 @@ async function advance(admin, job, { startSave, background, saveAll } = {}) {
       // other file is tried again by the next sync.
       if (e.tooLarge || (background && job.medium === '3d'))
         return or(
-          await moveJob(admin, saving, {
-            status: 'failed',
-            error: unsaved(e, job.medium),
-            ...restored,
-          }),
+          // (Made all the same, so its provider was paid.)
+          await moveJob(
+            admin,
+            saving,
+            {
+              status: 'failed',
+              error: unsaved(e, job.medium),
+              ...(state.usage
+                ? { usage: settledUsage(saving.usage, state.usage) }
+                : {}),
+              ...restored,
+            },
+            { spent: costCents(kind, state.usage) ?? null },
+          ),
         );
       await moveJob(admin, saving, {
         status: 'saving',
@@ -795,10 +804,19 @@ async function advance(admin, job, { startSave, background, saveAll } = {}) {
   }
   if (['queued', 'in_progress', 'failed', 'nsfw'].includes(state.status))
     return or(
-      await moveJob(admin, job, {
-        status: state.status,
-        error: state.error || null,
-      }),
+      // (A page that ended with nothing to show says what it used.)
+      await moveJob(
+        admin,
+        job,
+        {
+          status: state.status,
+          error: state.error || null,
+          ...(state.usage
+            ? { usage: settledUsage(job.usage, state.usage) }
+            : {}),
+        },
+        { spent: (state.usage && costCents(kind, state.usage)) || 0 },
+      ),
     );
   return job;
 }

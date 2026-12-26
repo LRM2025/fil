@@ -9,8 +9,8 @@
    settles at what Claude cost. With its voice, ElevenLabs dubs the video
    meanwhile (its speaker's own voice, its sounds kept): the dub is kept in
    the library and the edit plays it in the video's place, the captions
-   with it; a dub that doesn't come costs nothing and leaves the
-   captions on. Keys stay here. */
+   with it; a dub that doesn't come leaves the captions on, and costs
+   nothing unless ElevenLabs had taken it on. Keys stay here. */
 
 import { money } from '../src/data/money.js';
 import { keyFor, hasKey, missingKey } from './keys.js';
@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { take, uuid, updateJob, settleCredits, insertAsset } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
+import { endFailed } from './failedRuns.js';
 import { readVideo, askOpus } from './videoClips.js';
 import { putWords } from './captions.js';
 import { spoken } from '../src/backend/videoClips.js';
@@ -195,7 +196,8 @@ async function elevenError(r) {
 /** Video `asset` (its file at storage path `path`) dubbed into `lang` by
     ElevenLabs, in its speaker's own voice, its sounds kept: the dub's file
     ({ data, mime, secs }). `get` stands in for fetch, `wait` for a pause,
-    in tests; `signal` stops it. */
+    in tests; `signal` stops it. An error after ElevenLabs took it on says so
+    (`taken`: it's paid for), but for its own that it failed. */
 export async function dubOf(
   admin,
   { path, name, lang },
@@ -231,32 +233,40 @@ export async function dubOf(
   if (!made.ok) throw await elevenError(made);
   const { dubbing_id: id } = await made.json();
   if (!id) throw new Error('ElevenLabs didn’t start the dub.');
-  for (;;) {
-    if (signal?.aborted) throw new Error('It ran out of time.');
-    const r = await get(ELEVEN + `v1/dubbing/${encodeURIComponent(id)}`, {
-      headers,
-      signal,
-      redirect: 'error',
-    });
-    if (!r.ok) throw await elevenError(r);
-    const d = await r.json();
-    if (d.status === 'dubbed') {
-      const f = await get(
-        ELEVEN +
-          `v1/dubbing/${encodeURIComponent(id)}/audio/${encodeURIComponent(tl)}`,
-        { headers, signal, redirect: 'error' },
-      );
-      if (!f.ok) throw await elevenError(f);
-      const mime = (f.headers.get('content-type') || 'video/mp4').split(';')[0];
-      const data = Buffer.from(await f.arrayBuffer());
-      if (!data.byteLength) throw new Error('ElevenLabs sent an empty dub.');
-      return { data, mime, secs: Number(d.media_metadata?.duration) || null };
+  let failed = false;
+  try {
+    for (;;) {
+      if (signal?.aborted) throw new Error('It ran out of time.');
+      const r = await get(ELEVEN + `v1/dubbing/${encodeURIComponent(id)}`, {
+        headers,
+        signal,
+        redirect: 'error',
+      });
+      if (!r.ok) throw await elevenError(r);
+      const d = await r.json();
+      if (d.status === 'dubbed') {
+        const f = await get(
+          ELEVEN +
+            `v1/dubbing/${encodeURIComponent(id)}/audio/${encodeURIComponent(tl)}`,
+          { headers, signal, redirect: 'error' },
+        );
+        if (!f.ok) throw await elevenError(f);
+        const mime = (f.headers.get('content-type') || 'video/mp4').split(
+          ';',
+        )[0];
+        const data = Buffer.from(await f.arrayBuffer());
+        if (!data.byteLength) throw new Error('ElevenLabs sent an empty dub.');
+        return { data, mime, secs: Number(d.media_metadata?.duration) || null };
+      }
+      failed = d.status === 'failed' || !!d.error;
+      if (failed)
+        throw new Error(
+          `ElevenLabs couldn’t dub it${d.error ? `: ${String(d.error).slice(0, 160)}` : '.'}`,
+        );
+      await wait(DUB_EVERY);
     }
-    if (d.status === 'failed' || d.error)
-      throw new Error(
-        `ElevenLabs couldn’t dub it${d.error ? `: ${String(d.error).slice(0, 160)}` : '.'}`,
-      );
-    await wait(DUB_EVERY);
+  } catch (e) {
+    throw Object.assign(e, { taken: !failed });
   }
 }
 /** Video edit `node` playing video `asset` `from` as `to` instead (the dub,
@@ -334,13 +344,18 @@ export async function runVideoTranslate(
       })
       .eq('id', job)
       .eq('status', 'queued')
-      .select('id')
+      .select('id,created_by')
       .maybeSingle(),
   );
   if (!claimed) return;
   const stop = new AbortController();
   const late = setTimeout(() => stop.abort(), hardMs);
-  let usd = 0;
+  // What Claude came to, and the dub: counted as soon as ElevenLabs is paid
+  // for it, `made` once it's in the library.
+  let usd = 0,
+    dubUsd = 0,
+    dubbing = null,
+    made = null;
   try {
     const { asset, reading } = await readVideo(
       admin,
@@ -361,14 +376,20 @@ export async function runVideoTranslate(
             .maybeSingle(),
         )
       : null;
-    const dubbing = voice
+    dubbing = voice
       ? dub(
           admin,
           { path: file?.storage_path, name: asset.name, lang },
           { signal: stop.signal },
         ).then(
-          (got) => ({ got }),
-          (e) => ({ err: String(e?.message || 'ElevenLabs couldn’t dub it.') }),
+          (got) => {
+            dubUsd = T.voiceUsd(got.secs || reading.secs);
+            return { got };
+          },
+          (e) => {
+            if (e?.taken) dubUsd = T.voiceUsd(reading.secs);
+            return { err: String(e?.message || 'ElevenLabs couldn’t dub it.') };
+          },
         )
       : null;
     const said = [];
@@ -392,6 +413,10 @@ export async function runVideoTranslate(
           max: 16000,
           signal: stop.signal,
           declined: 'Claude declined to translate this video.',
+        }).catch((e) => {
+          // Cut off or declined, it was paid for all the same.
+          usd += e?.usd || 0;
+          throw e;
         });
         usd += cost || 0;
         for (const l of out?.lines || []) {
@@ -406,8 +431,14 @@ export async function runVideoTranslate(
       }
     };
     const chunks = T.chunksOf(lines);
-    for (let k = 0; k < chunks.length; k += AT_ONCE)
-      await Promise.all(chunks.slice(k, k + AT_ONCE).map(translate));
+    for (let k = 0; k < chunks.length; k += AT_ONCE) {
+      // (Each waited for even when one fails, so what they cost is known.)
+      const ended = await Promise.allSettled(
+        chunks.slice(k, k + AT_ONCE).map(translate),
+      );
+      const bad = ended.find((x) => x.status === 'rejected');
+      if (bad) throw bad.reason;
+    }
     const missed = lines.filter((_, k) => said[k] == null).length;
     // Mostly not translated: not worth keeping.
     if (missed * 4 > lines.length)
@@ -420,14 +451,7 @@ export async function runVideoTranslate(
       const { got, err } = await dubbing;
       voiceErr = err || null;
       if (got) {
-        const user =
-          take(
-            await admin
-              .from('generation_jobs')
-              .select('created_by')
-              .eq('id', job)
-              .maybeSingle(),
-          )?.created_by || file?.created_by;
+        const user = claimed.created_by || file?.created_by;
         const ext = /audio/.test(got.mime) ? 'mp3' : 'mp4';
         const name = `${String(asset.name || 'Video')
           .replace(/\.[a-z0-9]{2,4}$/i, '')
@@ -439,7 +463,7 @@ export async function runVideoTranslate(
         if (up.error) voiceErr = 'The dub couldn’t be kept.';
         else {
           const secs = got.secs || reading.secs;
-          const made = take(
+          made = take(
             await insertAsset(
               admin,
               {
@@ -463,7 +487,6 @@ export async function runVideoTranslate(
             voiceErr =
               'The dub is in your library, but the video edit couldn’t take it.';
           else played = made.id;
-          usd += T.voiceUsd(got.secs || reading.secs);
         }
       }
     }
@@ -482,20 +505,28 @@ export async function runVideoTranslate(
       new Map([[played, { words }]]),
       { more: { translated } },
     );
-    if (put.gone) throw new Error('The video edit was deleted.');
-    const notes = [
-      missed
-        ? `${missed} ${missed === 1 ? 'line' : 'lines'} kept as said.`
-        : '',
-      voiceErr ? `${voiceErr.replace(/\.$/, '')}: the captions are on it.` : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
+    // (The edit deleted meanwhile: the work was done all the same, and a dub
+    // is there to keep.)
+    const notes = put.gone
+      ? made
+        ? 'The video edit was deleted: the dub is in your library.'
+        : 'The video edit was deleted, so its captions had nowhere to go.'
+      : [
+          missed
+            ? `${missed} ${missed === 1 ? 'line' : 'lines'} kept as said.`
+            : '',
+          voiceErr
+            ? `${voiceErr.replace(/\.$/, '')}: the captions are on it.`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+    const cost = usd + dubUsd;
     await updateJob(admin, job, {
       status: 'completed',
       error: notes || null,
       usage: {
-        usd,
+        usd: cost,
         words: words.length,
         lines: lines.length,
         lang,
@@ -503,15 +534,27 @@ export async function runVideoTranslate(
         ...(voice ? { voice: !voiceErr, played } : {}),
       },
     });
-    await settleCredits(admin, job, usd * 100);
+    await settleCredits(admin, job, cost * 100);
   } catch (e) {
     const why = stop.signal.aborted
       ? 'It ran out of time: this video is too long to translate in one go.'
-      : String(e?.message || 'It couldn’t be translated.');
-    await updateJob(admin, job, {
-      status: 'failed',
-      error: why.slice(0, 400),
-    }).catch(() => {});
+      : e?.message || 'It couldn’t be translated.';
+    // Its dub is stopped, and counted when ElevenLabs was paid for it.
+    stop.abort();
+    await dubbing;
+    const cost = usd + dubUsd;
+    // A dub already in the library is there to keep.
+    if (made) {
+      await updateJob(admin, job, {
+        status: 'completed',
+        error:
+          'The captions couldn’t go on the video edit: the dub is in your library.',
+        usage: { usd: cost, lang, voice: true, played: made.id },
+      }).catch(() => {});
+      await settleCredits(admin, job, cost * 100);
+      return;
+    }
+    await endFailed(admin, job, { why, usd: cost });
   } finally {
     clearTimeout(late);
   }

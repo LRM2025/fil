@@ -175,7 +175,8 @@ export async function runRestyle(admin, { jobId }) {
       .maybeSingle(),
   );
   if (!job) return;
-  let received = false;
+  let received = false,
+    cost = null;
   try {
     const signed = take(
       await admin.storage.from('library').createSignedUrl(sheetPath(job), 3600),
@@ -193,6 +194,7 @@ export async function runRestyle(admin, { jobId }) {
       'image',
     );
     received = true;
+    cost = usage || null;
     const now = take(
       await admin
         .from('generation_jobs')
@@ -210,15 +212,22 @@ export async function runRestyle(admin, { jobId }) {
     await settleCredits(admin, jobId, costCents('google', usage));
   } catch (e) {
     console.error('Restyle failed', jobId, e?.message);
-    await updateJob(admin, jobId, {
-      status: e.blocked ? 'nsfw' : 'failed',
-      error: received
-        ? 'The picture came back but couldn’t be saved.'
-        : e.blocked
-          ? 'Google’s safety filters stopped this picture.'
-          : e.status === 429
-            ? 'Google is busy just now. Try again shortly.'
-            : 'Google couldn’t redraw the model this time. Try again.',
-    });
+    await updateJob(
+      admin,
+      jobId,
+      {
+        status: e.blocked ? 'nsfw' : 'failed',
+        error: received
+          ? 'The picture came back but couldn’t be saved.'
+          : e.blocked
+            ? 'Google’s safety filters stopped this picture.'
+            : e.status === 429
+              ? 'Google is busy just now. Try again shortly.'
+              : 'Google couldn’t redraw the model this time. Try again.',
+        ...(cost ? { usage: cost } : {}),
+      },
+      // (Made all the same, so Google was paid.)
+      { spent: received ? (costCents('google', cost) ?? null) : 0 },
+    );
   }
 }

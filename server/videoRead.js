@@ -7,6 +7,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { take, uuid, updateJob, settleCredits } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
+import { endFailed, paidFor } from './failedRuns.js';
 import { tokenUsd } from './models.js';
 import {
   patchImport as patchNode,
@@ -493,7 +494,11 @@ const jsonOf = (text) => {
   } catch {
     const a = t.indexOf('{'),
       b = t.lastIndexOf('}');
-    return a >= 0 && b > a ? JSON.parse(t.slice(a, b + 1)) : null;
+    try {
+      return a >= 0 && b > a ? JSON.parse(t.slice(a, b + 1)) : null;
+    } catch {
+      return null;
+    }
   }
 };
 /** Lets go of `file` on Gemini's Files API. */
@@ -580,17 +585,17 @@ export async function lookAt(
         .filter((p) => !p.thought)
         .map((p) => p.text || '')
         .join('');
-      const look = jsonOf(text);
-      if (!look) throw new Error('Gemini’s answer couldn’t be read.');
       const u = out.usageMetadata || {};
-      return {
-        look,
-        usd:
-          tokenUsd(R.READ_GEMINI, {
-            input: u.promptTokenCount || 0,
-            output: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0),
-          }) || 0,
-      };
+      const usd =
+        tokenUsd(R.READ_GEMINI, {
+          input: u.promptTokenCount || 0,
+          output: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0),
+        }) || 0;
+      const look = jsonOf(text);
+      // (Watched all the same, so it's paid for.)
+      if (!look)
+        throw paidFor(new Error('Gemini’s answer couldn’t be read.'), usd);
+      return { look, usd };
     };
     // Every stretch at once; one that fails is left out of the picture.
     let failure = null;
@@ -602,6 +607,7 @@ export async function lookAt(
           work.looks[i] = r.look;
           work.usd += r.usd;
         } catch (e) {
+          work.usd += e?.usd || 0;
           if (signal?.aborted) return;
           failure ||= e;
           work.looks[i] = false;
@@ -688,7 +694,8 @@ const SUM_SCHEMA = {
   ],
 };
 
-/** Claude's summary over `text`: SUM_SCHEMA's answer and what it cost. */
+/** Claude's summary over `text`: SUM_SCHEMA's answer and what it cost (an
+    answer declined or cut off too, on its error: `usd`). */
 export async function askClaude(text, { signal } = {}) {
   const client = claude({ timeout: 240000, maxRetries: 1 });
   const message = await client.beta.messages.create(
@@ -706,25 +713,32 @@ export async function askClaude(text, { signal } = {}) {
     },
     { signal },
   );
-  if (message.stop_reason === 'refusal')
-    throw new Error('Claude declined to summarize this video.');
-  const sum = JSON.parse(
-    message.content
-      .filter((b) => b.type === 'text')
-      .map((b) => b.text)
-      .join(''),
-  );
   const u = message.usage || {};
-  return {
-    sum,
-    usd:
-      tokenUsd(R.READ_CLAUDE, {
-        input: u.input_tokens || 0,
-        cached: u.cache_read_input_tokens || 0,
-        cacheWrite: u.cache_creation_input_tokens || 0,
-        output: u.output_tokens || 0,
-      }) || 0,
-  };
+  const usd =
+    tokenUsd(R.READ_CLAUDE, {
+      input: u.input_tokens || 0,
+      cached: u.cache_read_input_tokens || 0,
+      cacheWrite: u.cache_creation_input_tokens || 0,
+      output: u.output_tokens || 0,
+    }) || 0;
+  if (message.stop_reason === 'refusal')
+    throw paidFor(new Error('Claude declined to summarize this video.'), usd);
+  try {
+    return {
+      sum: JSON.parse(
+        message.content
+          .filter((b) => b.type === 'text')
+          .map((b) => b.text)
+          .join(''),
+      ),
+      usd,
+    };
+  } catch {
+    throw paidFor(
+      new Error('Claude’s summary couldn’t be read. Try again.'),
+      usd,
+    );
+  }
 }
 /** At most `n` of `list`, spread evenly through it. */
 const spread = (list, n) =>
@@ -833,7 +847,14 @@ export async function runVideoRead(
     heard: null,
     look: {},
   };
-  let handed = false;
+  let handed = false,
+    claudeUsd = 0;
+  // What the three came to so far, each counted once it's paid for: the
+  // seconds Scribe heard, every stretch Gemini watched, Claude's answer.
+  const spent = () =>
+    ((work.heardSecs || 0) / 3600) * SCRIBE_USD_HOUR +
+    (work.seen?.usd ?? work.look?.usd ?? 0) +
+    claudeUsd;
   // What's done is kept for the next part, which claims the run again.
   const handOn = async () => {
     if (part >= PARTS) throw new Error('Reading took too long. Try again.');
@@ -887,6 +908,7 @@ export async function runVideoRead(
           fetch: get,
           signal: stop.signal,
         });
+        work.heardSecs = secs;
         await tell({});
       } catch (e) {
         if (!stopped()) throw e;
@@ -908,10 +930,12 @@ export async function runVideoRead(
         const got =
           giveUp.signal.aborted &&
           R.joinLooks(work.look.looks, R.lookSpans(secs));
-        work.seen = got ? { look: got, usd: work.look.usd || 0 } : null;
+        work.seen = { look: got || null, usd: work.look.usd || 0 };
       }
     };
-    await Promise.all([hear(), see()]);
+    // (Both waited for even when one fails, so what they cost is known.)
+    const [ear] = await Promise.allSettled([hear(), see()]);
+    if (ear.status === 'rejected') throw ear.reason;
     if (!work.heard || work.seen === undefined || (late() && part < PARTS))
       return await handOn();
     await tell({ step: 'sum' });
@@ -927,10 +951,12 @@ export async function runVideoRead(
       }),
       { signal: stop.signal },
     ).catch((e) => {
+      claudeUsd += e?.usd || 0;
       if (!stopped()) throw e;
     });
     if (!summed) return await handOn();
-    const { sum, usd: claudeUsd } = summed;
+    const { sum } = summed;
+    claudeUsd += summed.usd || 0;
     const voices = R.voicesOf(heard.words);
     const summary = R.summaryOf({
       secs,
@@ -960,6 +986,8 @@ export async function runVideoRead(
       );
     if (saved.error)
       throw new Error('The reading couldn’t be kept. Try again.');
+    // (Kept by file from here on, free to read again, so the run worked even
+    // when its node is gone or can't be told.)
     await patchNode(admin, node, (c) =>
       c.read?.job === job
         ? {
@@ -971,8 +999,8 @@ export async function runVideoRead(
             },
           }
         : null,
-    );
-    const usd = (secs / 3600) * SCRIBE_USD_HOUR + (seen?.usd || 0) + claudeUsd;
+    ).catch(() => null);
+    const usd = spent();
     await updateJob(admin, job, {
       status: 'completed',
       usage: {
@@ -989,9 +1017,7 @@ export async function runVideoRead(
   } catch (e) {
     const why = String(e?.message || 'It couldn’t be read.').slice(0, 300);
     console.warn('Read failed', job, why);
-    await updateJob(admin, job, { status: 'failed', error: `${why}` }).catch(
-      () => {},
-    );
+    await endFailed(admin, job, { why, usd: spent() });
     await tell({ status: 'failed', err: why });
   } finally {
     timers.forEach((t) => t && clearTimeout(t));

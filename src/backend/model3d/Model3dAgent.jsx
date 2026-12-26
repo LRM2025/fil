@@ -923,9 +923,12 @@ const GONE = ['failed', 'canceled', 'cancelled', 'unknown'];
     ({ text, charge, settling }). Null before the run is read. */
 function replyCost(m, job, now) {
   if (!job) return null;
-  if (GONE.includes(job.status) || m.status === 'failed')
-    return { text: 'Not charged', charge: 0 };
   const charge = job.credits ?? 0;
+  // One that failed after Claude worked on it cost what that used.
+  if (GONE.includes(job.status) || m.status === 'failed')
+    return ['failed', 'completed'].includes(job.status) && charge
+      ? { text: fmtCost(charge), charge }
+      : { text: 'Not charged', charge: 0 };
   if (job.status !== 'completed')
     return {
       text: charge ? `Up to ${fmtCost(charge)}` : 'Working…',

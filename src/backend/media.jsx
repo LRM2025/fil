@@ -1,3 +1,4 @@
+import { showUrl } from './svg.js';
 import {
   Fragment,
   createContext,
@@ -1475,9 +1476,8 @@ const DRIVE_COPIES = 8;
 function driveCopy(asset) {
   let copy = driveCopies.get(asset.id);
   if (!copy) {
-    copy = driveBlob(asset).then((blob) => {
-      return URL.createObjectURL(blob);
-    });
+    // (Someone else's SVG or page: showUrl never makes it a page of Fil's.)
+    copy = driveBlob(asset).then(showUrl);
     copy.catch(() => driveCopies.delete(asset.id));
   }
   driveCopies.delete(asset.id);
@@ -3137,7 +3137,8 @@ export const fmtRange = (min, max) =>
     under it; or what the provider said, when Fil has no price for it. */
 export function spentOf(job) {
   const usage = costOf(job?.usage);
-  if (job?.status !== 'completed' || !(job.credits > 0)) return usage;
+  if (!['completed', 'failed'].includes(job?.status) || !(job.credits > 0))
+    return usage;
   return { main: fmtCost(job.credits), sub: usage?.sub };
 }
 

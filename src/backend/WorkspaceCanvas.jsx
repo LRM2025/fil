@@ -390,7 +390,7 @@ import { readItems, mergeItems } from './canvasItems.js';
 import { allRows } from './allRows.js';
 import { libraryName } from './design/libraries.js';
 import { Hairline } from './Hairline.jsx';
-import { svgMarkup, isSvg } from './svg.js';
+import { svgMarkup, isSvg, showUrl } from './svg.js';
 import { audioMime, audioLength, AUDIO_ACCEPT } from './audioFiles.js';
 import { linkOf, fileFromLink } from './links.js';
 import { lottieFileOf, lottiePaste } from './lottieFile.js';
@@ -3573,7 +3573,9 @@ function Board({
     const paid = (x) =>
       jobsOf(x.c)
         .map(runOf)
-        .filter((j) => j?.status === 'completed' && j.credits > 0);
+        .filter(
+          (j) => ['completed', 'failed'].includes(j?.status) && j.credits > 0,
+        );
     const own = paid(n);
     if (!own.length) return null;
     const all = siteNodesOf(n);
@@ -10093,8 +10095,7 @@ function Board({
               dropFiles([f], done, failed, { quiet: true }),
             );
             if (!asset) throw new Error();
-            if (asset.kind === 'image')
-              keepPreview(asset.id, URL.createObjectURL(f));
+            if (asset.kind === 'image') keepPreview(asset.id, await showUrl(f));
             content = carriedContent(c, asset, {
               doc,
               w: doc ? NODE_W.doc : NODE_W.asset,

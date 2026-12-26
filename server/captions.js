@@ -21,6 +21,7 @@ import { accessIn, canEdit } from './canvasAccess.js';
 import { ASSET_COLUMNS, storedRanges, withLengths } from './canvasRead.js';
 import { sniffRange } from './mediaFiles.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
+import { endFailed } from './failedRuns.js';
 import { MODELS, providerOf } from './models.js';
 import { providers } from './providers.js';
 import { unpackEdit } from '../src/backend/video/edit.js';
@@ -565,6 +566,8 @@ export async function runBackgroundCaptions(
       .maybeSingle(),
   );
   if (!claimed) return;
+  // What the files read so far cost, whatever becomes of the run.
+  let usd = 0;
   try {
     const { edit } = await movieOf(admin, ws, canvas, node);
     const plan = await captionPlan(admin, ws, node, edit, 'all', svc, {
@@ -575,8 +578,7 @@ export async function runBackgroundCaptions(
     const missed = [];
     // Voiceovers whose script couldn't be aligned, transcribed instead.
     const unmatched = [];
-    let read = 0,
-      usd = 0;
+    let read = 0;
     for (let k = 0; k < todo.length; k += AT_ONCE)
       await Promise.all(
         todo.slice(k, k + AT_ONCE).map(async (f) => {
@@ -609,11 +611,13 @@ export async function runBackgroundCaptions(
       .filter((f) => got.get(f.id) && !got.get(f.id).words.length)
       .map((f) => f.name || 'a sound');
     const put = await putWords(admin, ws, canvas, node, got, { hide });
-    if (put.gone) throw new Error('The video edit was deleted.');
     const { file, words } = put;
     await updateJob(admin, job, {
       status: 'completed',
-      error: notesOf(missed, unmatched, quiet, put.busy),
+      // (The edit deleted meanwhile: its sounds were read all the same.)
+      error: put.gone
+        ? 'The video edit was deleted, so its captions had nowhere to go.'
+        : notesOf(missed, unmatched, quiet, put.busy),
       usage: {
         usd,
         seconds: Math.round(read),
@@ -626,10 +630,10 @@ export async function runBackgroundCaptions(
     });
     await settleCredits(admin, job, usd * 100);
   } catch (e) {
-    await updateJob(admin, job, {
-      status: 'failed',
-      error: String(e?.message || 'Captions couldn’t be made.').slice(0, 400),
-    }).catch(() => {});
+    await endFailed(admin, job, {
+      why: e?.message || 'Captions couldn’t be made.',
+      usd,
+    });
   }
 }
 

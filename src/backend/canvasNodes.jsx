@@ -1,3 +1,4 @@
+import { showUrl } from './svg.js';
 import {
   memo,
   useCallback,
@@ -6428,7 +6429,7 @@ export function LibraryPicker({
     if (a)
       onPick(`facet:asset/${a.id}`, {
         ...a,
-        thumb: a.thumb || a.url || URL.createObjectURL(f),
+        thumb: a.thumb || a.url || (await showUrl(f)),
       });
   };
   useEffect(() => {

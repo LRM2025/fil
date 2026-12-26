@@ -39,7 +39,7 @@ import {
   promptOf,
   titleOf,
 } from './editPrompt.js';
-import { svgViewBox } from './svg.js';
+import { showUrl, svgDataUrl, svgViewBox } from './svg.js';
 import { MAKE_MEDIA, feedOf, frameCanvas, showing } from './makeFrom.js';
 import VersionMenu from './design/VersionMenu.jsx';
 import { versionWhen } from './design/DesignHistory.jsx';
@@ -1541,9 +1541,11 @@ export function FullView({
             if (!out?.asset) return;
             const svg = isSvgAsset(out.asset);
             if (savedUrl.current) URL.revokeObjectURL(savedUrl.current);
-            const url = URL.createObjectURL(
-              new Blob([text], { type: svg ? 'image/svg+xml' : 'text/html' }),
-            );
+            // Neither opens as a page of Fil's, though its Download link can
+            // be opened in a tab (showUrl, svg.js): the page is read as text.
+            const url = svg
+              ? svgDataUrl(text)
+              : URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
             savedUrl.current = url;
             setShown({ ...out.asset, url, png: svg ? null : undefined });
           }}
@@ -2307,11 +2309,12 @@ export default function ImageEditor({
   }
 
   /* ---------- a picture for a zone ---------- */
-  function setPicture(zone, file) {
+  async function setPicture(zone, file) {
     if (!file?.type.startsWith('image/')) return;
+    const url = await showUrl(file);
     setPics((m) => {
       if (m[zone]) URL.revokeObjectURL(m[zone].url);
-      return { ...m, [zone]: { file, url: URL.createObjectURL(file) } };
+      return { ...m, [zone]: { file, url } };
     });
     setAsking(zone);
   }

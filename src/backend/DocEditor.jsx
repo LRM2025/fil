@@ -536,11 +536,20 @@ export default function DocEditor({
   };
   // The text as it stands, less the empty line's hint, the picture picked
   // and the empty styles the browser leaves on what it kept whole.
-  const html = () =>
-    box.current.innerHTML.replace(
-      / data-ph="[^"]*"| data-sel=""| style=""/g,
-      '',
-    );
+  // (Taken off a copy, not out of its markup: words in the document that look
+  // like one of these would take a piece of the next tag with them, and what
+  // was in its quotes is markup once undo puts it back.)
+  const html = () => {
+    const copy = box.current.cloneNode(true);
+    for (const el of copy.querySelectorAll(
+      '[data-ph], [data-sel], [style=""]',
+    )) {
+      el.removeAttribute('data-ph');
+      if (el.getAttribute('data-sel') === '') el.removeAttribute('data-sel');
+      if (el.getAttribute('style') === '') el.removeAttribute('style');
+    }
+    return copy.innerHTML;
+  };
   const snap = () => {
     const sel = document.getSelection();
     const inText = sel?.rangeCount && box.current.contains(sel.anchorNode);

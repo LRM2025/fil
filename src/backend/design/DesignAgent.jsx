@@ -1,3 +1,4 @@
+import { showUrl } from '../svg.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, useUI } from '../ui.jsx';
 import {
@@ -2302,13 +2303,13 @@ export default function DesignAgent({
         agent
           .upload(f)
           .catch(() => null)
-          .then((a) => {
+          .then(async (a) => {
             // (Here, shown from the file itself until the library has it.)
             const pic = a?.id
               ? {
                   id: a.id,
                   name: a.name || f.name,
-                  thumb: URL.createObjectURL(f),
+                  thumb: await showUrl(f),
                   attached: true,
                 }
               : null;

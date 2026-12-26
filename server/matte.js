@@ -17,6 +17,7 @@ import { hasKey, keyFor, missingKey } from './keys.js';
 import { take, uuid, updateJob, settleCredits } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
+import { endFailed } from './failedRuns.js';
 import { withClipsOf } from './videoEdits.js';
 import { clipOf, unpackEdit } from '../src/backend/video/edit.js';
 import {
@@ -73,7 +74,8 @@ async function falError(response) {
 /** Video `link` (an MP4 VEED can fetch) with its background taken away,
     by VEED on fal: the WebM's bytes, its see-through parts the background.
     `until` how long it may take; `now`, `wait` and `fetch` stand in for
-    the clock and the network in tests. */
+    the clock and the network in tests. An error once VEED has made it, or
+    is still at it, says so (`taken`: it's paid for). */
 export async function veedCutout(
   link,
   {
@@ -113,17 +115,28 @@ export async function veedCutout(
     if (!s.ok && s.status !== 202) throw await falError(s);
     const st = await s.json().catch(() => ({}));
     if (st.status === 'COMPLETED') break;
-    if (now() > end) throw new Error('VEED took too long, so it was stopped.');
+    if (now() > end)
+      throw Object.assign(new Error('VEED took too long, so it was stopped.'), {
+        taken: true,
+      });
     await wait(MATTE_TIMING.every);
   }
+  // (A request VEED couldn't do ends the same way, its result an error.)
   const r = await get(resultUrl, { headers: auth });
   if (!r.ok) throw await falError(r);
   const out = await r.json();
   const file = [out.video].flat().find((f) => f?.url);
   if (!file) throw new Error('VEED sent nothing back.');
-  const got = await get(file.url);
-  if (!got.ok) throw new Error('What VEED made couldn’t be read.');
-  const body = Buffer.from(await got.arrayBuffer());
+  let body;
+  try {
+    const got = await get(file.url);
+    if (!got.ok) throw new Error(String(got.status));
+    body = Buffer.from(await got.arrayBuffer());
+  } catch {
+    throw Object.assign(new Error('What VEED made couldn’t be read.'), {
+      taken: true,
+    });
+  }
   // Here now: gone from fal (best effort: a key without the permission is
   // refused, and fal's retention lets it go later).
   if (requestId)
@@ -377,6 +390,10 @@ export async function runMatte(
       .maybeSingle(),
   );
   if (!claimed) return;
+  // What VEED was paid, once it's made it: by the frames sent, never more
+  // than it was priced at.
+  const cost = matteUsd(Math.min(frames, matteFrames(to - from)));
+  let usd = 0;
   try {
     const link = take(
       await admin.storage
@@ -385,6 +402,7 @@ export async function runMatte(
     )?.signedUrl;
     if (!link) throw new Error('The stretch to cut out couldn’t be read.');
     const body = await cutout(link);
+    usd = cost;
     take(
       await admin.storage
         .from('library')
@@ -393,8 +411,6 @@ export async function runMatte(
           upsert: true,
         }),
     );
-    // Charged by the frames sent, never more than it was priced at.
-    const usd = matteUsd(Math.min(frames, matteFrames(to - from)));
     await updateJob(admin, job, {
       status: 'completed',
       error: null,
@@ -410,11 +426,10 @@ export async function runMatte(
     });
     await settleCredits(admin, job, usd * 100);
   } catch (e) {
-    const error = String(e?.message || 'Finer edges couldn’t be made.').slice(
-      0,
-      400,
-    );
-    await updateJob(admin, job, { status: 'failed', error }).catch(() => {});
+    await endFailed(admin, job, {
+      why: e?.message || 'Finer edges couldn’t be made.',
+      usd: usd || (e?.taken ? cost : 0),
+    });
   } finally {
     await dropSource(admin, ws, asset, upload);
   }

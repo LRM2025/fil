@@ -1,11 +1,12 @@
 import { claude } from './anthropic.js';
 import sharp from 'sharp';
 import { costCents, settleCredits, take, updateJob, uuid } from './jobs.js';
+import { endFailed } from './failedRuns.js';
 import { tokenUsage } from './code.js';
-import { FILL_MODEL, FILL_OUTPUT } from './fillPrice.js';
+import { FILL_CREDITS, FILL_MODEL, FILL_OUTPUT } from './fillPrice.js';
 import { readCanvas } from './canvasRead.js';
 import * as G from './canvasGraph.js';
-import { rasterPath } from './models.js';
+import { rasterPath, tokenUsd } from './models.js';
 import { FIT_SIDE, MAX_BYTES, claudeImage } from './claudeImages.js';
 import { docTextFields } from './docFiles.js';
 import {
@@ -31,8 +32,9 @@ import { docFileKind } from '../src/backend/longDocs.js';
    document. Written into the node, `filling` goes; one that fails says why
    in `fillError`. A run of its own (`job`), as a page is: Generate shows
    the most it can cost (fillPrice.js), and it's counted at the tokens
-   Claude used once it's written. Claude can take longer than a request
-   may, so it goes on after the request has answered. */
+   Claude used once it's written. What it reads and may write comes to no
+   more than that (fitWords, answerMax). Claude can take longer than a
+   request may, so it goes on after the request has answered. */
 
 export const MAKE_KINDS = ['table', 'calc', 'md', 'txt'];
 // The most nodes it reads, and of their words and pictures.
@@ -45,6 +47,46 @@ const PICTURES_MAX = 6;
 const PARTS_MAX = 6;
 const BLOCKS_MAX = 20;
 const ASK_MAX = 2000;
+// What that comes to in tokens, at the most: a picture's part as large as
+// Claude takes one, and its instructions, the request and the answer's
+// shape. Its words get what the price leaves, with WRITE_LEAST to write in.
+const PICTURE_TOKENS = 4800;
+const ASK_TOKENS = 10_000;
+const WRITE_LEAST = 8000;
+/** About the most tokens `text` is: three letters each in English and in a
+    page's HTML, about one a letter in most other scripts. */
+const tokensIn = (text) => {
+  const other = (text.match(/[^\x00-\x7f]/g) || []).length;
+  return Math.ceil((text.length - other) / 3 + other * 1.2);
+};
+const [READ_USD, WRITE_USD] = [{ input: 1 }, { output: 1 }].map((u) =>
+  tokenUsd(FILL_MODEL, u),
+);
+/** How many tokens Claude may write after reading `read` of them, within
+    the most the run was priced at. */
+export const answerMax = (read) =>
+  Math.min(
+    FILL_OUTPUT,
+    Math.floor((FILL_CREDITS / 100 - read * READ_USD) / WRITE_USD),
+  );
+const READ_MAX = Math.floor(
+  (FILL_CREDITS / 100 - WRITE_LEAST * WRITE_USD) / READ_USD,
+);
+/** `words` (readSources') as far as `room` tokens go, in order. */
+export function fitWords(words, room) {
+  const out = [];
+  for (const w of words) {
+    let text = w.text;
+    for (let n = tokensIn(text); text && n > room; n = tokensIn(text))
+      text = text.slice(
+        0,
+        Math.floor(text.length * Math.min(0.98, Math.max(0, room) / n)),
+      );
+    if (text.trim()) out.push({ ...w, text });
+    room -= tokensIn(text);
+  }
+  return out;
+}
 
 const unsafe = (message) => Object.assign(new Error(message), { safe: true });
 const clean = (v, max) =>
@@ -364,16 +406,17 @@ export function resolveMake(kind, raw) {
   return { name, text: text + '\n' };
 }
 
-/** Claude's answer to `content` under `system`, in `schema`'s shape, as
-    { json, usage } (tokenUsage). */
-export async function askClaude(system, content, schema) {
+/** Claude's answer to `content` under `system`, in `schema`'s shape and at
+    most `max` tokens, as { json, usage } (tokenUsage). An answer declined,
+    cut off or unreadable was paid for too: its error has the `usage`. */
+export async function askClaude(system, content, schema, max = FILL_OUTPUT) {
   // Twice at most.
   const client = claude({ timeout: 300000, maxRetries: 1 });
   // Streamed: a long table takes minutes to write.
   const message = await client.beta.messages
     .stream({
       model: FILL_MODEL,
-      max_tokens: FILL_OUTPUT,
+      max_tokens: max,
       output_config: {
         effort: 'medium',
         format: { type: 'json_schema', schema },
@@ -384,27 +427,32 @@ export async function askClaude(system, content, schema) {
       messages: [{ role: 'user', content }],
     })
     .finalMessage();
-  if (message.stop_reason === 'refusal')
-    throw unsafe('Claude declined to make this from what’s connected.');
-  if (message.stop_reason === 'max_tokens')
-    throw unsafe(
-      'That’s too much to make in one go. Connect less, or a smaller part.',
-    );
   const u = message.usage || {};
-  return {
-    json: JSON.parse(
-      message.content
-        .filter((b) => b.type === 'text')
-        .map((b) => b.text)
-        .join(''),
-    ),
-    usage: tokenUsage(FILL_MODEL, {
-      input: u.input_tokens || 0,
-      cached: u.cache_read_input_tokens || 0,
-      cacheWrite: u.cache_creation_input_tokens || 0,
-      output: u.output_tokens || 0,
-    }),
-  };
+  const usage = tokenUsage(FILL_MODEL, {
+    input: u.input_tokens || 0,
+    cached: u.cache_read_input_tokens || 0,
+    cacheWrite: u.cache_creation_input_tokens || 0,
+    output: u.output_tokens || 0,
+  });
+  try {
+    if (message.stop_reason === 'refusal')
+      throw unsafe('Claude declined to make this from what’s connected.');
+    if (message.stop_reason === 'max_tokens')
+      throw unsafe(
+        'That’s too much to make in one go. Connect less, or a smaller part.',
+      );
+    return {
+      json: JSON.parse(
+        message.content
+          .filter((b) => b.type === 'text')
+          .map((b) => b.text)
+          .join(''),
+      ),
+      usage,
+    };
+  } catch (e) {
+    throw Object.assign(e, { usage });
+  }
 }
 
 /* ---------- the run ---------- */
@@ -498,14 +546,18 @@ export async function runMake(
   },
   ask = askClaude,
 ) {
+  // What Claude used, once it's answered, whatever the answer was.
+  let used = null;
   // Its run ended as failed, unless it was written.
-  const failed = (message) =>
-    job
-      ? updateJob(admin, job, {
-          status: 'failed',
-          error: clean(message, 300),
-        }).catch(() => null)
-      : null;
+  const failed = async (message) => {
+    if (job)
+      await endFailed(admin, job, {
+        why: clean(message, 300),
+        usd: used?.usd,
+        usage: used,
+      });
+    return null;
+  };
   // Only ever a node of this canvas, in this workspace (patchItem).
   const fail = async (message) => {
     await patchItem(admin, canvasId, node, (c) => ({
@@ -562,13 +614,36 @@ export async function runMake(
       if (blocks.length) shown.push({ name: p.name, blocks });
       room -= blocks.length;
     }
+    // No more than its price pays for: the words cut to it, prompts first
+    // in, then the answer.
+    const seen =
+      shown.reduce((n, p) => n + p.blocks.length, 0) * PICTURE_TOKENS;
     const { system, content } = makePrompt({
       kind,
-      words,
+      words: fitWords(
+        [
+          ...words.filter((w) => w.kind === 'prompt'),
+          ...words.filter((w) => w.kind !== 'prompt'),
+        ],
+        READ_MAX - seen - ASK_TOKENS,
+      ),
       pictures: shown,
       ask: request,
     });
-    const { json, usage } = await ask(system, content, SCHEMAS[kind]);
+    const read =
+      seen +
+      2000 +
+      content.reduce((n, b) => n + tokensIn(b.text || ''), tokensIn(system));
+    const { json, usage } = await ask(
+      system,
+      content,
+      SCHEMAS[kind],
+      answerMax(read),
+    ).catch((e) => {
+      used = e?.usage || null;
+      throw e;
+    });
+    used = usage;
     const made = resolveMake(kind, json);
     // Claude has written it: counted at what it used.
     if (job) {

@@ -36,9 +36,11 @@ const TICK = 30000;
 const GONE = ['failed', 'canceled', 'cancelled', 'unknown'];
 /** What reply `m` has spent, from its run (`job`, which shares its id):
     what it holds while it's written, then what it used (nothing when it
-    failed); `price`, what it holds before its run is read. */
+    failed before Claude worked on it); `price`, what it holds before its
+    run is read. */
 export function replySpent(m, job, price = 0) {
-  if (m.status === 'failed' || GONE.includes(job?.status)) return 0;
+  if (m.status === 'failed' || GONE.includes(job?.status))
+    return ['failed', 'completed'].includes(job?.status) ? job.credits || 0 : 0;
   return (
     job?.credits ?? (['thinking', 'writing'].includes(m.status) ? price : 0)
   );

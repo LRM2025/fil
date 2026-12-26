@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { take, uuid, updateJob, settleCredits } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
+import { endFailed, paidFor } from './failedRuns.js';
 import { tokenUsd } from './models.js';
 import { patchImport as patchNode } from './videoImport.js';
 import { readingOf } from './videoRead.js';
@@ -166,7 +167,8 @@ const JUDGE_SCHEMA = {
 };
 
 /** One structured reply from Claude Opus: `schema`'s answer and its cost
-    (`declined`: what a refusal says). */
+    (`declined`: what a refusal says). A reply declined or cut off was paid
+    for too: its error says what it cost (`usd`). */
 export async function askOpus({
   system,
   text,
@@ -189,24 +191,36 @@ export async function askOpus({
     },
     { signal },
   );
-  if (message.stop_reason === 'refusal') throw new Error(declined);
-  const out = JSON.parse(
-    message.content
-      .filter((b) => b.type === 'text')
-      .map((b) => b.text)
-      .join(''),
-  );
   const u = message.usage || {};
-  return {
-    out,
-    usd:
-      tokenUsd(C.CLIPS_CLAUDE, {
-        input: u.input_tokens || 0,
-        cached: u.cache_read_input_tokens || 0,
-        cacheWrite: u.cache_creation_input_tokens || 0,
-        output: u.output_tokens || 0,
-      }) || 0,
-  };
+  const usd =
+    tokenUsd(C.CLIPS_CLAUDE, {
+      input: u.input_tokens || 0,
+      cached: u.cache_read_input_tokens || 0,
+      cacheWrite: u.cache_creation_input_tokens || 0,
+      output: u.output_tokens || 0,
+    }) || 0;
+  if (message.stop_reason === 'refusal')
+    throw paidFor(new Error(declined), usd);
+  try {
+    return {
+      out: JSON.parse(
+        message.content
+          .filter((b) => b.type === 'text')
+          .map((b) => b.text)
+          .join(''),
+      ),
+      usd,
+    };
+  } catch {
+    throw paidFor(
+      new Error(
+        message.stop_reason === 'max_tokens'
+          ? 'Claude’s answer was too long to finish. Try again.'
+          : 'Claude’s answer couldn’t be read. Try again.',
+      ),
+      usd,
+    );
+  }
 }
 
 /** `fn` over `items`, `n` at a time, in order: but for those `done` says
@@ -553,7 +567,11 @@ export async function runVideoClips(
   };
   let usd = work.usd;
   const spend = async (args) => {
-    const r = await ask({ ...args, signal: stop.signal });
+    const r = await ask({ ...args, signal: stop.signal }).catch((e) => {
+      // Cut off or declined, it was paid for all the same.
+      usd += e?.usd || 0;
+      throw e;
+    });
     usd += r.usd || 0;
     return r.out;
   };
@@ -837,9 +855,7 @@ export async function runVideoClips(
   } catch (e) {
     const why = String(e?.message || 'Clips couldn’t be found.').slice(0, 300);
     console.warn('Clips failed', job, why);
-    await updateJob(admin, job, { status: 'failed', error: `${why}` }).catch(
-      () => {},
-    );
+    await endFailed(admin, job, { why, usd });
     await tell({ status: 'failed', err: why });
   } finally {
     clearTimeout(hard);

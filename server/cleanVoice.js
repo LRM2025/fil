@@ -32,6 +32,7 @@ import { take, uuid, updateJob, settleCredits, insertAsset } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { ASSET_COLUMNS, withLengths } from './canvasRead.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
+import { endFailed } from './failedRuns.js';
 import { sniffMedia } from './mediaFiles.js';
 import {
   CLEAN_MAX_S,
@@ -485,7 +486,8 @@ async function cleanvoice(path, init = {}) {
 }
 /** Cleanvoice's clean version of the sound at `link`, with options
     `opts`: its bytes and type, once it's made (`now()` the clock, `wait`
-    the pause between looks; both for tests). */
+    the pause between looks; both for tests). An error after Cleanvoice took
+    it on says so (`taken`: it's paid for), but for its own that it failed. */
 export async function cleanSound(
   link,
   opts,
@@ -500,30 +502,36 @@ export async function cleanSound(
   const id = made.id || made.task_id;
   if (!id) throw new Error('Cleanvoice didn’t take the recording.');
   const end = now() + until;
-  await wait(CLEAN_TIMING.first);
-  for (;;) {
-    const got = await cleanvoice(`edits/${encodeURIComponent(id)}`);
-    const status = String(got.status || '').toUpperCase();
-    if (status === 'SUCCESS') {
-      const url = got.result?.download_url;
-      if (!url) throw new Error('Cleanvoice finished without a sound.');
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('The clean sound couldn’t be fetched.');
-      const body = Buffer.from(await res.arrayBuffer());
-      if (body.length > SOUND_MAX)
-        throw new Error('The clean sound is bigger than the library takes.');
-      // Its own label, else what it is (an M4A was asked for).
-      const sniff = sniffMedia(body);
-      return { body, id, seconds: sniff?.duration || null };
+  let failed = false;
+  try {
+    await wait(CLEAN_TIMING.first);
+    for (;;) {
+      const got = await cleanvoice(`edits/${encodeURIComponent(id)}`);
+      const status = String(got.status || '').toUpperCase();
+      if (status === 'SUCCESS') {
+        const url = got.result?.download_url;
+        if (!url) throw new Error('Cleanvoice finished without a sound.');
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('The clean sound couldn’t be fetched.');
+        const body = Buffer.from(await res.arrayBuffer());
+        if (body.length > SOUND_MAX)
+          throw new Error('The clean sound is bigger than the library takes.');
+        // Its own label, else what it is (an M4A was asked for).
+        const sniff = sniffMedia(body);
+        return { body, id, seconds: sniff?.duration || null };
+      }
+      failed = status === 'FAILURE';
+      if (failed)
+        throw new Error(
+          got.error
+            ? `Cleanvoice couldn’t clean it: ${String(got.error).slice(0, 160)}`
+            : 'Cleanvoice couldn’t clean it.',
+        );
+      if (now() >= end) throw new Error('Cleanvoice took too long. Try again.');
+      await wait(CLEAN_TIMING.every);
     }
-    if (status === 'FAILURE')
-      throw new Error(
-        got.error
-          ? `Cleanvoice couldn’t clean it: ${String(got.error).slice(0, 160)}`
-          : 'Cleanvoice couldn’t clean it.',
-      );
-    if (now() >= end) throw new Error('Cleanvoice took too long. Try again.');
-    await wait(CLEAN_TIMING.every);
+  } catch (e) {
+    throw Object.assign(e, { taken: !failed });
   }
 }
 
@@ -631,6 +639,8 @@ export async function runBackgroundClean(
       .maybeSingle(),
   );
   if (!claimed) return;
+  // What Cleanvoice was paid, once it's cleaned it.
+  let usd = 0;
   try {
     const [a] = await withLengths(
       admin,
@@ -669,7 +679,11 @@ export async function runBackgroundClean(
     const link = take(
       await admin.storage.from('library').createSignedUrl(a.storage_path, 3600),
     ).signedUrl;
-    const got = await cleanSound(link, opts);
+    const got = await cleanSound(link, opts).catch((e) => {
+      if (e?.taken) usd = cleanUsd(seconds);
+      throw e;
+    });
+    usd = cleanUsd(seconds);
     // Kept as the run's output (its folder, its prompt and model): an M4A,
     // or a camera's video with it in.
     const body = camera ? await withSound(video, got.body) : got.body;
@@ -740,7 +754,6 @@ export async function runBackgroundClean(
               },
             },
         ).catch(() => false);
-    const usd = cleanUsd(seconds);
     await updateJob(admin, job, {
       status: 'completed',
       error: null,
@@ -760,7 +773,7 @@ export async function runBackgroundClean(
       0,
       400,
     );
-    await updateJob(admin, job, { status: 'failed', error }).catch(() => {});
+    await endFailed(admin, job, { why: error, usd });
     if (node)
       await patchNode(admin, canvas, node, (c) =>
         c.rec?.job === job

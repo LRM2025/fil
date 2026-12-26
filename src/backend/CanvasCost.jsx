@@ -102,7 +102,7 @@ export function CostSec({ canvasId, jobs, nodes, outputs }) {
     );
   }, [jobs, nodeKey, canvasId]);
   const done = live
-    .filter((j) => j.status === 'completed')
+    .filter((j) => ['completed', 'failed'].includes(j.status))
     .map((j) => j.id + ':' + j.credits)
     .sort()
     .join(',');

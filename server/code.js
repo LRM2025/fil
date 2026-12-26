@@ -1016,6 +1016,9 @@ export async function writePage(write, input, onText) {
     return input.codes[0].linked ? page : keptWhole(before, page, input.prompt);
   };
   let spent = {};
+  // (One that fails for good says what all its passes used.)
+  const over = (e) =>
+    Object.assign(e, { usage: addUsage(spent.usage, e.usage || undefined) });
   // Edits that don't apply are asked for again, told which one missed, as
   // an agent edits a file; only then is the file written whole.
   for (const retry of [null, 'again']) {
@@ -1023,7 +1026,7 @@ export async function writePage(write, input, onText) {
       const page = await attempt(retry === 'again' ? spent.why : null);
       return await checked(write, input, page, onText, spent.usage);
     } catch (e) {
-      if (!e.edits) throw e;
+      if (!e.edits) throw over(e);
       console.warn('A revision’s edits didn’t apply.', e.message);
       spent = { usage: addUsage(spent.usage, e.usage), why: e.message };
     }
@@ -1032,19 +1035,27 @@ export async function writePage(write, input, onText) {
   // of a few hundred KB, longer than a run has), and nor is a page sent in
   // parts (pageExcerpt.js).
   if (input.codes[0].linked)
-    throw safe(
-      `The edits to the page linked in the prompt didn’t apply (${spent.why.replace(/\.$/, '')}), so nothing was made. Run it again.`,
+    throw over(
+      safe(
+        `The edits to the page linked in the prompt didn’t apply (${spent.why.replace(/\.$/, '')}), so nothing was made. Run it again.`,
+      ),
     );
   if (input.codes[0].regions)
-    throw safe(
-      `The agent’s edits didn’t fit the page (${spent.why.replace(/\.$/, '')}), so nothing was changed. Try again, or select a smaller part.`,
+    throw over(
+      safe(
+        `The agent’s edits didn’t fit the page (${spent.why.replace(/\.$/, '')}), so nothing was changed. Try again, or select a smaller part.`,
+      ),
     );
-  const page = keptWhole(
-    before,
-    await write({ ...input, edit: false }, onText),
-    input.prompt,
-  );
-  return { ...page, usage: addUsage(spent.usage, page.usage) };
+  try {
+    const page = keptWhole(
+      before,
+      await write({ ...input, edit: false }, onText),
+      input.prompt,
+    );
+    return { ...page, usage: addUsage(spent.usage, page.usage) };
+  } catch (e) {
+    throw over(e);
+  }
 }
 
 /** An app edit's `page` read over as an agent reads its diff (appFindings):
@@ -1106,8 +1117,11 @@ export function keepsFile(before, after, prompt = '') {
 function keptWhole(before, page, prompt) {
   const after = page?.html ?? page?.text;
   if (after != null && !keepsFile(before, after, prompt))
-    throw safe(
-      'The agent’s reply would have taken most of the file away, so nothing was changed. Try again, or ask for less at once.',
+    throw used(
+      safe(
+        'The agent’s reply would have taken most of the file away, so nothing was changed. Try again, or ask for less at once.',
+      ),
+      page.usage,
     );
   return page;
 }
@@ -1721,6 +1735,8 @@ export const addressText = (all) => {
   return [images, played].filter(Boolean).join('\n\n');
 };
 const safe = (message) => Object.assign(new Error(message), { safe: true });
+/** Failure `e` with the `usage` its reply cost all the same. */
+const used = (e, usage) => Object.assign(e, { usage });
 
 /** Saves a page's text as it streams, at most every `every` ms, for the
     studio's live preview. Best effort: a run never fails over its draft.
@@ -1988,9 +2004,6 @@ export async function claudeHtml(input, onText) {
     })
     .on('text', (delta) => onText?.((written += delta)))
     .finalMessage();
-  if (message.stop_reason === 'refusal')
-    throw safe('Claude declined this request.');
-  if (message.stop_reason === 'max_tokens') throw tooLong(input);
   const u = message.usage || {};
   // An hour's cache entry costs more to write than five minutes'.
   const long = u.cache_creation?.ephemeral_1h_input_tokens || 0;
@@ -2002,6 +2015,9 @@ export async function claudeHtml(input, onText) {
     output: u.output_tokens || 0,
     thinking: u.output_tokens_details?.thinking_tokens,
   });
+  if (message.stop_reason === 'refusal')
+    throw used(safe('Claude declined this request.'), usage);
+  if (message.stop_reason === 'max_tokens') throw used(tooLong(input), usage);
   // It read the page its conversation began from (the client keeps it
   // for the next message).
   if (input.base && turnOf(input) === input.base) usage.page_base = 1;
@@ -2013,7 +2029,7 @@ export async function claudeHtml(input, onText) {
     input,
     usage,
   );
-  if (!file) throw safe(noFile(input.format));
+  if (!file) throw used(safe(noFile(input.format)), usage);
   return withUsage(file, usage);
 }
 /** A reply's file, or null; edits that don't apply throw with the reply's
@@ -2117,9 +2133,6 @@ export async function geminiHtml(input, onText) {
     if (c?.finishReason) finish = c.finishReason;
     if (chunk.usageMetadata) meta = chunk.usageMetadata;
   }
-  if (blocked || GEMINI_BLOCKED.includes(finish))
-    throw safe('Gemini declined this request.');
-  if (finish === 'MAX_TOKENS') throw tooLong(input);
   const cached = meta.cachedContentTokenCount || 0;
   const usage = tokenUsage(input.model, {
     input: Math.max(0, (meta.promptTokenCount || 0) - cached),
@@ -2127,8 +2140,11 @@ export async function geminiHtml(input, onText) {
     output: (meta.candidatesTokenCount || 0) + (meta.thoughtsTokenCount || 0),
     thinking: meta.thoughtsTokenCount,
   });
+  if (blocked || GEMINI_BLOCKED.includes(finish))
+    throw used(safe('Gemini declined this request.'), usage);
+  if (finish === 'MAX_TOKENS') throw used(tooLong(input), usage);
   const file = pageOf(written, input, usage);
-  if (!file) throw safe(noFile(input.format));
+  if (!file) throw used(safe(noFile(input.format)), usage);
   return withUsage(file, usage);
 }
 /** The request for a page as a chat completion (chatHtml): the same system
@@ -2222,17 +2238,17 @@ export async function chatHtml(input, onText) {
     if (c?.finish_reason) finish = c.finish_reason;
     if (chunk.usage) usage = chunk.usage;
   }
+  const cost = usage ? chatUsage(input.model, usage) : null;
   if (finish === 'content_filter' || finish === 'sensitive')
-    throw safe(`${name} declined this request.`);
-  if (finish === 'length') throw tooLong(input);
+    throw used(safe(`${name} declined this request.`), cost);
+  if (finish === 'length') throw used(tooLong(input), cost);
   // A stream that ends without finishing hasn't sent the whole page.
   if (!finish) throw new Error('The page stopped before it was finished.');
-  const used = usage ? chatUsage(input.model, usage) : null;
   // In case the thinking came back inline after all.
   const reply = written.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, '');
-  const file = pageOf(reply, input, used);
-  if (!file) throw safe(noFile(input.format));
-  return withUsage(file, used);
+  const file = pageOf(reply, input, cost);
+  if (!file) throw used(safe(noFile(input.format)), cost);
+  return withUsage(file, cost);
 }
 function chatError(e, kind) {
   if (e.safe) return e.message;
@@ -2426,7 +2442,9 @@ export async function runBackgroundJob(
     provider_request_id: (kind === 'tripo' ? 'plan:' : kind + ':') + jobId,
   });
   let dispatched = false,
-    outputReceived = false;
+    outputReceived = false,
+    // What the files it was sent cost, once they're here.
+    received = null;
   try {
     const rows = refs.length
       ? take(
@@ -2753,6 +2771,7 @@ export async function runBackgroundJob(
         fresh: !(input.codes || []).some((c) => c.mime === POST_MIME),
       });
     outputReceived = true;
+    received = usage;
     const now = take(
       await admin
         .from('generation_jobs')
@@ -2817,8 +2836,15 @@ export async function runBackgroundJob(
       !blocked &&
       !e.safe &&
       !(e.status && e.status < 500);
-    await updateJob(admin, jobId, {
+    // What it cost all the same: an answer with no page to show, or a file
+    // that was made and couldn't be saved.
+    const cost = outputReceived ? received : e.usage;
+    const spent = outputReceived
+      ? (costCents(kind, cost) ?? null)
+      : costCents(kind, cost) || 0;
+    const ended = {
       status: blocked ? 'nsfw' : unknown ? 'unknown' : 'failed',
+      ...(cost ? { usage: settledUsage(job?.usage, cost) } : {}),
       error: unknown
         ? 'This run couldn’t be confirmed, so its provider may still bill it. Check your account there before trying again.'
         : e.code === 'missing_key'
@@ -2854,7 +2880,8 @@ export async function runBackgroundJob(
                                     ? `Tripo had a problem (${e.status}). Try again.`
                                     : `This model couldn’t be started: ${String(e.message || 'unknown error').slice(0, 160)}`
                               : openaiError(e, job.medium),
-    });
+    };
+    await updateJob(admin, jobId, ended, { spent });
   } finally {
     await draft?.end().catch(() => {});
   }
@@ -3047,7 +3074,18 @@ export const openaiPoll = (id) =>
   openai(`responses/${encodeURIComponent(id)}`, 'GET', undefined, 10000);
 export const openaiCancel = (id) =>
   openai(`responses/${encodeURIComponent(id)}/cancel`, 'POST');
-/** A background response in the studio's job vocabulary. */
+/** What background response `r` used, priced. OpenAI counts cached tokens
+    within input_tokens. */
+const responseUsage = ({ model, usage: u }) =>
+  tokenUsage(model?.replace(/-\d{4}-\d{2}-\d{2}$/, ''), {
+    input:
+      (u?.input_tokens || 0) - (u?.input_tokens_details?.cached_tokens || 0),
+    cached: u?.input_tokens_details?.cached_tokens || 0,
+    output: u?.output_tokens || 0,
+    thinking: u?.output_tokens_details?.reasoning_tokens,
+  });
+/** A background response in the studio's job vocabulary; one that ended
+    without a page says what it used all the same. */
 export function openaiState(r) {
   switch (r.status) {
     case 'completed': {
@@ -3060,26 +3098,21 @@ export function openaiState(r) {
           .join(''),
         r.metadata?.format,
       );
-      const u = r.usage || {};
       return file
         ? {
             status: 'completed',
             files: [outputFile(file)],
-            // OpenAI counts cached tokens within input_tokens. With the
-            // effort it ran at, for its details.
+            // With the effort it ran at, for its details.
             usage: {
-              ...tokenUsage(r.model?.replace(/-\d{4}-\d{2}-\d{2}$/, ''), {
-                input:
-                  (u.input_tokens || 0) -
-                  (u.input_tokens_details?.cached_tokens || 0),
-                cached: u.input_tokens_details?.cached_tokens || 0,
-                output: u.output_tokens || 0,
-                thinking: u.output_tokens_details?.reasoning_tokens,
-              }),
+              ...responseUsage(r),
               ...(r.reasoning?.effort ? { effort: r.reasoning.effort } : {}),
             },
           }
-        : { status: 'failed', error: noFile(r.metadata?.format) };
+        : {
+            status: 'failed',
+            error: noFile(r.metadata?.format),
+            usage: responseUsage(r),
+          };
     }
     case 'queued':
     case 'in_progress':
@@ -3087,17 +3120,7 @@ export function openaiState(r) {
     case 'cancelled':
       return {
         status: 'canceled',
-        ...(r.usage
-          ? {
-              usage: tokenUsage(r.model?.replace(/-\d{4}-\d{2}-\d{2}$/, ''), {
-                input:
-                  (r.usage.input_tokens || 0) -
-                  (r.usage.input_tokens_details?.cached_tokens || 0),
-                cached: r.usage.input_tokens_details?.cached_tokens || 0,
-                output: r.usage.output_tokens || 0,
-              }),
-            }
-          : {}),
+        ...(r.usage ? { usage: responseUsage(r) } : {}),
       };
     case 'incomplete':
       return {
@@ -3106,6 +3129,7 @@ export function openaiState(r) {
           r.incomplete_details?.reason === 'max_output_tokens'
             ? 'The page was too long to finish. Ask for a smaller page.'
             : 'OpenAI stopped before the page was finished.',
+        ...(r.usage ? { usage: responseUsage(r) } : {}),
       };
     case 'failed':
       return {
@@ -3115,6 +3139,7 @@ export function openaiState(r) {
           (typeof r.error?.message === 'string'
             ? `: ${r.error.message.slice(0, 160)}`
             : '.'),
+        ...(r.usage ? { usage: responseUsage(r) } : {}),
       };
   }
   return { status: null };

@@ -1,3 +1,4 @@
+import { showUrl } from '../svg.js';
 import {
   useCallback,
   useEffect,
@@ -947,7 +948,7 @@ export default function DeckEditor({ asset, doc, bridge }) {
     }
     const srcs = added.map((a, i) => {
       const src = `facet:asset/${a.id}`;
-      setFresh((m) => new Map(m).set(src, URL.createObjectURL(list[i])));
+      showUrl(list[i]).then((url) => setFresh((m) => new Map(m).set(src, url)));
       return src;
     });
     if (!srcs.length) return;
@@ -1015,10 +1016,10 @@ export default function DeckEditor({ asset, doc, bridge }) {
   const uploadPicked = bridge?.upload
     ? async (file) => {
         const [a] = (await bridge.upload([file])) || [];
-        if (a?.id)
-          setFresh((m) =>
-            new Map(m).set(`facet:asset/${a.id}`, URL.createObjectURL(file)),
-          );
+        if (a?.id) {
+          const url = await showUrl(file);
+          setFresh((m) => new Map(m).set(`facet:asset/${a.id}`, url));
+        }
         return a;
       }
     : null;

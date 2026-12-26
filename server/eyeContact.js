@@ -16,6 +16,8 @@ import { hasKey, keyFor, missingKey } from './keys.js';
 import { take, uuid, updateJob, settleCredits, insertAsset } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { ASSET_COLUMNS, withLengths } from './canvasRead.js';
+import { lengthOfBytes, withRealLengths } from './realLength.js';
+import { covered, tooLong, untold } from './runLength.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
 import { endFailed } from './failedRuns.js';
 import {
@@ -191,14 +193,17 @@ export async function readable(video) {
 export async function eyePlan(admin, ws, fileId) {
   if (!uuid(fileId))
     throw fail('Only a video from your library can have eye contact.');
-  const [a] = await withLengths(
+  const [a] = await withRealLengths(
     admin,
-    take(
-      await admin
-        .from('assets')
-        .select(ASSET_COLUMNS)
-        .eq('id', fileId)
-        .eq('workspace_id', ws),
+    await withLengths(
+      admin,
+      take(
+        await admin
+          .from('assets')
+          .select(ASSET_COLUMNS)
+          .eq('id', fileId)
+          .eq('workspace_id', ws),
+      ),
     ),
   );
   const plan = planOfVideo(a);
@@ -353,7 +358,7 @@ export async function runEyeContact(
       })
       .eq('id', job)
       .eq('status', 'queued')
-      .select('id,workspace_id,project_id,created_by,prompt,model')
+      .select('id,workspace_id,project_id,created_by,prompt,model,credits')
       .maybeSingle(),
   );
   if (!claimed) return;
@@ -375,8 +380,11 @@ export async function runEyeContact(
     const got = await admin.storage.from('library').download(a.storage_path);
     if (got.error) throw new Error('The video couldn’t be read.');
     let video = Buffer.from(await got.data.arrayBuffer());
-    const { seconds: read } = await readable(video);
-    const seconds = a.duration_ms > 0 ? a.duration_ms / 1000 : read;
+    await readable(video);
+    // NVIDIA bills by the second, so what's sent is measured first.
+    const seconds = (await lengthOfBytes(video))?.seconds;
+    if (!seconds) throw untold();
+    if (!covered(claimed.credits, eyeCredits, seconds)) throw tooLong();
     const config = {
       detect_closure: 1,
       output_video_encoding: {

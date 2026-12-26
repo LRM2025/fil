@@ -19,6 +19,8 @@ import { take, uuid, updateJob, settleCredits, insertAsset } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
 import { endFailed } from './failedRuns.js';
+import { realMs } from './realLength.js';
+import { covered, secondsFor, tooLong } from './runLength.js';
 import { readVideo, askOpus } from './videoClips.js';
 import { putWords } from './captions.js';
 import { spoken } from '../src/backend/videoClips.js';
@@ -33,6 +35,26 @@ const AT_ONCE = 4,
 const ELEVEN = 'https://api.elevenlabs.io/';
 // How often a dub's asked after while it's made.
 const DUB_EVERY = 8000;
+
+/** Where library video `id` is stored. */
+const placeOf = async (admin, id) =>
+  take(
+    await admin
+      .from('assets')
+      .select('storage_path')
+      .eq('id', id)
+      .maybeSingle(),
+  )?.storage_path || '';
+/** How long library video `id` really runs, in seconds. */
+async function realSecs(admin, id) {
+  const path = await placeOf(admin, id);
+  const ms = await realMs(admin, { storage_path: path }, { sound: true });
+  if (!ms)
+    throw fail(
+      'This video’s length can’t be checked, so a voice for it can’t be priced. Its captions can still be translated.',
+    );
+  return ms / 1000;
+}
 
 /** The studio's 'videoTranslate' action for editors of the canvas: quote
     (what translating video node `node` into `lang`, with its `voice` or
@@ -85,7 +107,11 @@ export async function videoTranslateRequest(
     body.node,
     'Translate',
   );
-  const secs = Math.round((reading.secs || 0) * 1000) / 1000;
+  // A voice is priced by the second: by what the video really runs.
+  const secs = Math.max(
+    Math.round((reading.secs || 0) * 1000) / 1000,
+    voice ? await realSecs(admin, asset.id) : 0,
+  );
   if (voice && secs > T.VOICE_MOST)
     throw fail(
       `A voice is made for videos up to ${T.VOICE_MOST / 60} minutes; captions work on any length.`,
@@ -344,7 +370,7 @@ export async function runVideoTranslate(
       })
       .eq('id', job)
       .eq('status', 'queued')
-      .select('id,created_by')
+      .select('id,created_by,credits')
       .maybeSingle(),
   );
   if (!claimed) return;
@@ -376,21 +402,29 @@ export async function runVideoTranslate(
             .maybeSingle(),
         )
       : null;
-    dubbing = voice
-      ? dub(
+    // It's billed by the second, so the video is read to its end first.
+    const voiced = async (path) => {
+      const secs = await secondsFor(admin, path);
+      const words = spoken(reading.words).length;
+      const cents = (s) => T.translateCredits(words, { secs: s, voice });
+      if (!covered(claimed.credits, cents, secs)) throw tooLong();
+      try {
+        const got = await dub(
           admin,
-          { path: file?.storage_path, name: asset.name, lang },
+          { path, name: asset.name, lang },
           { signal: stop.signal },
-        ).then(
-          (got) => {
-            dubUsd = T.voiceUsd(got.secs || reading.secs);
-            return { got };
-          },
-          (e) => {
-            if (e?.taken) dubUsd = T.voiceUsd(reading.secs);
-            return { err: String(e?.message || 'ElevenLabs couldn’t dub it.') };
-          },
-        )
+        );
+        dubUsd = T.voiceUsd(got.secs || secs);
+        return { got };
+      } catch (e) {
+        if (e?.taken) dubUsd = T.voiceUsd(secs);
+        throw e;
+      }
+    };
+    dubbing = voice
+      ? voiced(file?.storage_path || '').catch((e) => ({
+          err: String(e?.message || 'ElevenLabs couldn’t dub it.'),
+        }))
       : null;
     const said = [];
     const title = reading.summary?.title || asset.name;

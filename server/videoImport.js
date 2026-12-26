@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { take, uuid, insertAsset } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { openLink, refusalFor, dispositionName } from './fetchLink.js';
-import { sniffRange } from './mediaFiles.js';
+import { lengthIn } from './realLength.js';
 import { previewOf } from './linkPreview.js';
 import {
   videoLink,
@@ -309,10 +309,11 @@ export async function videoImportRequest(
       : /webm/i.test(facts.type + ' ' + name)
         ? 'video/webm'
         : 'video/mp4';
+    // (What the page says only when the file doesn't, to show it: a price
+    // never goes by that, realLength.js withRealLengths.)
     const duration =
-      seconds > 0 && seconds <= 86400
-        ? Math.round(seconds * 1000)
-        : await lengthOf(admin, path, facts.size, get).catch(() => null);
+      (await lengthOf(admin, path, facts.size, get).catch(() => null)) ||
+      (seconds > 0 && seconds <= 86400 ? Math.round(seconds * 1000) : null);
     const added = await insertAsset(
       admin,
       {
@@ -460,8 +461,9 @@ const service = () => ({
 const storageUrl = () =>
   `${String(process.env.SUPABASE_URL).replace(/\/$/, '')}/storage/v1`;
 
-/** How long stored video `path` (`size` bytes) runs, in ms, from its own
-    index; null when it doesn't say. */
+/** How long stored video `path` (`size` bytes) runs, in ms, by what it holds
+    (realLength.js: reading a video is priced by it); null when it can't be
+    told. */
 export async function lengthOf(admin, path, size, get) {
   const { data } = await admin.storage
     .from('library')
@@ -475,8 +477,10 @@ export async function lengthOf(admin, path, size, get) {
     if (!res.ok) throw new Error('Storage didn’t answer.');
     return Buffer.from(await res.arrayBuffer());
   };
-  const info = await sniffRange(read, size).catch(() => null);
-  return info?.duration ? Math.round(info.duration * 1000) : null;
+  const got = await lengthIn({ read, total: size }, { sound: true }).catch(
+    () => null,
+  );
+  return got?.seconds ? Math.round(got.seconds * 1000) : null;
 }
 
 /** A background run bringing in import node `item`'s video (see the top). */

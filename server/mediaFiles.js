@@ -190,10 +190,14 @@ function wav(b, total) {
 
 /* ---------- ID3, MP3 and AAC ---------- */
 
-/** Where audio starts after any ID3v2 tags. */
-function afterId3(b) {
+/** Where audio starts after any ID3v2 tags. Only the tags there are
+    (versions 2 to 4, their size in 7-bit bytes): players look past one of
+    no known version for the sound in it, so it's never skipped as a tag. */
+export function afterId3(b) {
   let p = 0;
   while (ascii(b, p, 3) === 'ID3' && p + 10 <= b.length) {
+    if (b[p + 3] < 2 || b[p + 3] > 4 || b[p + 4] === 0xff) break;
+    if ((b[p + 6] | b[p + 7] | b[p + 8] | b[p + 9]) & 0x80) break;
     const size =
       ((b[p + 6] & 0x7f) << 21) |
       ((b[p + 7] & 0x7f) << 14) |
@@ -214,7 +218,7 @@ KBPS['2-3'] = KBPS['2-2'];
 const MPEG_RATES = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000] };
 MPEG_RATES[0] = [11025, 12000, 8000];
 /** An MPEG audio frame header at `p`, or null. */
-function frameAt(b, p) {
+export function frameAt(b, p) {
   if (p + 4 > b.length || b[p] !== 0xff || (b[p + 1] & 0xe0) !== 0xe0)
     return null;
   const version = (b[p + 1] >> 3) & 3, // 3: MPEG-1, 2: MPEG-2, 0: MPEG-2.5
@@ -302,7 +306,7 @@ function mpegLength(b, p, f, total) {
   const end = total > b.length ? total : b.length - tail(b);
   return ((end - p) * 8) / (f.kbps * 1000);
 }
-const ADTS_RATES = [
+export const ADTS_RATES = [
   96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025,
   8000, 7350,
 ];
@@ -405,7 +409,7 @@ function ogg(b) {
 /* ---------- MP4, M4A and MOV ---------- */
 
 /** The boxes in b[from, to): type, where its body starts and ends. */
-function boxes(b, from, to) {
+export function boxes(b, from, to) {
   const out = [];
   for (let p = from; p + 8 <= to; ) {
     let size = b.readUInt32BE(p),
@@ -458,7 +462,7 @@ function isoMedia(b) {
 /* ---------- WebM ---------- */
 
 /** An EBML element ID at `p`: its value with the marker, and length. */
-function ebmlId(b, p) {
+export function ebmlId(b, p) {
   const first = b[p];
   const n =
     first >= 0x80
@@ -476,7 +480,7 @@ function ebmlId(b, p) {
   return { v, n };
 }
 /** An EBML size at `p`: its value (Infinity when unknown), and length. */
-function ebmlSize(b, p) {
+export function ebmlSize(b, p) {
   const first = b[p];
   let n = 1;
   while (n <= 8 && !(first & (0x80 >> (n - 1)))) n++;
@@ -548,7 +552,7 @@ const END_READS = [1, 4, 16].map((mb) => mb * 1024 * 1024);
 /** How long recorded video `format` (`total` bytes, `head` its start, `read`
     as sniffRange's) runs, in seconds, from its last fragment or cluster;
     null when none is found. */
-async function recordedLength(read, total, head, format) {
+export async function recordedLength(read, total, head, format) {
   const iso = format === 'mp4' || format === 'mov';
   if (!iso && format !== 'webm') return null;
   const tracks = iso ? isoTracks(head) : null;

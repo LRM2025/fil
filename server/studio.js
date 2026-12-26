@@ -96,8 +96,7 @@ import {
   finalReady,
   TASK_ID,
 } from './models.js';
-import { storedRanges, withLengths } from './canvasRead.js';
-import { sniffRange } from './mediaFiles.js';
+import { countLength, measured } from './realLength.js';
 import {
   tripo,
   tripoState,
@@ -4532,13 +4531,19 @@ export async function generation(
       ? await remoteDims(refs.images[0])
       : null;
   // A talking photo saying a wired sound holds for the sound's length, read
-  // here (measured from the file when the library hasn't kept one) rather
-  // than taken from the request.
+  // here from the file itself (realLength.js) rather than taken from the
+  // request or its library row.
   const sound =
     chosen.avatar && refs.audios?.length
       ? seen.find((r) => r.kind === 'audio')
       : null;
-  if (sound && !accepted) await withLengths(admin, [sound]).catch(() => null);
+  if (sound && !accepted) {
+    const why = await countLength(admin, sound).then(
+      () => null,
+      (e) => e,
+    );
+    if (why) return json({ error: why.message }, why.status || 502);
+  }
   const reserve = {
     job_id: body.id,
     w: body.workspaceId,
@@ -4710,17 +4715,18 @@ export async function keptRun(admin, model, body, rows) {
   if (!['kling-4.0', 'muse-video-2.0'].includes(model?.id)) return null;
   const { res, dur } = settingsFor(model, body);
   const videos = rows.filter((r) => r.kind === 'video');
-  const measured = Promise.all(
+  const lengths = Promise.all(
     videos.map(async (r) => {
       try {
-        const s = await storedRanges(admin, r.storage_path);
-        const m = s?.total && (await sniffRange(s.read, s.total));
+        const m = await measured(admin, r.storage_path);
         if (
           model.id === 'muse-video-2.0' &&
           !['mp4', 'mov'].includes(m?.format)
         )
           return null;
-        return m?.duration > 0 ? Math.round(m.duration * 1000) / 1000 : null;
+        return m?.seconds > 0 && !m.more
+          ? Math.round(m.seconds * 1000) / 1000
+          : null;
       } catch {
         return null;
       }
@@ -4728,7 +4734,7 @@ export async function keptRun(admin, model, body, rows) {
   );
   let timer;
   const refs = await Promise.race([
-    measured,
+    lengths,
     new Promise((done) => {
       timer = setTimeout(() => done(videos.map(() => null)), KEEP_WAIT);
     }),

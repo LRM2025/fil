@@ -19,6 +19,7 @@ import { accessIn, canEdit } from './canvasAccess.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
 import { endFailed } from './failedRuns.js';
 import { withClipsOf } from './videoEdits.js';
+import { storedFrames } from './realLength.js';
 import { clipOf, unpackEdit } from '../src/backend/video/edit.js';
 import {
   MATTE_ENDPOINT,
@@ -438,7 +439,7 @@ export async function runMatte(
 /* The studio's requests (`action: 'matte'`). */
 /** Answers the studio's finer edges request `body` for `user`: `op`
     quote or start (clip `clip` of video edit `nodeId`; start with the
-    stretch uploaded as `upload`, `frames` frames), status (run `job`) or
+    stretch uploaded as `upload`), status (run `job`) or
     link (mask `file` of library video `asset`, which video edit `nodeId`
     plays, for anyone on the canvas). */
 export async function matteRequest(admin, scoped, user, body, { startCode }) {
@@ -524,14 +525,29 @@ export async function matteRequest(admin, scoped, user, body, { startCode }) {
       { extra: summary },
     );
   if (!uuid(body.upload)) throw fail('Invalid finer edges request.');
-  const frames = Math.round(Number(body.frames));
-  if (!(frames > 0)) throw fail('Invalid finer edges request.');
   const size = await sourceSize(admin, ws, plan.file.id, body.upload);
   if (!size)
     throw fail('The stretch to cut out didn’t arrive. Try again.', 409);
   if (size > SOURCE_MAX) {
     await dropSource(admin, ws, plan.file.id, body.upload);
     throw fail('The stretch to cut out is too large.');
+  }
+  // VEED charges for the frames it's sent, so they're counted in the file:
+  // no more than the stretch priced has (and half a second).
+  let frames;
+  try {
+    frames = await storedFrames(
+      admin,
+      matteSource(ws, plan.file.id, body.upload),
+    );
+  } catch {
+    throw fail('The stretch to cut out couldn’t be read. Try again.', 502);
+  }
+  if (!frames || frames > matteFrames(plan.seconds) + matteFrames(0.5)) {
+    await dropSource(admin, ws, plan.file.id, body.upload);
+    throw fail(
+      'The stretch to cut out isn’t the one that was priced. Try again.',
+    );
   }
   const { job, again } = await startMatte(admin, {
     user,

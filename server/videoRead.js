@@ -8,6 +8,7 @@ import { take, uuid, updateJob, settleCredits } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
 import { endFailed, paidFor } from './failedRuns.js';
+import { covered, secondsFor, tooLong } from './runLength.js';
 import { tokenUsd } from './models.js';
 import {
   patchImport as patchNode,
@@ -86,17 +87,19 @@ async function videoNode(admin, ws, canvasId, id) {
     throw fail('Only videos can be read.', 400);
   return { row, asset };
 }
-/** How long `asset` runs, in seconds (from its row, else its own index or,
-    a recording's, its end: then kept on its row, for the reading, the
-    canvas and video edits). */
+/** How long `asset` runs, in seconds: by what it holds, or its row where
+    they agree or it can't be told. Kept on its row when it has none, for the
+    canvas and video edits. */
 async function secondsOf(admin, asset, get) {
-  if (asset.duration_ms > 0) return asset.duration_ms / 1000;
   const ms = await lengthOf(
     admin,
     asset.storage_path,
     asset.size_bytes,
     get,
   ).catch(() => null);
+  const said = asset.duration_ms;
+  if (said > 0 && (!ms || Math.abs(said - ms) <= 500 + ms * 0.02))
+    return said / 1000;
   if (!ms)
     throw fail(
       'This video’s length couldn’t be read, so it can’t be priced.',
@@ -815,7 +818,7 @@ export async function runVideoRead(
       .update({ status: 'in_progress', updated_at: new Date().toISOString() })
       .eq('id', job)
       .eq('status', 'queued')
-      .select('id')
+      .select('id,credits')
       .maybeSingle(),
   );
   if (!claimed) return;
@@ -889,15 +892,10 @@ export async function runVideoRead(
         .maybeSingle(),
     );
     if (!asset) throw new Error('The video is gone from the library.');
-    const secs =
-      asset.duration_ms > 0
-        ? asset.duration_ms / 1000
-        : ((await lengthOf(
-            admin,
-            asset.storage_path,
-            asset.size_bytes,
-            get,
-          ).catch(() => null)) || 0) / 1000;
+    // Heard and watched by the second, so it's read to its end first (once:
+    // a later part goes by what the first found).
+    const secs = (work.secs ||= await secondsFor(admin, asset.storage_path));
+    if (!covered(claimed.credits, R.readCredits, secs)) throw tooLong();
     await tell({ status: 'reading', step: 'words' });
     // Listening and watching at once; a picture that can't be watched
     // still leaves what's said.

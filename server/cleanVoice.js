@@ -31,6 +31,8 @@ import { createHash } from 'node:crypto';
 import { take, uuid, updateJob, settleCredits, insertAsset } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { ASSET_COLUMNS, withLengths } from './canvasRead.js';
+import { withRealLengths } from './realLength.js';
+import { covered, secondsFor, tooLong } from './runLength.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
 import { endFailed } from './failedRuns.js';
 import { sniffMedia } from './mediaFiles.js';
@@ -98,22 +100,29 @@ async function nodeOf(admin, ws, canvasId, nodeId) {
 export const optsFor = (c, o) =>
   recOf(c) === 'mic' ? cleanOpts(o) : clipOpts(o);
 
+// Library file `id`'s row, with the length it really runs: what it's priced by.
+const fileRows = async (admin, ws, id) =>
+  withRealLengths(
+    admin,
+    await withLengths(
+      admin,
+      take(
+        await admin
+          .from('assets')
+          .select(ASSET_COLUMNS)
+          .eq('id', id)
+          .eq('workspace_id', ws),
+      ),
+    ),
+  );
+
 /** What cleaning node `row` takes: the recording as it was (one cleaned
     before is cleaned again from it), its length, and the price. */
 export async function cleanPlan(admin, ws, row) {
   const of = recOf(row.content);
   const id = cleanFileOf(row.content);
   if (!uuid(id)) throw fail('Record something first, then clean it up.');
-  const [a] = await withLengths(
-    admin,
-    take(
-      await admin
-        .from('assets')
-        .select(ASSET_COLUMNS)
-        .eq('id', id)
-        .eq('workspace_id', ws),
-    ),
-  );
+  const [a] = await fileRows(admin, ws, id);
   if (!a || a.archived)
     throw fail('This recording isn’t in the library any more.', 404);
   if (a.kind !== (of === 'mic' ? 'audio' : 'video'))
@@ -154,16 +163,7 @@ export const fingerprintOf = (node, plan, opts, userId) =>
 export async function filePlan(admin, ws, fileId) {
   if (!uuid(fileId))
     throw fail('Only a sound or a video from your library can be cleaned up.');
-  const [a] = await withLengths(
-    admin,
-    take(
-      await admin
-        .from('assets')
-        .select(ASSET_COLUMNS)
-        .eq('id', fileId)
-        .eq('workspace_id', ws),
-    ),
-  );
+  const [a] = await fileRows(admin, ws, fileId);
   return planOfFile(a);
 }
 /** What cleaning library row `a` takes (filePlan's, its row read), or why
@@ -635,7 +635,7 @@ export async function runBackgroundClean(
       })
       .eq('id', job)
       .eq('status', 'queued')
-      .select('id,workspace_id,project_id,created_by,prompt,model')
+      .select('id,workspace_id,project_id,created_by,prompt,model,credits')
       .maybeSingle(),
   );
   if (!claimed) return;
@@ -654,7 +654,9 @@ export async function runBackgroundClean(
     );
     if (!a || a.archived)
       throw new Error('The recording isn’t in the library any more.');
-    const seconds = a.duration_ms > 0 ? a.duration_ms / 1000 : 0;
+    // Cleanvoice bills by the second, so the file is read to its end first.
+    const seconds = await secondsFor(admin, a.storage_path);
+    if (!covered(claimed.credits, cleanCredits, seconds)) throw tooLong();
     // A camera's take: its video, read first so one that can't carry the
     // clean voice costs nothing.
     const of = node

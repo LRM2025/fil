@@ -21,6 +21,7 @@
 import { money } from '../src/data/money.js';
 import { take, uuid } from './jobs.js';
 import { ASSET_COLUMNS, withLengths } from './canvasRead.js';
+import { withRealLengths } from './realLength.js';
 import { keepEdit, readQuiet, withClipsOf, writeQuiet } from './videoEdits.js';
 import { readTrack, writeTrack } from './captions.js';
 import {
@@ -119,7 +120,7 @@ export async function cameraState(admin, ws, edit, { eyes = true } = {}) {
       .eq('workspace_id', ws)
       .in('id', p),
   );
-  await withLengths(admin, rows);
+  await withRealLengths(admin, await withLengths(admin, rows));
   const row = new Map(rows.map((r) => [r.id, r]));
   // Eye contact: the runs that made these files, and those made of them.
   const eyeRuns = !eyes

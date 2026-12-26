@@ -19,6 +19,8 @@ import { createHash } from 'node:crypto';
 import { take, allItems, uuid, updateJob, settleCredits } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
 import { ASSET_COLUMNS, storedRanges, withLengths } from './canvasRead.js';
+import { withRealLengths } from './realLength.js';
+import { secondsFor, tooLong } from './runLength.js';
 import { sniffRange } from './mediaFiles.js';
 import { generationFingerprint, makeQuote, checkQuote } from './billing.js';
 import { endFailed } from './failedRuns.js';
@@ -270,10 +272,21 @@ export async function captionPlan(
       )
     : [];
   if (voices) sounds = await spokenIn(admin, ws, edit, sounds, rows, have);
+  // (A run measures each as it reads it.)
+  if (!any)
+    await withRealLengths(
+      admin,
+      rows.filter((r) => sounds.some((s) => s.asset === r.id)),
+    );
   const files = sounds
     .map((s) => {
       const r = rows.find((x) => x.id === s.asset);
       if (!r || r.archived || !['audio', 'video'].includes(r.kind)) return null;
+      // What the edit says of it is never what it's priced by.
+      if (!any && !(r.duration_ms > 0))
+        throw fail(
+          `The length of “${String(r.name || 'a file').slice(0, 80)}” can’t be checked, so it can’t be captioned. Save it as an MP4, MP3, WAV or M4A and use that one.`,
+        );
       const seconds = r.duration_ms > 0 ? r.duration_ms / 1000 : s.len || 0;
       const script = VOICES.has(r.model) ? C.spokenText(r.prompt) : '';
       return {
@@ -562,7 +575,7 @@ export async function runBackgroundCaptions(
       })
       .eq('id', job)
       .eq('status', 'queued')
-      .select('id')
+      .select('id,credits')
       .maybeSingle(),
   );
   if (!claimed) return;
@@ -578,11 +591,24 @@ export async function runBackgroundCaptions(
     const missed = [];
     // Voiceovers whose script couldn't be aligned, transcribed instead.
     const unmatched = [];
-    let read = 0;
+    let read = 0,
+      sent = 0,
+      stopped = '';
+    // Each file is read to its end before it's sent, and one that would
+    // bring the run past what it holds isn't.
+    const measure = async (f) => {
+      f.seconds = await secondsFor(admin, f.path);
+      const cents = C.captionUsd([f], svc) * 100;
+      // (A moment's difference let go.)
+      if (claimed.credits > 0 && (sent + cents) * 0.98 > claimed.credits)
+        throw tooLong();
+      sent += cents;
+    };
     for (let k = 0; k < todo.length; k += AT_ONCE)
       await Promise.all(
         todo.slice(k, k + AT_ONCE).map(async (f) => {
           try {
+            await measure(f);
             const w = await wordsOf(admin, f, svc);
             got.set(f.id, w);
             if (w.unmatched)
@@ -596,14 +622,17 @@ export async function runBackgroundCaptions(
           } catch (e) {
             console.warn('Captions: a file couldn’t be read', f.id, e?.message);
             missed.push(f.name || 'a file');
+            if (e?.priced)
+              stopped ||= `“${String(f.name || 'A file').slice(0, 80)}” wasn’t read. ${e.message}`;
           }
         }),
       );
     if (!got.size)
       throw new Error(
-        missed.length
-          ? `${C.CAPTION_SERVICES[svc].label} couldn’t read ${missed.join(', ')}.`
-          : 'Nothing in this video is heard.',
+        stopped ||
+          (missed.length
+            ? `${C.CAPTION_SERVICES[svc].label} couldn’t read ${missed.join(', ')}.`
+            : 'Nothing in this video is heard.'),
       );
     // Files heard with nothing said (music): kept with no words, so they
     // aren't new.

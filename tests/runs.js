@@ -195,23 +195,28 @@ export async function openRuns(keys) {
     });
     const auth = /fct_[\w-]{43}/.exec(made.text)[0];
     let n = 0;
+    const call = (tool, args) => ({
+      jsonrpc: '2.0',
+      id: ++n,
+      method: 'tools/call',
+      params: { name: tool, arguments: args },
+    });
+    const said = ({ result }) => ({
+      bad: !!result.isError,
+      text: result.content.map((c) => c.text || '').join('\n'),
+    });
     return {
-      async use(tool, args = {}) {
-        const { data } = await t.ask(
-          '/mcp',
-          {
-            jsonrpc: '2.0',
-            id: ++n,
-            method: 'tools/call',
-            params: { name: tool, arguments: args },
-          },
-          { auth },
-        );
-        return {
-          bad: !!data.result.isError,
-          text: data.result.content.map((c) => c.text || '').join('\n'),
-        };
-      },
+      use: async (tool, args = {}) =>
+        said((await t.ask('/mcp', call(tool, args), { auth })).data),
+      /** The answers to `calls` ([tool, args] each), sent as one batch. */
+      batch: async (calls) =>
+        (
+          await t.ask(
+            '/mcp',
+            calls.map((c) => call(...c)),
+            { auth },
+          )
+        ).data.map(said),
       spent: () => spentOf(name),
     };
   }

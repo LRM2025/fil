@@ -113,7 +113,7 @@ import { ToolError, toolResult, safeMessage } from './mcpProtocol.js';
 import { agentSkills } from './workspaceSkills.js';
 import { readsFor } from './agentReads.js';
 import { sourceWords } from '../src/data/workspaceSkills.js';
-import { spentToday, logCall } from './agentKeys.js';
+import { spentToday, logCall, holdCap, heldRan } from './agentKeys.js';
 import { seal, unseal, originOf } from './mcpAuth.js';
 import {
   sniffMedia,
@@ -1907,13 +1907,12 @@ async function captionRun(ctx, canvas, n, edit, only, a, service, hide) {
     return {
       line: `Captions for ${what}${svc !== 'scribe' ? `, transcribed by ${CAPTION_SERVICES[svc].label}` : ''} cost ${money(plan.credits)}: nothing made. Call edit_video again with {"op":"captions","generate":${only === 'new' ? '"new"' : 'true'}${svc !== 'scribe' ? `,"service":"${svc}"` : ''}} and max_cents ${plan.credits} once the user agrees.`,
     };
-  if (ctx.key?.daily_credits) {
-    const spent = await spentToday(ctx.admin, ctx.key.id);
-    if (spent + plan.credits > ctx.key.daily_credits)
-      throw new ToolError(
-        `This key may spend ${money(ctx.key.daily_credits)} a day and ${money(spent)} is used, so captions at ${money(plan.credits)} would go over.`,
-      );
-  }
+  const hold = await underCap(
+    ctx,
+    plan.credits,
+    'edit_video',
+    `captions at ${money(plan.credits)}`,
+  );
   const { job, again } = await startCaptions(ctx.admin, {
     user: ctx.user,
     ws: canvas.workspace_id,
@@ -1926,6 +1925,7 @@ async function captionRun(ctx, canvas, n, edit, only, a, service, hide) {
     startCode: ctx.startCode,
     hide,
   });
+  if (!again) heldRan(hold, job);
   return { job, again, credits: plan.credits, sounds: plan.files.length };
 }
 
@@ -1959,13 +1959,12 @@ async function cleanRun(ctx, canvas, n, a) {
     return {
       line: `Cleaning “${n.name}”’s voice (${Math.round(plan.seconds)} s: ${cleanedWords(opts)}) costs ${money(plan.credits)}: nothing ran. Call update_node again with clean_now true and max_cents ${plan.credits} once the user agrees.`,
     };
-  if (ctx.key?.daily_credits) {
-    const spent = await spentToday(ctx.admin, ctx.key.id);
-    if (spent + plan.credits > ctx.key.daily_credits)
-      throw new ToolError(
-        `This key may spend ${money(ctx.key.daily_credits)} a day and ${money(spent)} is used, so cleaning at ${money(plan.credits)} would go over.`,
-      );
-  }
+  const hold = await underCap(
+    ctx,
+    plan.credits,
+    'update_node',
+    `cleaning at ${money(plan.credits)}`,
+  );
   const { job, again } = await startClean(ctx.admin, {
     user: ctx.user,
     ws: canvas.workspace_id,
@@ -1977,6 +1976,7 @@ async function cleanRun(ctx, canvas, n, a) {
     fingerprint: cleanFingerprint(row.id, plan, opts, ctx.user.id),
     startCode: ctx.startCode,
   });
+  if (!again) heldRan(hold, job);
   return {
     job,
     again,
@@ -2250,6 +2250,19 @@ async function noted(ctx, canvas, g, line, entry = {}) {
 
 /* ---------- running ---------- */
 
+/** Refused when a run of up to `cents` would take the caller's key past what
+    it may spend a day; else held for it (agentKeys.js holdCap), so this goes
+    right before the run: the hold, for heldRan once it has started. `what`
+    it is, in the refusal. */
+async function underCap(ctx, cents, tool, what) {
+  const { spent, hold } = await holdCap(ctx.admin, ctx, cents, tool);
+  if (spent != null)
+    throw new ToolError(
+      `This key may spend ${money(ctx.key.daily_credits)} a day and ${money(spent)} is used, so ${what} would go over. Raise its daily limit under Agents in Fil, or wait.`,
+    );
+  return hold;
+}
+
 /** The studio API's answer to a quote or generate request, or its error. */
 async function studio(call) {
   let res;
@@ -2438,13 +2451,12 @@ async function runNode(ctx, canvas, g, lib, n, { maxCents, final = null }) {
   );
   const price = quote.maximum;
   if (price > maxCents) return { price, plan, ran: false };
-  if (ctx.key?.daily_credits) {
-    const spent = await spentToday(ctx.admin, ctx.key.id);
-    if (spent + price > ctx.key.daily_credits)
-      throw new ToolError(
-        `This key may spend ${money(ctx.key.daily_credits)} a day and ${money(spent)} is used, so a run of up to ${money(price)} would go over. Raise its daily limit under Agents in Fil, or wait.`,
-      );
-  }
+  const hold = await underCap(
+    ctx,
+    price,
+    'generate',
+    `a run of up to ${money(price)}`,
+  );
   const { job } = await studio(() =>
     generation(
       ctx.admin,
@@ -2454,6 +2466,7 @@ async function runNode(ctx, canvas, g, lib, n, { maxCents, final = null }) {
       { startCode: ctx.startCode },
     ),
   );
+  heldRan(hold, job.id);
   const followed =
     !n.c.arSet && body.ar && plan.references[0]?.kind === 'image'
       ? body.ar
@@ -4112,6 +4125,8 @@ const RUN = {
     if (cleaning?.job && !cleaning.again)
       await noted(ctx, canvas, g, `Cleaned “${n.name}”’s voice`, {
         tool: 'update_node',
+        credits: cleaning.credits,
+        jobId: cleaning.job,
       });
     return toolResult(
       [
@@ -7538,15 +7553,14 @@ const RUN = {
         ].join('\n'),
         data,
       );
-    if (ctx.key?.daily_credits) {
-      const spent = await spentToday(ctx.admin, ctx.key.id);
-      if (spent + credits > ctx.key.daily_credits)
-        throw new ToolError(
-          `This key may spend ${money(ctx.key.daily_credits)} a day and ${money(spent)} is used, so fixing these cameras at ${money(credits)} would go over.`,
-        );
-    }
     if (!ctx.startCode)
       throw new ToolError('Fixing cameras isn’t available here.');
+    const hold = await underCap(
+      ctx,
+      credits,
+      'fix_cameras',
+      `fixing these cameras at ${money(credits)}`,
+    );
     const id = crypto.randomUUID();
     const at = new Date().toISOString();
     const fix = {
@@ -7595,6 +7609,7 @@ const RUN = {
       );
     }
     // (What a key may spend in a day counts this.)
+    heldRan(hold);
     await noted(
       ctx,
       canvas,
@@ -7852,7 +7867,12 @@ const RUN = {
       canvas,
       g,
       `Changed video edit “${n.name}”: ${a.commands.map((c) => c.op).join(', ')} (${editLine(edit)})`,
-      { tool: 'edit_video' },
+      {
+        tool: 'edit_video',
+        ...(made?.job && !made.again
+          ? { credits: made.credits, jobId: made.job }
+          : {}),
+      },
     );
     // Files new to it, for the names.
     for (const f of files.values()) lib.assets.set(f.id, f);
@@ -8154,6 +8174,12 @@ const RUN = {
         );
       refs.push(x.id);
     }
+    const kept = await underCap(
+      ctx,
+      most,
+      'edit_model',
+      `an edit of up to ${money(most)}`,
+    );
     const asked = {
       id: crypto.randomUUID(),
       how: 'mcp',
@@ -8174,6 +8200,7 @@ const RUN = {
       ...c,
       agentRuns: withAgentRun(c, me, run),
     }));
+    heldRan(kept);
     await noted(
       ctx,
       canvas,
@@ -10227,69 +10254,68 @@ const LOOKS = {
 /** A look at a picture by Claude, a small call on the person's Anthropic
     key with no price asked first, as planning is, within the same daily
     allowance: what to run it with. An agent key's counts toward what it may
-    spend a day (`times`: how many are asked for at once). */
+    spend a day, its most held until it's done (`times`: how many pictures'
+    worth it asks for at once). */
 async function claimLook(ctx, canvas, action, times = 1) {
   const { most, tool, did } = LOOKS[action];
-  if (ctx.key?.daily_credits) {
-    const spent = await spentToday(ctx.admin, ctx.key.id);
-    if (spent + most * times > ctx.key.daily_credits)
-      throw new ToolError(
-        `This key may spend ${money(ctx.key.daily_credits)} a day and ${money(spent)} is used, so Claude looking at this picture, up to ${money(most * times)}, would go over.`,
-      );
-  }
-  take(
-    await ctx.admin.rpc('claim_generation_helper', {
-      u: ctx.user.id,
-      w: canvas.workspace_id,
-      action_name: action,
-    }),
+  const hold = await underCap(
+    ctx,
+    most * times,
+    tool,
+    `Claude looking at this picture, up to ${money(most * times)},`,
   );
-  return (look) =>
-    countHelp(
-      look,
-      (usd) =>
-        usd > 0 &&
-        logCall(ctx.admin, ctx, {
-          tool,
-          workspaceId: canvas.workspace_id,
-          canvasId: canvas.id,
-          credits: Math.ceil(usd * 100),
-          summary: did,
-        }),
+  for (let i = 0; i < times; i++)
+    take(
+      await ctx.admin.rpc('claim_generation_helper', {
+        u: ctx.user.id,
+        w: canvas.workspace_id,
+        action_name: action,
+      }),
     );
+  return (look) =>
+    countHelp(look, (usd) => {
+      if (!(usd > 0)) return;
+      heldRan(hold);
+      return logCall(ctx.admin, ctx, {
+        tool,
+        workspaceId: canvas.workspace_id,
+        canvasId: canvas.id,
+        credits: Math.ceil(usd * 100),
+        summary: did,
+      });
+    });
 }
 /** `areas` with each one's `find` turned into a box, by Claude looking at the
     picture. */
 async function foundAreas(ctx, canvas, areas, body) {
-  if (!areas.some((b) => b.find)) return areas;
+  const finds = areas.filter((b) => b.find);
+  if (!finds.length) return areas;
   if (!hasKey('anthropic'))
     throw new ToolError(
       missingKey('anthropic', 'Finding things in a picture').message,
     );
-  const times = areas.filter((b) => b.find).length;
-  return Promise.all(
-    areas.map(async (b) => {
-      if (!b.find) return b;
-      const look = await claimLook(ctx, canvas, 'pictureFind', times);
-      let box;
-      try {
-        ({ box } = await look(() =>
-          findInPicture({ image: body, what: b.find }),
-        ));
-      } catch (e) {
-        throw new ToolError(
-          e.status
-            ? e.message
-            : 'Claude couldn’t look at this picture. Try again.',
-        );
-      }
-      if (!box)
-        throw new ToolError(
-          `“${clip(b.find, 80)}” isn’t in the picture, as far as Claude can see. Give a box instead.`,
-        );
-      return { ...box, ...(b.prompt ? { prompt: b.prompt } : {}) };
-    }),
+  const look = await claimLook(ctx, canvas, 'pictureFind', finds.length);
+  // (All of them done, whatever one comes to: each is paid for.)
+  const found = await look(() =>
+    Promise.allSettled(
+      finds.map((b) => findInPicture({ image: body, what: b.find })),
+    ),
   );
+  return areas.map((b) => {
+    if (!b.find) return b;
+    const { value, reason } = found[finds.indexOf(b)];
+    if (reason)
+      throw new ToolError(
+        reason.status
+          ? reason.message
+          : 'Claude couldn’t look at this picture. Try again.',
+      );
+    if (!value.box)
+      throw new ToolError(
+        `“${clip(b.find, 80)}” isn’t in the picture, as far as Claude can see. Give a box instead.`,
+      );
+    return { ...value.box, ...(b.prompt ? { prompt: b.prompt } : {}) };
+  });
 }
 /** Adds an edit's node beside the picture, wired from it, and runs it (or
     prices it, at max_cents 0). */

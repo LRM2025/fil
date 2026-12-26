@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { take, uuid } from './jobs.js';
+import { allItems, take, uuid } from './jobs.js';
 
 /* Agent keys: what an MCP client sends as its Bearer token to act as the
    person who made it.
@@ -37,6 +37,8 @@ export async function listKeys(admin, userId) {
       .from('agent_calls')
       .select('key_id,client,tool,summary,credits,job_id,canvas_id,created_at')
       .eq('user_id', userId)
+      // (Without one, it's a run's hold while its call goes on.)
+      .not('summary', 'is', null)
       .order('created_at', { ascending: false })
       .limit(40),
   ]).then((r) => r.map(take));
@@ -197,23 +199,92 @@ export async function keyFor(admin, token) {
 
 /** What a key's runs in the last 24 hours cost, the most each may cost counted while it runs. */
 export async function spentToday(admin, keyId) {
-  const rows = take(
-    await admin
+  const since = new Date(Date.now() - 864e5).toISOString();
+  const rows = await allItems(() =>
+    admin
       .from('agent_calls')
       .select('credits,job_id')
       .eq('key_id', keyId)
       .gt('credits', 0)
-      .gt('created_at', new Date(Date.now() - 864e5).toISOString())
-      .limit(1000),
+      .gt('created_at', since),
   );
   const cost = await costs(admin, rows);
   return rows.reduce((n, r) => n + cost(r), 0);
 }
 
+// The last look at each key's limit: they go one after another.
+const looks = new Map();
+/** Room under key `ctx.key`'s daily limit for a run of up to `credits`:
+    `{ spent }`, what's used already, when there isn't; else `{ hold }`, the
+    run's most, noted as spent before the next run is looked at, so runs asked
+    for at once can't each find the same room. The note waits in ctx.holds for
+    the call's own line (logCall), or is settled when the call ends
+    (settleHolds). Neither when the key has no limit, or the run is free. */
+export async function holdCap(admin, ctx, credits, tool) {
+  const { key } = ctx;
+  if (!key?.daily_credits || !(credits > 0)) return {};
+  const before = looks.get(key.id);
+  const look = (async () => {
+    await before;
+    const spent = await spentToday(admin, key.id);
+    if (spent + credits > key.daily_credits) return { spent };
+    const row = take(
+      await admin
+        .from('agent_calls')
+        .insert({
+          key_id: key.id,
+          user_id: ctx.user.id,
+          client: ctx.client.slice(0, 60),
+          tool,
+          credits,
+        })
+        .select('id')
+        .single(),
+    );
+    const hold = { id: row.id, jobId: null, ran: false };
+    (ctx.holds ||= []).push(hold);
+    return { hold };
+  })();
+  const over = look.then(
+    () => {},
+    () => {},
+  );
+  looks.set(key.id, over);
+  try {
+    return await look;
+  } finally {
+    if (looks.get(key.id) === over) looks.delete(key.id);
+  }
+}
+
+/** The run `hold` is for has started, as job `jobId` when it has one: it
+    counts from here, whatever the call comes to. */
+export function heldRan(hold, jobId = null) {
+  if (hold) Object.assign(hold, { ran: true, jobId });
+}
+
+/** A call's holds once it's over: those whose run started and that no line
+    of its own took stay, with their job; the rest go. */
+export async function settleHolds(admin, ctx) {
+  for (const hold of ctx?.holds?.splice(0) || []) {
+    const rows = admin.from('agent_calls');
+    const { error } = await (
+      hold.ran ? rows.update({ job_id: hold.jobId }) : rows.delete()
+    ).eq('id', hold.id);
+    if (error) console.warn('Could not settle an agent call', error.message);
+  }
+}
+
 /** Records one tool call. Best effort: a call never fails for its log. */
 export async function logCall(admin, ctx, entry) {
   if (!ctx.key) return;
-  const { error } = await admin.from('agent_calls').insert({
+  // The line of a run whose cost was held (holdCap) is that note's.
+  const at = (ctx.holds || []).findIndex(
+    (h) => entry.credits && h.ran && h.jobId === (entry.jobId || null),
+  );
+  const hold = at < 0 ? null : ctx.holds.splice(at, 1)[0];
+  const rows = admin.from('agent_calls');
+  const row = {
     key_id: ctx.key.id,
     user_id: ctx.user.id,
     client: ctx.client.slice(0, 60),
@@ -223,6 +294,9 @@ export async function logCall(admin, ctx, entry) {
     job_id: entry.jobId || null,
     credits: entry.credits || 0,
     summary: entry.summary ? String(entry.summary).slice(0, 300) : null,
-  });
+  };
+  const { error } = hold
+    ? await rows.update(row).eq('id', hold.id)
+    : await rows.insert(row);
   if (error) console.warn('Could not log an agent call', error.message);
 }

@@ -6,7 +6,7 @@ import {
   clientOf,
   sessionFor,
 } from './mcpProtocol.js';
-import { isAgentKey, keyFor } from './agentKeys.js';
+import { isAgentKey, keyFor, settleHolds } from './agentKeys.js';
 import { TOOLS, INSTRUCTIONS, receiveUpload } from './mcpTools.js';
 import {
   discovery,
@@ -117,19 +117,26 @@ export async function handleMcp(request, { startCode, admin: given } = {}) {
       m?.method === 'initialize'
         ? clientLabel(m.params?.clientInfo?.name)
         : clientOf(session);
-    return answer(m, {
-      tools: TOOLS,
-      instructions: INSTRUCTIONS,
-      session,
-      context: async () => ({
-        admin,
-        user: auth.user,
-        key: auth.key,
-        client,
-        origin,
-        startCode,
-      }),
-    });
+    const ctx = {
+      admin,
+      user: auth.user,
+      key: auth.key,
+      client,
+      origin,
+      startCode,
+      holds: [],
+    };
+    try {
+      return await answer(m, {
+        tools: TOOLS,
+        instructions: INSTRUCTIONS,
+        session,
+        context: async () => ctx,
+      });
+    } finally {
+      // What the call held of its key's daily limit and didn't spend.
+      await settleHolds(admin, ctx);
+    }
   };
   // Batches came with protocol 2025-03-26; later ones send one message.
   if (Array.isArray(message)) {

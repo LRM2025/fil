@@ -12,6 +12,7 @@ Fil's own code is under the licence in [LICENSE](LICENSE). What's listed here wa
 | Fox | `public/templates/3d/char-fox.glb` | Model by [PixelMannen](https://opengameart.org/content/fox-and-shiba) (CC0 1.0). Rig and motions by [tomkranis](https://sketchfab.com/3d-models/low-poly-fox-by-pixelmannen-animated-371dea88d7e04a76af5763f2a36866bc). Converted to glTF by AsoboStudio with scurest. Compressed for Fil | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Face and person detection models | `public/models` | Google, [MediaPipe](https://ai.google.dev/edge/mediapipe) | Apache 2.0, in [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt) |
 | Inter | `server/fonts/Inter.ttf` | The Inter Project Authors | OFL 1.1, in [`server/fonts/OFL.txt`](server/fonts/OFL.txt) |
+| Paper.js, for curved shape operations | [paper](https://github.com/paperjs/paper.js) | Jürg Lehni & Jonathan Puckey | MIT, in [`licenses/Paper.txt`](licenses/Paper.txt) |
 | Clipper, for joining shapes | `src/vendor/clipper` | Angus Johnson, Timo; JSBN by Tom Wu | Boost 1.0 and JSBN's, in [`src/vendor/clipper/LICENSE`](src/vendor/clipper/LICENSE) |
 | Hairline kernel, for line figures | `src/vendor/hairline` | [Lucas Marques](https://github.com/lucasmarkes/hairline) | MIT, in [`src/vendor/hairline/LICENSE`](src/vendor/hairline/LICENSE) |
 | Icons | `src/data/icons.js`, `src/data/iconLibrary.js`, `src/data/sectionIcons.js` | [Lucide](https://lucide.dev) contributors; some from Feather by Cole Bemis (MIT) | ISC and MIT, in [`licenses/Lucide.txt`](licenses/Lucide.txt) |

@@ -7481,7 +7481,7 @@ export default function DesignEditor({
       setVec({ ...cur, subs, sel: null });
   }
   /** The selected shapes combined by `op` (pathBoolean.js) into one path,
-      in the bottom one's place with its look; curves become short lines. */
+      in the bottom one's place with its look. */
   async function combineShapes(op) {
     const dd = doc.current;
     const ids = tops().filter((id) => {
@@ -7494,7 +7494,7 @@ export default function DesignEditor({
       return toast('Select two or more shapes to combine them.', {
         quiet: true,
       });
-    const { flatten, mapNodes, shapeNodes } = await pathTools.load();
+    const { flatten, mapNodes, shapeNodes, nodesPath } = await pathTools.load();
     const first = byId(dd, ids[0]);
     const shapes = [];
     let toParent = null;
@@ -7513,31 +7513,43 @@ export default function DesignEditor({
       const rule =
         el.getAttribute('fill-rule') || el.style?.getPropertyValue('fill-rule');
       shapes.push({
-        polys: flatten(
-          mapNodes(subs, (q) => point(ctx.self, q[0], q[1])),
-          1,
-        ).map((x) => x.pts),
+        subs: mapNodes(subs, (q) => point(ctx.self, q[0], q[1])),
         evenOdd: rule === 'evenodd',
       });
     }
     if (shapes.length < 2 || !toParent)
       return toast('Those shapes couldn’t be combined.', { quiet: true });
-    let polys;
+    const local = (q) => point(toParent, q[0], q[1]);
+    let d;
     try {
-      polys = combine(await loadClipper(), op, shapes);
+      if (
+        shapes.some(({ subs }) =>
+          subs.some((s) => s.nodes.some((n) => n.i || n.o)),
+        )
+      ) {
+        const { combineCurves } = await import('./curveBoolean.js');
+        d = nodesPath(mapNodes(combineCurves(op, shapes), local));
+      } else {
+        const polys = combine(
+          await loadClipper(),
+          op,
+          shapes.map(({ subs, evenOdd }) => ({
+            polys: flatten(subs, 1).map((x) => x.pts),
+            evenOdd,
+          })),
+        );
+        d = polysPath(polys.map((pl) => pl.map(local)));
+      }
     } catch {
       return toast('Those shapes couldn’t be combined.', { quiet: true });
     }
-    if (!polys.length)
+    if (!d)
       return toast(
         op === 'intersect'
           ? 'Those shapes don’t overlap.'
           : 'Nothing is left of those shapes.',
         { quiet: true },
       );
-    const d = polysPath(
-      polys.map((pl) => pl.map((q) => point(toParent, q[0], q[1]))),
-    );
     // The bottom shape's look; the result's in its parent's units.
     const keep = [...first.attributes]
       .filter(

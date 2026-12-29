@@ -6,7 +6,8 @@ import { openFil, servePages } from './local/app.js';
 
 /* npm start: Fil on this computer, at http://127.0.0.1:4747 (PORT changes
    it). The first start builds the app, and so does the first one after its
-   code changes. */
+   code changes. Only what stops a build is shown here; npm run build shows
+   the build tool's notices too. */
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const port = Number(process.env.PORT) || 4747;
@@ -36,12 +37,12 @@ if (
 ) {
   console.log(
     first
-      ? 'Building Fil for the first time. This takes a few seconds.'
+      ? 'Building Fil for the first time. This can take a minute or two.'
       : 'Fil’s code changed: building it again.',
   );
   const made = spawnSync(
     process.execPath,
-    [root + 'node_modules/vite/bin/vite.js', 'build'],
+    [root + 'node_modules/vite/bin/vite.js', 'build', '--logLevel', 'error'],
     { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] },
   );
   if (made.status !== 0) process.exit(made.status || 1);
@@ -55,6 +56,7 @@ process.on('uncaughtException', (e) => {
   console.error('Fil stopped:', e);
   process.exit(1);
 });
+console.log(first ? 'Getting its database ready.' : 'Starting Fil.');
 const fil = await openFil({ origin });
 const pages = servePages(root + 'dist');
 const server = createServer((req, res) =>

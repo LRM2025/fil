@@ -17,7 +17,7 @@ npm install
 npm start
 ```
 
-Open [http://127.0.0.1:4747](http://127.0.0.1:4747). The first start builds the app, so it takes a few seconds longer.
+Open [http://127.0.0.1:4747](http://127.0.0.1:4747). The first start builds the app and its database, which can take a minute or two.
 
 You can look around before adding a key. The canvas, documents, drawing, uploads, the editors, exports and the MCP server all work without one.
 

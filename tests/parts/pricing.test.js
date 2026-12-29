@@ -8,6 +8,7 @@ import {
   nearestRatio,
   magnificUpscaleEur,
 } from '../../server/models.js';
+import { generationInput } from '../../server/higgsfield.js';
 
 const price = (medium, id, s = {}) => creditsFor(modelFor(medium, id), s);
 
@@ -132,4 +133,28 @@ test('a node follows its reference with the nearest ratio the model offers', () 
     nearestRatio(modelFor('video', 'seedance-2').ar, 3000, 2000),
     '4:3',
   );
+});
+
+test('Tripo costs what it charges, and a node on the 2.5 it switched off runs on 3.1', () => {
+  const each = (id, s = {}) =>
+    ['standard', 'detailed', 'ultra'].map((res) =>
+      price('3d', id, { ...s, res }),
+    );
+  assert.deepEqual(each('tripo-3.1'), [20, 30, 50]);
+  assert.deepEqual(each('tripo-3.5'), [40, 50, 65]);
+  // A picture adds Claude's look at it and the redraw.
+  assert.deepEqual(each('tripo-3.1', { planned: true, refs: 1 }), [47, 57, 77]);
+  assert.deepEqual(each('tripo-3.5', { planned: true, refs: 1 }), [57, 67, 82]);
+  // 3.5 is held to as many triangles as 3.1 makes.
+  const sent = (model, res) =>
+    generationInput({ medium: '3d', model, prompt: 'x', res });
+  assert.equal(sent('tripo-3.5', 'detailed').input.face_limit, 1500000);
+  assert.equal(sent('tripo-3.5', 'ultra').input.face_limit, 2000000);
+  assert.equal(sent('tripo-3.5', 'ultra').input.model, 'v3.5-20261108');
+  assert.equal(sent('tripo-3.1', 'ultra').input.face_limit, undefined);
+  const old = sent('tripo-2.5', 'ultra');
+  assert.equal(old.model, 'tripo/v3.1-20260211');
+  assert.equal(old.input.texture_quality, 'standard');
+  assert.equal(price('3d', 'tripo-2.5'), 20);
+  assert.equal(price('3d', 'tripo-2.5', { planned: true, refs: 1 }), 47);
 });

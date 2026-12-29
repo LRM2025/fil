@@ -3,7 +3,7 @@
 
 const BASE = 'https://openapi.tripo3d.ai/v3/';
 import { keyFor } from './keys.js';
-import { chainId, parseChain, tripoTexture } from './models.js';
+import { chainId, parseChain, tripoFaces, tripoTexture } from './models.js';
 import { limitedMedia } from './higgsfield.js';
 import { readGlb, writeGlb, mergeClips, inPlace, quarterTurn } from './glb.js';
 import { plan3d, cropTo } from './plan3d.js';
@@ -272,6 +272,7 @@ const genBody = (o, input) => ({
   texture: true,
   pbr: true,
   ...tripoTexture(o.m),
+  ...tripoFaces(o.m, o.u),
   ...(o.q ? { texture_quality: o.q } : {}),
   ...(o.u ? { geometry_quality: 'detailed' } : {}),
   ...input,

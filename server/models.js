@@ -1350,13 +1350,32 @@ export const MODELS = {
       images: 1,
       maxPrompt: 1024,
     },
+    // Tripo's flagship, out on its API December 8, 2026: finer thin parts and
+    // recesses than 3.1, for more. Text and a picture cost the same.
+    {
+      id: 'tripo-3.5',
+      name: 'Tripo 3.5',
+      by: 'Tripo · finest detail',
+      provider: 'tripo',
+      endpoint: 'tripo/v3.5-20261108',
+      version: 'v3.5-20261108',
+      res: ['standard', 'detailed', 'ultra'],
+      rigging: RIGGING,
+      defaults: { res: 'detailed', rigging: 'off' },
+      images: 1,
+      maxPrompt: 1024,
+    },
+    // Tripo switched 2.5 off on December 1, 2026. `runsAs`: a node still on
+    // it runs on 3.1 at Standard, which costs the same, and its result says
+    // 3.1. It stays here so what it made keeps its name.
     {
       id: 'tripo-2.5',
+      retired: 'tripo-3.1',
+      runsAs: { model: 'tripo-3.1', set: { res: 'standard' } },
       name: 'Tripo 2.5',
-      by: 'Tripo · balanced',
+      by: 'Tripo · retired, runs on 3.1',
       provider: 'tripo',
       endpoint: 'tripo/v2.5-20250123',
-      version: 'v2.5-20250123',
       rigging: RIGGING,
       defaults: { rigging: 'off' },
       images: 1,
@@ -3177,19 +3196,26 @@ export function toolPrompt(model, s, name, words = '') {
   );
 }
 const TRIPO = {
-  text: 20,
-  image: 30,
-  detailed: 10,
-  ultra: 30,
   rig: 25,
   motion: 10,
   prep: 15,
+};
+// A generation by model: from text or a picture with the standard texture,
+// and what the detailed texture, and Ultra (that and Ultra geometry), add.
+const TRIPO_MAKE = {
+  'tripo-3.1': { text: 20, image: 30, detailed: 10, ultra: 30 },
+  'tripo-3.5': { text: 40, image: 40, detailed: 10, ultra: 25 },
 };
 /** Tripo's newest texture model for v3 geometry: sharper faces, and the
     reference's lighting taken out before texturing (delight, on by
     default). The same credits as the texture it replaces. */
 export const tripoTexture = (version) =>
   /^v3\./.test(version || '') ? { texture_version: 'v3.5-20260815' } : {};
+/** The most triangles Tripo 3.5 is asked for: what 3.1 makes at each detail.
+    Left to itself it makes up to 2 million, or 5 million at Ultra, more than
+    a run here can download, simplify and store. */
+export const tripoFaces = (version, ultra) =>
+  /^v3\.5/.test(version || '') ? { face_limit: ultra ? 2000000 : 1500000 } : {};
 // Claude's look at a reference image before a 3D run: about 1¢, held at 2.
 export const PLAN_CREDITS = 2;
 // When Gemini 3.8 Flash's and Gemini 4 Argon's launch prices end.
@@ -3313,9 +3339,10 @@ export function creditsFor(model, s = {}) {
     if (model.post === 'rig') return TRIPO.rig;
     if (model.post === 'animate') return (s.rigged ? 0 : TRIPO.rig) + motions;
     const set = settingsFor(model, s);
+    const make = TRIPO_MAKE[model.id] || TRIPO_MAKE['tripo-3.1'];
     const base =
-      (s.planned ? TRIPO.image + PLAN_CREDITS + TRIPO.prep : TRIPO.text) +
-      (set.res === 'detailed' || set.res === 'ultra' ? TRIPO[set.res] : 0);
+      (s.planned ? make.image + PLAN_CREDITS + TRIPO.prep : make.text) +
+      (set.res === 'detailed' || set.res === 'ultra' ? make[set.res] : 0);
     return (
       base +
       (set.rigging === 'rig'

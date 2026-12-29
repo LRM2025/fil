@@ -6,6 +6,7 @@ import {
   settingsFor,
   motionsOf,
   MAX_ACTIONS,
+  tripoFaces,
   tripoTexture,
   imageTool,
   MAX_CONTEXT,
@@ -138,7 +139,10 @@ export function generationInput(body, refs = {}) {
     throw new Error(
       'The selected part isn’t one the agent can read. Select it again.',
     );
-  const model = modelFor(body.medium, body.model);
+  // A model its maker switched off runs on the one that took its place.
+  const asked = modelFor(body.medium, body.model);
+  const runsAs = asked.runsAs;
+  const model = runsAs ? modelFor(body.medium, runsAs.model) : asked;
   // A transparent PNG (a page's cutout picture): GPT Image, Seedream 5.5 and
   // Nano Banana 3.0 draw it on a clear background; no other model can.
   if (
@@ -165,7 +169,7 @@ export function generationInput(body, refs = {}) {
     influence,
     sound,
     draft,
-  } = settingsFor(model, body);
+  } = settingsFor(model, runsAs ? { ...body, ...runsAs.set } : body);
   const images = refs.images || [],
     videos = refs.videos || [],
     models = refs.models || [],
@@ -399,6 +403,7 @@ export function generationInput(body, refs = {}) {
       texture: true,
       pbr: true,
       ...tripoTexture(model.version),
+      ...tripoFaces(model.version, res === 'ultra'),
       // Ultra is the detailed texture on Tripo's Ultra geometry.
       ...(res === 'ultra'
         ? { texture_quality: 'detailed', geometry_quality: 'detailed' }

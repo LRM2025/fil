@@ -3,7 +3,7 @@ import { shownClear } from './review.js';
 import { REF_COLUMNS, orderedRefs, prepareRefs, take } from './jobs.js';
 
 /* A workflow's Generate all checks each story step once it's made, before
-   the steps after it use it (WorkspaceCanvas). Claude Sonnet 5.5 looks at
+   the steps after it use it (WorkspaceCanvas). Claude Sonnet 5.6 looks at
    the takes beside what they were made from (the reference sheet, the step
    before, the style picture), the prompt they ran on and the documents the
    workflow is written from, and picks the take that tells its part of the
@@ -190,7 +190,7 @@ export async function checkTakes({
       .join('\n\n'),
   });
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 4000,
     // Choosing what the rest of the story is drawn from is worth a careful look.
     output_config: {

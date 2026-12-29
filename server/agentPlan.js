@@ -3,7 +3,7 @@ import { readsText } from './agentReads.js';
 
 export { MAX_PLAN } from '../src/backend/design/agentModes.js';
 
-/* Three things the Design tab's agent asks Claude Sonnet 5.5 for besides
+/* Three things the Design tab's agent asks Claude Sonnet 5.6 for besides
    its edits, each free (the helper allowance) and quick:
    - a plan (plan mode, as Lovable's and Claude Code's): before a change is
      priced, what the edit will do, step by step, which the person reads,
@@ -160,7 +160,7 @@ async function ask(
   { tokens = 3000, effort = 'low' } = {},
 ) {
   const message = await claude(QUICK, 'edit-plan').beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: tokens,
     output_config: { effort, format: { type: 'json_schema', schema } },
     betas: ['server-side-fallback-2026-07-01'],

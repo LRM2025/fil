@@ -2063,7 +2063,7 @@ export async function handleStudio(
       return json({ started }, started.length ? 202 : 200);
     }
     if (body.action === 'vary') {
-      // Directions for a multi-image run, written by Claude Sonnet 5.5.
+      // Directions for a multi-image run, written by Claude Sonnet 5.6.
       if (!hasKey('anthropic')) return noKey('anthropic', 'Variation planning');
       const refIds = body.references ?? [];
       const previous = body.previous ?? [];
@@ -2115,7 +2115,7 @@ export async function handleStudio(
     if (body.action === 'imageIdeas') {
       // Prompts for a new picture in a page's image (the Design tab's
       // Regenerate), each another subject for its spot, written by Claude
-      // Sonnet 5.5 from what it shows now and the words around it.
+      // Sonnet 5.6 from what it shows now and the words around it.
       if (!hasKey('anthropic'))
         return noKey('anthropic', 'Thinking up prompts');
       const refIds = body.references ?? [];
@@ -2316,7 +2316,7 @@ export async function handleStudio(
     }
     if (body.action === 'splitGear') {
       // A character picture split for 3D into its body and its gear
-      // (gearSplit.js): Claude Sonnet 5.5 writes the body's T-pose
+      // (gearSplit.js): Claude Sonnet 5.6 writes the body's T-pose
       // turnaround and each piece's prompt, and where each is worn, for the
       // canvas to lay out as nodes (gearPlan.js gearGraph). The
       // runs it lays out are priced when they're made.
@@ -2365,7 +2365,7 @@ export async function handleStudio(
     }
     if (body.action === 'pictureText') {
       // The lines of text in a picture, for the Edit text tool (pictureText.js):
-      // read by Claude Sonnet 5.5. The run that changes them is priced when
+      // read by Claude Sonnet 5.6. The run that changes them is priced when
       // it's made.
       if (!hasKey('anthropic'))
         return noKey('anthropic', 'Reading a picture’s words');
@@ -2463,7 +2463,7 @@ export async function handleStudio(
     }
     if (body.action === 'agentMedia') {
       // The pictures and videos a Design-tab agent request needs, planned
-      // by Claude Sonnet 5.5 before it's priced and asked (agentMedia.js).
+      // by Claude Sonnet 5.6 before it's priced and asked (agentMedia.js).
       if (!hasKey('anthropic')) return noKey('anthropic', 'Planning');
       const pictures = body.pictures ?? [];
       const attached = body.attached ?? [];
@@ -2610,7 +2610,7 @@ export async function handleStudio(
     if (body.action === 'agentPlan' || body.action === 'agentLook') {
       // A Design agent's plan of a change (plan mode), the directions it
       // compares (variations), and a look at what an edit made, each read
-      // by Claude Sonnet 5.5 (agentPlan.js).
+      // by Claude Sonnet 5.6 (agentPlan.js).
       if (!hasKey('anthropic')) return noKey('anthropic', 'Checking a result');
       const short = (v, n) =>
         v == null || (typeof v === 'string' && v.length <= n);
@@ -2733,7 +2733,7 @@ export async function handleStudio(
     }
     if (body.action === 'plan') {
       // Auto: the generation nodes a prompt becomes, planned by Claude
-      // Sonnet 5.5 and confirmed on the canvas before anything runs.
+      // Sonnet 5.6 and confirmed on the canvas before anything runs.
       const on = providers();
       if (!on.anthropic)
         return json({ error: 'Planning is not available.' }, 403);
@@ -3111,7 +3111,7 @@ export async function handleStudio(
       }
     }
     if (body.action === 'pageImagePrompts') {
-      // Prompts for the pictures a page shows, written by Claude Sonnet 5.5
+      // Prompts for the pictures a page shows, written by Claude Sonnet 5.6
       // (server/pageImagePlan.js).
       if (!hasKey('anthropic'))
         return noKey('anthropic', 'Writing image prompts');
@@ -3583,7 +3583,7 @@ export async function handleStudio(
       return json(saved);
     }
     if (body.action === 'review') {
-      // Claude Sonnet 5.5 judges an image, video or 3D run before it starts
+      // Claude Sonnet 5.6 judges an image, video or 3D run before it starts
       // and proposes changes, which the node shows (server/review.js).
       const on = providers();
       if (!on.anthropic)

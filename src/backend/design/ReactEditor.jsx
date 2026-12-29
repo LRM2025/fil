@@ -2164,7 +2164,7 @@ export default function ReactEditor({
             design: {
               ...(lay?.text ? { layer: String(lay.text).slice(0, 2500) } : {}),
               ...(thread.length ? { said: saidText(thread) } : {}),
-              ...(model?.id === 'claude-opus-5-5' ? { model: model.id } : {}),
+              ...(model?.id === 'claude-opus-5-6' ? { model: model.id } : {}),
               effort: ['low', 'medium', 'high'].includes(effort)
                 ? effort
                 : 'medium',

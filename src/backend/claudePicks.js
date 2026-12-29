@@ -4,10 +4,10 @@
    browser, a pick for each kind of chat. */
 
 export const CLAUDES = [
-  ['claude-sonnet-5-5', 'Sonnet 5.5', 'Quick and able, for most asks'],
+  ['claude-sonnet-5-6', 'Sonnet 5.6', 'Quick and able, for most asks'],
   [
-    'claude-opus-5-5',
-    'Opus 5.5',
+    'claude-opus-5-6',
+    'Opus 5.6',
     'Most capable, for harder work; about twice the price',
   ],
 ];

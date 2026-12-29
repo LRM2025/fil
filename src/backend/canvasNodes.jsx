@@ -180,7 +180,7 @@ export const GEN_VERB = {
   audio: 'Generate audio',
   auto: 'Plan and generate',
 };
-// A prompt's Auto medium: Claude Sonnet 5.5 plans the nodes it becomes.
+// A prompt's Auto medium: Claude Sonnet 5.6 plans the nodes it becomes.
 const AUTO = { icon: 'spark', color: 'var(--accent)', label: 'Auto' };
 const mediumLook = (m) =>
   m === 'auto' ? AUTO : { icon: KICON[m], color: KCOL[m], label: KLABEL[m] };
@@ -1214,7 +1214,7 @@ export const VARY_PROMPT =
 export const INSPIRE_PROMPT =
   'Change the name, the text, the numbers and the brand, and explore new ideas inspired by this image.';
 
-/** Claude Sonnet 5.5's review of a run before it starts, asked like Claude
+/** Claude Sonnet 5.6's review of a run before it starts, asked like Claude
     Code's questions: what would go wrong, a question, up to three proposals
     (the recommended one first, picked with a click or its number), and a
     field to answer in your own words, which asks again. The picked
@@ -1458,7 +1458,7 @@ export function ReviewCard({ n, info, act, editable }) {
     <div
       className="node-in lv-review"
       role="group"
-      aria-label="Review by Claude Sonnet 5.5"
+      aria-label="Review by Claude Sonnet 5.6"
       onKeyDown={(e) => {
         if (e.target.closest('input,textarea')) return;
         const k = Number(e.key);
@@ -1468,7 +1468,7 @@ export function ReviewCard({ n, info, act, editable }) {
       <div className="lv-review-h">
         <Icon name="spark" />
         <b>Review</b>
-        <span>Claude Sonnet 5.5</span>
+        <span>Claude Sonnet 5.6</span>
         <button
           type="button"
           className="icon-btn"
@@ -3947,7 +3947,7 @@ export const Node = memo(function Node({
             data-nrun=""
             data-tip={
               plans
-                ? 'Claude Sonnet 5.5 suggests takes to pick from. Nothing is spent until you pick one.'
+                ? 'Claude Sonnet 5.6 suggests takes to pick from. Nothing is spent until you pick one.'
                 : info.status === 'done'
                   ? post === 'agent'
                     ? 'Ask for more, on the model it made'
@@ -4762,7 +4762,7 @@ function DocAsk({ n, act }) {
             ? `Ask Claude works on documents up to ${TEXT_BYTES.toLocaleString()} bytes.`
             : busy
               ? `Claude is ${busy === 'rewrite' ? 'rewriting' : 'adding to'} ${n.name}…`
-              : 'Claude Sonnet 5.5 changes it in place. Undo brings back what was there.'}
+              : 'Claude Sonnet 5.6 changes it in place. Undo brings back what was there.'}
         </p>
       )}
     </Sec>
@@ -5585,7 +5585,7 @@ export function useFollow(ref, anchor, rect, x, y) {
 }
 
 /** The ×N popover: images per run, how much they vary and an optional
-    direction. Claude Sonnet 5.5 turns these into one prompt per image. */
+    direction. Claude Sonnet 5.6 turns these into one prompt per image. */
 export function VaryPopover({
   node,
   model,
@@ -5694,7 +5694,7 @@ export function VaryPopover({
         {vary === 'same'
           ? 'Each image runs your prompt as written.'
           : canPlan
-            ? `Claude Sonnet 5.5 writes a direction for each image${node.c.varyContext ? `. Last read as ${node.c.varyContext.toLowerCase()}.` : '.'}`
+            ? `Claude Sonnet 5.6 writes a direction for each image${node.c.varyContext ? `. Last read as ${node.c.varyContext.toLowerCase()}.` : '.'}`
             : needsKey('anthropic', 'Planning variations')}
       </small>
       <button
@@ -5924,7 +5924,7 @@ export function PlanBody({
                 ? 'Which should I make?'
                 : `Make ${opt.label}?`}
           </b>
-          <small>{plan.context || 'Planned by Claude Sonnet 5.5'}</small>
+          <small>{plan.context || 'Planned by Claude Sonnet 5.6'}</small>
         </div>
         {onClose && (
           <button
@@ -6292,7 +6292,7 @@ function PageImagesSec({ n, page, info, editable, act, cost }) {
           disabled={working}
           data-tip={
             all.length > 1
-              ? 'Claude Sonnet 5.5 writes the prompts; the first picture sets the look for the rest'
+              ? 'Claude Sonnet 5.6 writes the prompts; the first picture sets the look for the rest'
               : undefined
           }
           onClick={() => act('fillPage', n.id, all)}
@@ -6671,7 +6671,7 @@ function MediumSeg({ value, set, auto }) {
         <button
           type="button"
           aria-pressed={value === 'auto'}
-          data-tip="Claude Sonnet 5.5 plans the nodes"
+          data-tip="Claude Sonnet 5.6 plans the nodes"
           onClick={() => set('auto')}
         >
           <Icon name="spark" style={{ color: AUTO.color }} />

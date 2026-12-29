@@ -230,7 +230,7 @@ function ClaudeMark() {
   );
 }
 // The chat's own Claude models (server/chat.js CHAT_MODELS, claudePicks.js),
-// Sonnet 5.5 first.
+// Sonnet 5.6 first.
 const MODELS = CLAUDES;
 const MODEL_KEY = 'fil.chat.model';
 const readModel = () => {
@@ -530,7 +530,7 @@ function stepsOf(words, made) {
   return out;
 }
 
-/** One step: a decision (Sonnet 5.5's plan or review: what it said and
+/** One step: a decision (Sonnet 5.6's plan or review: what it said and
     asked, its options, the one picked marked) or a node's prompt. */
 function Step({ s }) {
   if (s.type === 'prompt')
@@ -554,7 +554,7 @@ function Step({ s }) {
         <Icon name="spark" />
         <b>{s.by === 'plan' ? 'Plan' : 'Review'}</b>
         <span className="lv-ellipsis">
-          Claude Sonnet 5.5{s.name ? ` · ${s.name}` : ''}
+          Claude Sonnet 5.6{s.name ? ` · ${s.name}` : ''}
         </span>
       </div>
       {s.note && <p>{s.note}</p>}

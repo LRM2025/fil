@@ -185,7 +185,7 @@ test('a run makes a pasted page from its outline and pictures, at any size', asy
 });
 
 const rebuildInput = (pictures, shows = 'whole') => ({
-  model: 'gemini-4-argon',
+  model: 'gemini-4-carbon',
   prompt: 'Make this for a design agency, in Chinese, in light mode.',
   format: 'site',
   images: [],

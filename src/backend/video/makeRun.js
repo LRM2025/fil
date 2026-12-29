@@ -27,13 +27,13 @@ export const KIND_WORD = {
 };
 // The medium each is made in (lastModels.js): motion design is code.
 export const mediumOf = (k) => (k === 'motion' ? 'code' : k);
-// Motion design starts on the model last used for code, else Opus 5.5
+// Motion design starts on the model last used for code, else Opus 5.6
 // (Product launch's scenes are made on it).
-export const MOTION_MODEL = 'claude-opus-5-5';
+export const MOTION_MODEL = 'claude-opus-5-6';
 
 /** The model a `kind` run starts on, one of `models` (those that can run
     here): the one last used for its medium (`last`, lastModels.js), else
-    its default (motion design: Opus 5.5), else the first. */
+    its default (motion design: Opus 5.6), else the first. */
 export function usualModel(kind, models = [], last = {}) {
   const m = startModelFor(mediumOf(kind), {
     last:

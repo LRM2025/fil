@@ -1,7 +1,7 @@
 import { claude } from './anthropic.js';
 import { fitImages } from './claudeImages.js';
 
-/* Variation directions: Claude Sonnet 5.5 reads the prompt and references,
+/* Variation directions: Claude Sonnet 5.6 reads the prompt and references,
    works out what is being made, and writes one direction per image so a
    multi-image run explores instead of repeating itself. */
 
@@ -63,7 +63,7 @@ export async function planVariations({
     .filter(Boolean)
     .join('\n\n');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 4000,
     // Planning is a quick judgement, so keep thinking light.
     output_config: {
@@ -107,7 +107,7 @@ export async function planVariations({
 }
 
 /* Prompt ideas for a picture on a page (the Design tab's Regenerate):
-   Claude Sonnet 5.5 reads what the picture shows now, the picture when
+   Claude Sonnet 5.6 reads what the picture shows now, the picture when
    there is one and the words around it, and writes a few complete prompts
    for a new picture in its place, each a different subject for the same
    spot in the same look. */
@@ -172,7 +172,7 @@ export async function suggestPrompts({
     .filter(Boolean)
     .join('\n\n');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 4000,
     // A quick suggestion: keep thinking light.
     output_config: {

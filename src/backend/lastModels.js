@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { defaultModel, imageTool, modelsFor } from '../../server/models.js';
+import {
+  currentModel,
+  defaultModel,
+  imageTool,
+  modelsFor,
+} from '../../server/models.js';
 
 /* The model last used for each medium (image, video, 3d, code, audio) on this
    device: picked or run on a canvas, or picked in a medium's composer. New
@@ -67,9 +72,10 @@ export function startModelFor(
     ready(m) &&
     (m.images || 0) >= images &&
     can(m);
+  // (One used last before a newer model followed it starts on that one.)
   return (
     [
-      modelsFor(medium).find((m) => m.id === last),
+      modelsFor(medium).find((m) => m.id === currentModel(last)),
       defaultModel(medium),
       ...modelsFor(medium),
     ].find(fits) || null

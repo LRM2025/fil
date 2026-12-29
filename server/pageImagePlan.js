@@ -1,6 +1,6 @@
 import { claude } from './anthropic.js';
 
-/* Prompts for the pictures a page shows: Claude Sonnet 5.5 reads each one's
+/* Prompts for the pictures a page shows: Claude Sonnet 5.6 reads each one's
    alt text and the words around it, and writes an image prompt and shape
    for it, all in one visual style. One picture leads (usually the hero):
    it is made first and the others match it (see fillPage in
@@ -94,7 +94,7 @@ export async function planImagePrompts({ title, colours = [], images }) {
     .filter(Boolean)
     .join('\n');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 8000,
     output_config: {
       effort: 'low',

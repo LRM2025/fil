@@ -73,12 +73,12 @@ const MEDIUM = {
   code: 'a web page',
 };
 
-/** Claude Sonnet 5.5's name for a canvas whose first output is `kind`, made
+/** Claude Sonnet 5.6's name for a canvas whose first output is `kind`, made
     from `prompt`; `image` is a still of it (WebP bytes), when there is one. */
 export async function canvasTitle({ prompt, kind, image }) {
   const client = claude({ timeout: 60000, maxRetries: 1 }, 'canvas-name');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 4000,
     // Naming is a quick judgement, so keep thinking light.
     output_config: {

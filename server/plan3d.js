@@ -2,7 +2,7 @@ import { claude } from './anthropic.js';
 import sharp from 'sharp';
 import { sheetCheck, sheetWords } from '../src/backend/model3d/sheetCheck.js';
 
-/* Before Tripo models a reference image, Claude Sonnet 5.5 looks at it and
+/* Before Tripo models a reference image, Claude Sonnet 5.6 looks at it and
    picks how to feed it. Tripo reconstructs everything in an image as one
    object, so a clean single figure goes straight in (cropped to it); a clean
    turnaround's full-body views are cropped and sent together as a multiview;
@@ -140,7 +140,7 @@ const SCHEMA = {
 
 // What Claude sees: the reference at most 1568 px on its long edge.
 const PLAN_PX = 1568;
-// Sonnet 5.5 list prices, USD per million tokens, for what a run costs.
+// Sonnet 5.6 list prices, USD per million tokens, for what a run costs.
 const PRICE = { in: 2, out: 10 };
 
 /** A box in thousandths, as whole pixels of a `w` × `h` image, widened by a
@@ -259,7 +259,7 @@ export async function plan3d({ image, prompt = '' }) {
     .jpeg({ quality: 88 })
     .toBuffer();
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 8000,
     // Boxes need care; the judgement itself is quick.
     output_config: {

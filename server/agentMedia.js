@@ -3,7 +3,7 @@ import { linksIn, readTools, readsFor, skillsText } from './agentReads.js';
 import { MAX_READS, MAX_READS_TEXT } from './models.js';
 
 /* What a Design-tab agent message needs, read before anything is priced:
-   Claude Sonnet 5.5 reads it with the conversation so far (each earlier
+   Claude Sonnet 5.6 reads it with the conversation so far (each earlier
    request and what its edit did, each question and its answer), an outline
    of the page, the selected layer and the page's pictures. A question, or
    anything else that asks for no change, it answers there and then (free,
@@ -430,7 +430,7 @@ export async function planAgentMedia({
   const reading =
     skills.length > 0 || skilled || said.some((t) => linksIn(t).length > 0);
   const request = {
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 4000,
     // A quick judgement before the run: keep thinking light.
     output_config: {

@@ -20,7 +20,7 @@ import {
    bar at the foot of its full view's side): someone says what to add or
    fix ("move the launch to Monday", "add the review call Sunday 10:00
    ET", "tick the Northwind invoice", "the logo's done", "check the dates
-   against the brief"), and Claude Opus 5.5 reads the calendar, list
+   against the brief"), and Claude Opus 5.6 reads the calendar, list
    or board as it is, today's date and the documents feeding its node, and
    answers with the changes to make: events, tasks or cards added, changed
    or removed, each by its id (a board's columns too), and a line on what
@@ -392,7 +392,7 @@ async function askClaude(
 ) {
   const client = claude({ timeout: 60000, maxRetries: 1 }, 'plan-edit');
   const message = await client.beta.messages.create({
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6',
     max_tokens: 16000,
     output_config: {
       effort: 'medium',

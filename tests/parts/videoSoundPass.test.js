@@ -52,7 +52,7 @@ const near = (a, b, d = 1e-3) =>
 test('a sound is a voice, music or an effect, by what made it and how it sounds', () => {
   const models = {
     'f-m': 'elevenlabs/music/music_v2_5',
-    'f-l': 'google/lyria-3.5',
+    'f-l': 'google/lyria-4',
     'f-v': 'elevenlabs/tts/eleven_v3',
     'f-s': 'elevenlabs/sound/eleven_text_to_sound_v2',
     'f-g': 'google/veo-3.1',

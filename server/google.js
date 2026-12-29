@@ -1,5 +1,5 @@
 /* Google's Gemini API (ai.google.dev), with GEMINI_API_KEY. Gemini Omni
-   Flash makes video and Nano Banana 2.1 images through the Interactions API,
+   Flash makes video and Nano Banana 3.0 images through the Interactions API,
    each in one synchronous call that returns the file, so they run in the background. Images go inline as base64; the API doesn't fetch
    links. Veo is not used: the Gemini API retires every Veo model on October
    22, 2026. */
@@ -61,7 +61,14 @@ async function inlineImage(url) {
 }
 
 /** The Interactions request for a clip: one image is the first frame. */
-export async function omniRequest({ model, prompt, ar, res, images = [] }) {
+export async function omniRequest({
+  model,
+  prompt,
+  ar,
+  res,
+  dur,
+  images = [],
+}) {
   const blocks = await Promise.all(images.map(inlineImage));
   return {
     model,
@@ -70,7 +77,8 @@ export async function omniRequest({ model, prompt, ar, res, images = [] }) {
       type: 'video',
       aspect_ratio: ar,
       resolution: res,
-      // 720p clips stay under the 4 MB inline limit.
+      duration: `${dur || 10}s`,
+      // 720p clips of up to 10 s stay under the 4 MB inline limit.
       delivery: 'inline',
     },
     ...(blocks.length

@@ -359,7 +359,7 @@ export function generationInput(body, refs = {}) {
   // Google runs in the background; it inlines the images itself.
   // Nano Banana also takes how long it thinks, and makes `n` images; 3.0
   // draws on transparency when asked, as GPT Image does. Its page model
-  // (Gemini 3.8 Flash) takes a page run's input, above.
+  // (Gemini) takes a page run's input, above.
   if (model.provider === 'google' && body.medium !== 'code')
     return out(model.endpoint, {
       model: model.version,
@@ -367,7 +367,7 @@ export function generationInput(body, refs = {}) {
       ar,
       res,
       images,
-      ...(body.medium === 'image' ? { effort, n } : {}),
+      ...(body.medium === 'image' ? { effort, n } : { dur }),
       ...(body.medium === 'image' &&
       model.transparent &&
       (body.background === 'transparent' || asksTransparent(prompt))

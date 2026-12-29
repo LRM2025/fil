@@ -67,8 +67,8 @@ const EFFORT_KEY = 'fil.deck.agentEffort';
 // The Claude a message may pick (server/deckChat.js AGENT_MODELS), the
 // first the chat's own, and how much it thinks.
 export const MODELS = [
-  ['claude-sonnet-5-5', 'Sonnet 5.5', 'Quick and able, for most changes'],
-  ['claude-opus-5-5', 'Opus 5.5', 'Most capable, for rewrites and whole decks'],
+  ['claude-sonnet-5-6', 'Sonnet 5.6', 'Quick and able, for most changes'],
+  ['claude-opus-5-6', 'Opus 5.6', 'Most capable, for rewrites and whole decks'],
 ];
 export const EFFORTS = [
   ['low', 'Quick', 'Small, exact changes'],
@@ -767,8 +767,8 @@ export default function DeckAgent({
                   <ClaudeMark />
                   <b>
                     {ideas.busy
-                      ? 'Claude Sonnet 5.5 is reading the deck…'
-                      : 'Ideas from Claude Sonnet 5.5'}
+                      ? 'Claude Sonnet 5.6 is reading the deck…'
+                      : 'Ideas from Claude Sonnet 5.6'}
                   </b>
                   {(ideas.list.length > 0 || ideas.error) && (
                     <button

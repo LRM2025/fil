@@ -2,6 +2,7 @@ import { hasKey, missingKey } from './keys.js';
 import { claude } from './anthropic.js';
 import { take, uuid } from './jobs.js';
 import { accessIn, canEdit } from './canvasAccess.js';
+import { currentModel } from './models.js';
 import { DECK_THEMES, DECK_OUTLINE } from './code.js';
 import { cleanDeckOps, MAX_OPS } from '../src/backend/deckEdits.js';
 import { DECK_W, DECK_H } from '../src/backend/decks.js';
@@ -48,7 +49,7 @@ export const MAX_CHECK = 100;
 const ID = /^[\w-]{1,60}$/;
 // The Claude a Slides message may pick (the first is the chat's own), and
 // how much it thinks.
-export const AGENT_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5'];
+export const AGENT_MODELS = ['claude-sonnet-5-6', 'claude-opus-5-6'];
 export const AGENT_EFFORTS = ['low', 'medium', 'high'];
 // What a request is about: the slide shown (and what's picked on it), or
 // the whole deck.
@@ -88,7 +89,7 @@ export function deckInput(v) {
   const check = v.check == null ? 0 : v.check;
   if (!Number.isInteger(check) || check < 0 || check > MAX_CHECK) return null;
   if (
-    !(v.model == null || AGENT_MODELS.includes(v.model)) ||
+    !(v.model == null || AGENT_MODELS.includes(currentModel(v.model))) ||
     !(v.effort == null || AGENT_EFFORTS.includes(v.effort))
   )
     return null;
@@ -101,7 +102,7 @@ export function deckInput(v) {
     picked: [...new Set(picked)],
     ...(v.scope ? { scope: v.scope } : {}),
     ...(check ? { check } : {}),
-    ...(v.model ? { model: v.model } : {}),
+    ...(v.model ? { model: currentModel(v.model) } : {}),
     ...(v.effort ? { effort: v.effort } : {}),
   };
 }
@@ -524,7 +525,7 @@ const fail = (message, status = 400) =>
 async function askSonnet(system, content, schema) {
   const client = claude({ timeout: 60000, maxRetries: 1 }, 'deck-plan');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 1500,
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
     betas: ['server-side-fallback-2026-07-01'],

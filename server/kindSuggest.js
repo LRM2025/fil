@@ -1,7 +1,7 @@
 import { claude } from './anthropic.js';
 import { PLAN_KINDS } from './nodePlan.js';
 
-/* As someone writes in a node's prompt, Claude Sonnet 5.5 reads it and says
+/* As someone writes in a node's prompt, Claude Sonnet 5.6 reads it and says
    which kind of node makes what they're asking for (a website is a Code
    node, a clip is a Video node, several different things are a Prompt that
    plans them), and the node offers to switch to it. A helper call, like a
@@ -166,7 +166,7 @@ export function resolveKindSuggest(raw, body, kinds = PLAN_KINDS) {
 async function askClaude(system, content, schema) {
   const client = claude({ timeout: 20000, maxRetries: 0 }, 'suggestion');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 400,
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
     betas: ['server-side-fallback-2026-07-01'],

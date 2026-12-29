@@ -155,7 +155,7 @@ import { DEFAULT_MOTIONS } from './models.js';
    - model3dSave: the scene as edited, a GLB the editor put in storage,
      saved free as a new version of the model (a finished run on its node,
      recording the file it was made from, as Design's saves do).
-   - model3dAgent: Claude Sonnet 5.5 reads the scene (its parts, their
+   - model3dAgent: Claude Sonnet 5.6 reads the scene (its parts, their
      places and looks, and a picture of the view) and answers with a reply
      and changes to make (ops), which the editor applies and can undo. A
      helper call, like Ask Claude on a document. Changes that make a new
@@ -3011,7 +3011,7 @@ export function libraryId(name) {
 async function askClaude(system, content, schema = AGENT_SCHEMA) {
   const client = claude({ timeout: 60000, maxRetries: 1 }, '3d-plan');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 6000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
     betas: ['server-side-fallback-2026-07-01'],

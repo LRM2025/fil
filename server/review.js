@@ -17,7 +17,7 @@ import {
 } from './plan3d.js';
 
 /* Before a run on the canvas starts (an image, video, 3D model, page or
-   audio), Claude Sonnet 5.5 looks at what
+   audio), Claude Sonnet 5.6 looks at what
    will be sent (model, settings, prompt, reference images, and what the
    result feeds) and judges it. A run set up well goes ahead. Otherwise the
    node asks a question with up to three proposals to pick from, best first,
@@ -606,7 +606,7 @@ const RUN = {
   audio: 'audio',
 };
 
-/** Sonnet 5.5's verdict on a run of `model` (a catalogue entry) for `kind`:
+/** Sonnet 5.6's verdict on a run of `model` (a catalogue entry) for `kind`:
     { verdict, summary, question, options }. `images` are signed links to the
     reference images, `about` says what each is (`name`, its node's, and
     `made`, when a node feeding the run made it), `videos` counts
@@ -713,7 +713,7 @@ export async function reviewRun({
     .filter(Boolean)
     .join('\n\n');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 8000,
     // Judging a 3D source decides a costly run; the rest is a quick read.
     output_config: {

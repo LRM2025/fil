@@ -53,7 +53,7 @@ test('the data reaches the model before the prompt, from every provider', async 
   const run = generationInput(
     {
       medium: 'code',
-      model: 'gpt-6-astra',
+      model: 'gpt-6.3-astra',
       prompt: 'An about page',
       format: 'site',
     },
@@ -70,7 +70,7 @@ test('the data reaches the model before the prompt, from every provider', async 
   );
   assert.match(g, /site-data/);
   const none = generationInput(
-    { medium: 'code', model: 'gpt-6-astra', prompt: 'x', format: 'site' },
+    { medium: 'code', model: 'gpt-6.3-astra', prompt: 'x', format: 'site' },
     {},
   );
   assert.doesNotMatch(JSON.stringify(openaiRequest(none.input)), /site-data/);

@@ -1067,7 +1067,7 @@ export default function PostEditor({
             <p className="ps-sub">
               {busy
                 ? `Claude is writing 3 versions of ${ref}, each with its own correction…`
-                : 'Claude Sonnet 5.5 suggests edits to accept and hashtags to click in, below.'}
+                : 'Claude Sonnet 5.6 suggests edits to accept and hashtags to click in, below.'}
             </p>
           )}
         </Sec>

@@ -15,7 +15,7 @@ const CODE_FORMATS = ALL_FORMATS.filter(
     !['system', 'data', 'react'].includes(f) && !RETIRED_FORMATS.includes(f),
 );
 
-/* Auto: Claude Sonnet 5.5 reads a Prompt node and plans the generation nodes
+/* Auto: Claude Sonnet 5.6 reads a Prompt node and plans the generation nodes
    it should become (how many, of which kind, each with its own prompt). It
    offers up to three readings of the request; the canvas asks which one to
    make before anything runs. When the request depends on something only the
@@ -619,7 +619,7 @@ export async function planNodes({
     .filter(Boolean)
     .join('\n\n');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 8000,
     // Splitting a prompt into nodes is a quick judgement; keep thinking light.
     output_config: {

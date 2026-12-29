@@ -9,7 +9,7 @@ import {
 } from './gearPlan.js';
 
 /* Before a character is made in 3D with its gear apart (gearPlan.js),
-   Claude Sonnet 5.5 looks at its picture once and writes the prompts: the
+   Claude Sonnet 5.6 looks at its picture once and writes the prompts: the
    body redrawn as a T-pose turnaround without the gear (three
    views, so Tripo sees the back), and each piece drawn alone. It also says
    where each piece is worn, how long it is next to the character, where
@@ -71,7 +71,7 @@ const SCHEMA = {
 
 // What Claude sees: the picture at most 1568 px on its long edge.
 const PLAN_PX = 1568;
-// Sonnet 5.5 list prices, USD per million tokens.
+// Sonnet 5.6 list prices, USD per million tokens.
 const PRICE = { in: 2, out: 10 };
 
 /** The split of `image` (bytes), given the user's `prompt` and the name
@@ -87,7 +87,7 @@ export async function planGear({ image, prompt = '', name = '' }) {
     .jpeg({ quality: 88 })
     .toBuffer();
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 8000,
     output_config: {
       effort: 'medium',

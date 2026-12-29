@@ -334,7 +334,7 @@ function rewritesOf(raw, platform, index, text) {
 async function askClaude(system, content, schema) {
   const client = claude({ timeout: 60000, maxRetries: 1 }, 'post-ideas');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 8000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
     betas: ['server-side-fallback-2026-07-01'],

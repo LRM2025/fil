@@ -18,14 +18,14 @@ export const takesPicture = (model) => (model?.images ?? 0) > 0;
 /** Whether `model` can draw on a clear background (GPT Image). */
 export const drawsClear = (model) => !!model?.transparent && !imageTool(model);
 
-/** The model a transparent picture is made again with: GPT Image 2.5 Flare,
+/** The model a transparent picture is made again with: GPT Image 2.6 Flare,
     as for any transparent PNG (server/models.js). */
 export const CLEAR_MODEL = TRANSPARENT_IMAGE;
 
 /** The model Regenerate starts on: the image model last used here
     (`last`), else the default image model (Nano Banana 3.0, which draws on
     transparency too); for a transparent picture, that one only when it
-    draws transparency, else GPT Image 2.5 Flare; always one of `models`
+    draws transparency, else GPT Image 2.6 Flare; always one of `models`
     (those the server runs). */
 export function regenModel(models, { last, clear } = {}) {
   const pick = (id) => models.find((m) => m.id === id);

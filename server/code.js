@@ -2211,7 +2211,7 @@ export function chatUsage(modelId, u = {}) {
   return ticks > 0 ? { ...usage, usd: Math.round(ticks / 1e4) / 1e6 } : usage;
 }
 /** One page as a chat completion on xAI, MiniMax, Moonshot AI or Meta
-    (Grok, MiniMax M3 and M3.1 Flash, Kimi K3.1 Pro and K3, Muse Spark), streamed, with
+    (Grok, MiniMax M4 and M3.1 Flash, Kimi K3.1 Pro and K3.2 Flash, Muse Spark), streamed, with
     its usage: as claudeHtml. */
 export async function chatHtml(input, onText) {
   const { provider } = modelFor('code', input.model);
@@ -3074,16 +3074,19 @@ export const openaiPoll = (id) =>
   openai(`responses/${encodeURIComponent(id)}`, 'GET', undefined, 10000);
 export const openaiCancel = (id) =>
   openai(`responses/${encodeURIComponent(id)}/cancel`, 'POST');
-/** What background response `r` used, priced. OpenAI counts cached tokens
-    within input_tokens. */
-const responseUsage = ({ model, usage: u }) =>
-  tokenUsage(model?.replace(/-\d{4}-\d{2}-\d{2}$/, ''), {
-    input:
-      (u?.input_tokens || 0) - (u?.input_tokens_details?.cached_tokens || 0),
-    cached: u?.input_tokens_details?.cached_tokens || 0,
+/** What background response `r` used, priced. OpenAI counts the tokens it
+    read from its cache, and those it wrote to it, within input_tokens. */
+const responseUsage = ({ model, usage: u = {} }) => {
+  const cached = u?.input_tokens_details?.cached_tokens || 0;
+  const cacheWrite = u?.input_tokens_details?.cache_write_tokens || 0;
+  return tokenUsage(model?.replace(/-\d{4}-\d{2}-\d{2}$/, ''), {
+    input: Math.max(0, (u?.input_tokens || 0) - cached - cacheWrite),
+    cached,
+    cacheWrite,
     output: u?.output_tokens || 0,
     thinking: u?.output_tokens_details?.reasoning_tokens,
   });
+};
 /** A background response in the studio's job vocabulary; one that ended
     without a page says what it used all the same. */
 export function openaiState(r) {

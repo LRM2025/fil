@@ -4,7 +4,7 @@ import { splitFront, textBytes } from '../src/backend/docEdit.js';
 
 /* Ask Claude, on a selected Markdown document (canvasNodes.jsx DocAsk):
    someone says what should change, or what should come next, and Claude
-   Sonnet 5.5 either rewrites the whole document as they ask (Rewrite) or
+   Sonnet 5.6 either rewrites the whole document as they ask (Rewrite) or
    adds to it in its own structure and voice (Add to it: a story's numbered
    beats go on from the last). The canvas saves what comes back as one step
    to undo. A helper call, like a workflow's friendly start: nothing that
@@ -175,7 +175,7 @@ export function resolveDocEdit(raw, { text = '', mode, name = '' }) {
 async function askClaude(system, content) {
   const client = claude({ timeout: 60000, maxRetries: 1 }, 'document-edit');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 8000,
     output_config: {
       effort: 'low',

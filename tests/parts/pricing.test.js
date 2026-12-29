@@ -14,7 +14,7 @@ const price = (medium, id, s = {}) => creditsFor(modelFor(medium, id), s);
 
 test('GPT Image follows OpenAI’s token prices and calculator', () => {
   assert.equal(
-    price('image', 'gpt-image-2.5-flare', {
+    price('image', 'gpt-image-2.6-flare', {
       ar: '1:1',
       res: '1k',
       quality: 'high',
@@ -22,8 +22,8 @@ test('GPT Image follows OpenAI’s token prices and calculator', () => {
     }),
     22,
   );
-  assert.equal(price('image', 'gpt-image-2.5-flare', {}), 30);
-  assert.equal(price('image', 'gpt-image-2.5-flare', { refs: 2 }), 33);
+  assert.equal(price('image', 'gpt-image-2.6-flare', {}), 30);
+  assert.equal(price('image', 'gpt-image-2.6-flare', { refs: 2 }), 33);
 });
 
 test('Ideogram 4.5 is priced by quality at any size, and high by references', () => {
@@ -107,24 +107,24 @@ test('Seedance 2.0 is metered by video tokens at ByteDance’s output sizes', ()
 });
 
 test('page runs hold the most they can cost and settle to their exact token cost', () => {
-  assert.equal(price('code', 'claude-opus-5-5'), 98);
+  assert.equal(price('code', 'claude-opus-5-6'), 98);
   assert.equal(
-    tokenUsd('claude-opus-5-5', { input: 10000, output: 20000 }),
+    tokenUsd('claude-opus-5-6', { input: 10000, output: 20000 }),
     0.44,
   );
   assert.equal(
     Math.round(
-      tokenUsd('gpt-6-astra', { input: 2000, cached: 1000, output: 20000 }) *
+      tokenUsd('gpt-6.3-astra', { input: 2000, cached: 1000, output: 20000 }) *
         1e6,
     ) / 1e6,
-    1.021,
+    0.8164,
   );
   assert.equal(cents(0.0101), 2);
   assert.equal(cents(0.3), 30);
 });
 
 test('a node follows its reference with the nearest ratio the model offers', () => {
-  const ratios = modelFor('image', 'gpt-image-2.5-flare').ar;
+  const ratios = modelFor('image', 'gpt-image-2.6-flare').ar;
   assert.equal(nearestRatio(ratios, 1632, 2912), '9:16');
   assert.equal(nearestRatio(ratios, 2208, 1648), '4:3');
   assert.equal(nearestRatio(ratios, 1024, 1024), '1:1');

@@ -4247,7 +4247,7 @@ function PlanAgent({ kind, plan, asset, bridge, today, change, onDid }) {
         <div className="lv-cal-askbar">
           <small
             className="lv-ellipsis"
-            data-tip={`Claude Opus 5.5 reads ${reads}`}
+            data-tip={`Claude Opus 5.6 reads ${reads}`}
           >
             Reads {reads}
           </small>

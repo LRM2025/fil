@@ -4,7 +4,7 @@
    written. The canvas shows the same range on the node's Generate. */
 import { tokenUsd } from './models.js';
 
-export const FILL_MODEL = 'claude-opus-5-5';
+export const FILL_MODEL = 'claude-opus-5-6';
 // The most it writes, in tokens: a long table's rows.
 export const FILL_OUTPUT = 32000;
 const cents = (u) => Math.ceil(tokenUsd(FILL_MODEL, u) * 100);

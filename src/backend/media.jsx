@@ -571,7 +571,7 @@ export function modelItems(list, current, caps) {
 }
 
 /** Menu rows (`key` the model or a setting) with the one recommended for
-    code `format` said: Three.js and SVG are made best on Claude Opus 5.5 at
+    code `format` said: Three.js and SVG are made best on Claude Opus 5.6 at
     Extra high effort (bestCodeFor). */
 export function markRecommended(items, key, format) {
   const best = bestCodeFor(format);

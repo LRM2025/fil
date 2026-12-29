@@ -1,4 +1,5 @@
 import { uuid } from './jobs.js';
+import { currentModel } from './models.js';
 import { editText, INSERT_HELP } from '../src/backend/video/ops.js';
 import * as E from '../src/backend/video/edit.js';
 import { SCENE_FIELDS } from '../src/data/sceneFields.js';
@@ -21,7 +22,7 @@ export const MAX_PICKED = 40;
 export const MAX_GEN = 4;
 const CLIP_ID = /^[\w:-]{1,40}$/;
 // The models a message from the video editor may pick: the chat's own.
-export const AGENT_MODELS = ['claude-sonnet-5-5'];
+export const AGENT_MODELS = ['claude-sonnet-5-6'];
 // How much a reply thinks, picked in the Agent tab (medium when it isn't).
 export const AGENT_EFFORTS = ['low', 'medium', 'high'];
 // The longest playhead time taken, in seconds (six hours).
@@ -45,7 +46,7 @@ export function videoInput(v) {
   )
     return null;
   if (
-    !(v.model == null || AGENT_MODELS.includes(v.model)) ||
+    !(v.model == null || AGENT_MODELS.includes(currentModel(v.model))) ||
     !(v.effort == null || AGENT_EFFORTS.includes(v.effort))
   )
     return null;
@@ -53,7 +54,7 @@ export function videoInput(v) {
     node: v.node,
     at: Math.round(at * 1000) / 1000,
     picked: [...new Set(picked)],
-    ...(v.model ? { model: v.model } : {}),
+    ...(v.model ? { model: currentModel(v.model) } : {}),
     ...(v.effort ? { effort: v.effort } : {}),
   };
 }

@@ -36,7 +36,7 @@ const SCHEMA = {
 // As a picture goes to Claude at its sharpest, and the most lines a picture lists.
 const READ_PX = 1568;
 const MOST_LINES = 40;
-// Sonnet 5.5 list prices, USD per million tokens.
+// Sonnet 5.6 list prices, USD per million tokens.
 const PRICE = { in: 2, out: 10 };
 
 /** Claude's answer, kept to boxes that are on the picture and hold something. */
@@ -70,7 +70,7 @@ export async function readPictureText({ image }) {
     .jpeg({ quality: 90 })
     .toBuffer();
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 4000,
     output_config: {
       effort: 'medium',
@@ -172,7 +172,7 @@ export async function findInPicture({ image, what }) {
     .jpeg({ quality: 90 })
     .toBuffer();
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 400,
     output_config: {
       effort: 'medium',

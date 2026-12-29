@@ -85,7 +85,7 @@ const NO_JOBS = new Map();
 const MAX_TEXT = 4000;
 // The Claude a message may pick (server/videoAgent.js AGENT_MODELS), the
 // canvas chat's own.
-const MODELS = [['claude-sonnet-5-5', 'Sonnet 5.5', 'The canvas chat’s own']];
+const MODELS = [['claude-sonnet-5-6', 'Sonnet 5.6', 'The canvas chat’s own']];
 const MODEL_KEY = 'fil.video.agentModel';
 // How much a reply thinks (server/videoAgent.js AGENT_EFFORTS): Balanced to
 // start, as a request may touch every scene.
@@ -1546,7 +1546,7 @@ export default function AgentTab({
             {a.price > 0 && (
               <small
                 className="node-cost lv-price lv-chat-price dz-price"
-                data-tip={`Claude Sonnet 5.5, billed to your Anthropic account for what it reads and writes, at most ${fmtCost(a.price)} a reply`}
+                data-tip={`Claude Sonnet 5.6, billed to your Anthropic account for what it reads and writes, at most ${fmtCost(a.price)} a reply`}
               >
                 ≤{fmtCost(a.price)}
               </small>

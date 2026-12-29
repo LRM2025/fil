@@ -1,6 +1,6 @@
 import { missingKey } from './keys.js';
 import { money } from '../src/data/money.js';
-import { claude, claudeSays } from './anthropic.js';
+import { UNSHAPED, claude, claudeSays, usageOf } from './anthropic.js';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import {
@@ -23,7 +23,13 @@ import {
   PLAN_KINDS,
   PLAN_SOUNDS,
 } from './nodePlan.js';
-import { FORMAT_LABEL, ARTICLE_MIME, rasterPath, tokenUsd } from './models.js';
+import {
+  FORMAT_LABEL,
+  ARTICLE_MIME,
+  rasterPath,
+  tokenUsd,
+  currentModel,
+} from './models.js';
 import { tokenUsage } from './code.js';
 import { providers } from './providers.js';
 import * as G from './canvasGraph.js';
@@ -109,7 +115,7 @@ import { undoTurn } from './turnUndo.js';
 import { KEPT_WHY, TURN_UNDO_MS, undoable } from '../src/data/turnUndo.js';
 
 /* Chats on a canvas (src/backend/ChatPanel.jsx). People write in a chat
-   beside the canvas; Claude Sonnet 5.5 answers with the canvas in view: its
+   beside the canvas; Claude Sonnet 5.6 answers with the canvas in view: its
    nodes, numbered, and the images sent or mentioned. When someone wants
    something made, the reply carries a plan in the shape Auto plans a
    Prompt node (server/nodePlan.js), which the chat shows as a card: on
@@ -127,7 +133,7 @@ import { KEPT_WHY, TURN_UNDO_MS, undoable } from '../src/data/turnUndo.js';
    into its row; the canvas sees it arrive through realtime. Tables and
    rules: server/db/schema.sql. */
 
-export const CHAT_MODEL = 'claude-sonnet-5-5';
+export const CHAT_MODEL = 'claude-sonnet-5-6';
 // Most a message holds, and the files and nodes it may bring.
 export const MAX_MESSAGE = 4000;
 export const MAX_UPLOADS = 8;
@@ -144,7 +150,7 @@ const REPLY_MAX = 19000;
 // tokens at most) and writes. Its run keeps what it used.
 const REPLY_TOKENS = 16000;
 // The models a canvas chat message may pick, the chat's own first.
-export const CHAT_MODELS = [CHAT_MODEL, 'claude-opus-5-5'];
+export const CHAT_MODELS = [CHAT_MODEL, 'claude-opus-5-6'];
 // How much a reply thinks, when the person picks (src/backend/claudePicks.js).
 const CHAT_EFFORTS = ['low', 'medium', 'high'];
 /** The most a reply by `model` costs, in cents (CHAT_CREDITS on the chat's
@@ -2080,6 +2086,12 @@ export async function runChat(admin, { message: id }, { startCode } = {}) {
               raw = '';
               m = await client.beta.messages.create(req);
             }
+            // (Not in the shape asked for: again, the same way.)
+            if (m.stop_reason === UNSHAPED) {
+              addUsage(tokens, m.usage);
+              raw = '';
+              m = await client.beta.messages.create(req);
+            }
             addUsage(tokens, m.usage);
             return m;
           },
@@ -2113,16 +2125,24 @@ export async function runChat(admin, { message: id }, { startCode } = {}) {
         const cents = usage ? costCents('anthropic', usage) : 0;
         return cents > 0 ? { usage, cents } : null;
       };
-    for (let round = 0; !agent; round++) {
-      raw = '';
-      message = await client.beta.messages
-        .stream({
-          ...request,
-          ...(round >= READ_ROUNDS ? { tool_choice: { type: 'none' } } : {}),
-          messages: turn,
-        })
+    // A streamed reply, asked again whole when it isn't in the shape asked for.
+    const replyTo = async (req) => {
+      const m = await client.beta.messages
+        .stream(req)
         .on('text', onDelta)
         .finalMessage();
+      if (m.stop_reason !== UNSHAPED) return m;
+      raw = '';
+      const again = await client.beta.messages.create(req);
+      return { ...again, usage: usageOf(m.usage, again.usage) };
+    };
+    for (let round = 0; !agent; round++) {
+      raw = '';
+      message = await replyTo({
+        ...request,
+        ...(round >= READ_ROUNDS ? { tool_choice: { type: 'none' } } : {}),
+        messages: turn,
+      });
       if (message.usage) counted = true;
       for (const k of Object.keys(used)) used[k] += message.usage?.[k] || 0;
       if (message.stop_reason !== 'tool_use' || round >= READ_ROUNDS) break;
@@ -2423,7 +2443,11 @@ export function chatInput(b) {
     // The model the chat picked (an editor's message says its own).
     !(
       b.model === undefined ||
-      (CHAT_MODELS.includes(b.model) && !video && !model3d && !deck && !design)
+      (CHAT_MODELS.includes(currentModel(b.model)) &&
+        !video &&
+        !model3d &&
+        !deck &&
+        !design)
     ) ||
     ![undefined, true, false].includes(b.newCanvas) ||
     (b.auto !== undefined &&
@@ -2459,7 +2483,7 @@ export function chatInput(b) {
     ...(deck ? { deck } : {}),
     ...(design ? { design } : {}),
     // The model that answers, when one's picked.
-    ...(b.model ? { model: b.model } : {}),
+    ...(b.model ? { model: currentModel(b.model) } : {}),
     // The task it's a step of (src/backend/chatTask.js; an editor's,
     // src/backend/agentTask.js).
     ...(task ? { task } : {}),
@@ -3528,7 +3552,9 @@ export async function handleChat(
         !uuid(body.workspaceId) ||
         !uuid(body.messageId) ||
         // Sent again on the Claude its editor or chat offers first.
-        ![undefined, AGENT_MODELS[0]].includes(body.model)
+        ![undefined, AGENT_MODELS[0]].includes(
+          body.model && currentModel(body.model),
+        )
       )
         return bad('Invalid reply.');
       const m = take(

@@ -198,7 +198,7 @@ test('what it makes goes with a code run only, and reaches the agent', () => {
   const run = generationInput(
     {
       medium: 'code',
-      model: 'claude-sonnet-5-5',
+      model: 'claude-sonnet-5-6',
       prompt: 'Add portraits',
       making: '- m1: a picture of a portrait',
     },
@@ -302,7 +302,7 @@ test('each item is priced on its model, a cutout on one that draws a clear backg
   const models = [
     { id: 'nano-banana-2.1', name: 'Nano Banana 2.1' },
     {
-      id: 'gpt-image-2.5-flare',
+      id: 'gpt-image-2.6-flare',
       name: 'GPT Image 2.5 Flare',
       transparent: true,
     },
@@ -358,7 +358,7 @@ test('each item is priced on its model, a cutout on one that draws a clear backg
     [
       [
         'm1',
-        'gpt-image-2.5-flare',
+        'gpt-image-2.6-flare',
         true,
         10,
         'facet:asset/',

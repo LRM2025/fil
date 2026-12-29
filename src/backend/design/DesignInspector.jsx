@@ -8396,7 +8396,7 @@ function EmbedSection({ info, api }) {
 
 /** A new picture for an image: what it should show (its alt text to
     start, or one of Claude's ideas), which model (the image model last used
-    here, else the default; GPT Image 2.5 Flare for a transparent PNG),
+    here, else the default; GPT Image 2.6 Flare for a transparent PNG),
     whether it starts from the picture there now, and its price. Its button,
     price and all, is the confirmation. */
 function RegenPopover({ anchor, info, computed, api, onClose }) {
@@ -8486,7 +8486,7 @@ function RegenPopover({ anchor, info, computed, api, onClose }) {
                 type="button"
                 className="fz-ideas-more"
                 disabled={ideas.busy || (!prompt.trim() && !ref)}
-                data-tip="More ideas from Claude Sonnet 5.5: other subjects for this spot"
+                data-tip="More ideas from Claude Sonnet 5.6: other subjects for this spot"
                 onClick={() => ideas.more(prompt)}
               >
                 <Icon name="shuffle" />
@@ -8542,7 +8542,7 @@ function RegenPopover({ anchor, info, computed, api, onClose }) {
             tip={
               drawsClear(model)
                 ? 'A clear background, as it has now'
-                : `${model?.name} can’t draw a clear background: this switches to GPT Image 2.5 Flare`
+                : `${model?.name} can’t draw a clear background: this switches to GPT Image 2.6 Flare`
             }
             on={clearOn}
             onChange={(on) => {

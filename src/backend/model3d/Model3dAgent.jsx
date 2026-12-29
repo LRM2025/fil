@@ -103,8 +103,8 @@ const EFFORT_KEY = 'fil.model3d.agentEffort';
 // The Claude a message may pick (server/model3dChat.js AGENT_MODELS), the
 // first the chat's own, and how much it thinks.
 export const MODELS = [
-  ['claude-sonnet-5-5', 'Sonnet 5.5', 'Quick and able, for most changes'],
-  ['claude-opus-5-5', 'Opus 5.5', 'Most capable, for harder builds and fixes'],
+  ['claude-sonnet-5-6', 'Sonnet 5.6', 'Quick and able, for most changes'],
+  ['claude-opus-5-6', 'Opus 5.6', 'Most capable, for harder builds and fixes'],
 ];
 export const EFFORTS = [
   ['low', 'Quick', 'Small, exact changes'],
@@ -1337,8 +1337,8 @@ export default function Model3dAgent({
                   <ClaudeMark />
                   <b>
                     {ideas.busy
-                      ? 'Claude Sonnet 5.5 is looking at the model…'
-                      : 'Ideas from Claude Sonnet 5.5'}
+                      ? 'Claude Sonnet 5.6 is looking at the model…'
+                      : 'Ideas from Claude Sonnet 5.6'}
                   </b>
                   {(ideas.list.length > 0 || ideas.error) && (
                     <button

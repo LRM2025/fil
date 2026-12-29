@@ -9384,7 +9384,7 @@ export default function DesignEditor({
               ...(lay?.text ? { layer: String(lay.text).slice(0, 2500) } : {}),
               ...(thread.length ? { said: saidText(thread) } : {}),
               // Claude Opus when that's the Claude picked; else the chat's.
-              ...(model?.id === 'claude-opus-5-5' ? { model: model.id } : {}),
+              ...(model?.id === 'claude-opus-5-6' ? { model: model.id } : {}),
               effort: ['low', 'medium', 'high'].includes(effort)
                 ? effort
                 : 'medium',

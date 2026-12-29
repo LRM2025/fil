@@ -91,7 +91,7 @@ const unsafe = (message) => Object.assign(new Error(message), { safe: true });
 async function askClaude(system, content, schema = WORDS_SCHEMA) {
   const client = claude({ timeout: 60000, maxRetries: 1 }, 'words');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 3000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
     betas: ['server-side-fallback-2026-07-01'],

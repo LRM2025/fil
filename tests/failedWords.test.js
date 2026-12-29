@@ -273,7 +273,7 @@ test('a chat reply Claude declines costs what it used', async () => {
   const run = await settled(rows[0].id);
   w.answer(null);
   assert.equal(run.status, 'failed');
-  const cost = tokenUsd('claude-sonnet-5-5', USED);
+  const cost = tokenUsd('claude-sonnet-5-6', USED);
   assert.ok(run.usd >= cost - 1e-9, `${run.usd}: ${run.error}`);
   assert.ok(run.cost >= Math.floor(cost * 100) && run.cost > 0);
 });
@@ -322,7 +322,7 @@ async function fill(docs, ask) {
       }),
     );
   const node = await w.put({ type: 'doc', text: '', filling: {} });
-  const job = await held(FILL_CREDITS, 'claude-opus-5-5');
+  const job = await held(FILL_CREDITS, 'claude-opus-5-6');
   await runMake(
     admin,
     {

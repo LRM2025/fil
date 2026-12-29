@@ -6,6 +6,56 @@ import { keyFor, keyMark } from './keys.js';
    keys, and always for Anthropic's own address. */
 const kept = new Map();
 
+/* From the 5.6 models on, a reply that didn't come out in the shape it was
+   asked for (a JSON schema, a strict tool) stops with this, as a finished
+   reply whose content can't be used. Asking the same thing again can work, so
+   `create` asks once more, and the reply's usage counts both, since both are
+   billed. Still wrong the second time, it's an error people can read. A
+   streamed reply is the caller's to ask again: some of its words may be on
+   screen already. */
+export const UNSHAPED = 'schema_enforcement_failed';
+const COUNTS = [
+  'input_tokens',
+  'output_tokens',
+  'cache_read_input_tokens',
+  'cache_creation_input_tokens',
+];
+
+/** Two replies' usage as one: their tokens added up. */
+export function usageOf(a = {}, b = {}) {
+  const out = { ...a, ...b };
+  for (const k of COUNTS)
+    if (a?.[k] != null || b?.[k] != null)
+      out[k] = (a?.[k] || 0) + (b?.[k] || 0);
+  if (a?.cache_creation || b?.cache_creation)
+    out.cache_creation = Object.fromEntries(
+      ['ephemeral_5m_input_tokens', 'ephemeral_1h_input_tokens'].map((k) => [
+        k,
+        (a?.cache_creation?.[k] || 0) + (b?.cache_creation?.[k] || 0),
+      ]),
+    );
+  return out;
+}
+
+/** The error a reply still out of shape ends with. */
+export const unshaped = (usage) =>
+  Object.assign(
+    new Error('Claude’s answer came back in the wrong shape. Try again.'),
+    { safe: true, usage },
+  );
+
+/** `create`, asked once more when the reply is out of shape. */
+export const shaped = (create) => (body, more) =>
+  body?.stream ? create(body, more) : askedAgain(create, body, more);
+async function askedAgain(create, body, more) {
+  const first = await create(body, more);
+  if (first?.stop_reason !== UNSHAPED) return first;
+  const again = await create(body, more);
+  const usage = usageOf(first.usage, again?.usage);
+  if (again?.stop_reason === UNSHAPED) throw unshaped(usage);
+  return { ...again, usage };
+}
+
 /** What Claude's API error `e` means for the person, in a sentence; '' for
     an error that isn't the API's. */
 export function claudeSays(e) {
@@ -45,7 +95,7 @@ export function claude(options = {}, task = '') {
     baseURL: 'https://api.anthropic.com',
   });
   const { messages } = client.beta;
-  const create = messages.create.bind(messages);
+  const create = shaped(messages.create.bind(messages));
   messages.create = (body, more) => {
     const asked = create(body, more);
     asked.then(
@@ -53,7 +103,10 @@ export function claude(options = {}, task = '') {
         task &&
         helperCost(task, { model: m.model || body.model, usage: m.usage }),
       // Said plainly to whoever asked, rather than as the API's own JSON.
+      // One that came back out of shape twice still cost what it cost.
       (e) => {
+        if (task && e?.usage)
+          helperCost(task, { model: body.model, usage: e.usage });
         const says = claudeSays(e);
         if (says) e.message = says;
       },

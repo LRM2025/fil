@@ -1,5 +1,6 @@
 import { money } from '../src/data/money.js';
 import { uuid } from './jobs.js';
+import { currentModel } from './models.js';
 import { cleanAgentOps, SIDES } from './model3d.js';
 import { MOTION_CODE } from '../src/backend/model3d/procMotions.js';
 import {
@@ -133,7 +134,7 @@ const PART = /^[\w-]{1,24}$/;
 export const CODE_KINDS = ['build', 'shape', 'paint', 'part', 'animate'];
 // The Claude a 3D message may pick (the first is the chat's own), and how
 // much it thinks.
-export const AGENT_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5'];
+export const AGENT_MODELS = ['claude-sonnet-5-6', 'claude-opus-5-6'];
 export const AGENT_EFFORTS = ['low', 'medium', 'high'];
 
 /** The `model3d` a chat message sent from the 3D editor brings, checked:
@@ -169,7 +170,7 @@ export function model3dInput(v) {
   )
     return null;
   if (
-    !(v.model == null || AGENT_MODELS.includes(v.model)) ||
+    !(v.model == null || AGENT_MODELS.includes(currentModel(v.model))) ||
     !(v.effort == null || AGENT_EFFORTS.includes(v.effort))
   )
     return null;
@@ -182,7 +183,7 @@ export function model3dInput(v) {
     picked: [...new Set(picked)],
     ...(check ? { check } : {}),
     ...(motion ? { motion } : {}),
-    ...(v.model ? { model: v.model } : {}),
+    ...(v.model ? { model: currentModel(v.model) } : {}),
     ...(v.effort ? { effort: v.effort } : {}),
     ...(run ? { run } : {}),
   };

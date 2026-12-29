@@ -1,5 +1,6 @@
 import { uuid } from './jobs.js';
 import { AGENT_MODELS, AGENT_EFFORTS } from './deckChat.js';
+import { currentModel } from './models.js';
 
 /* Design's agent working with Fil's tools (src/backend/design/DesignEditor.jsx):
    the canvas's chat (server/chat.js), asked from inside Design, as the
@@ -38,7 +39,7 @@ export function designInput(v) {
   if (!short(v.layer, MAX_DESIGN_LAYER) || !short(v.said, MAX_DESIGN_SAID))
     return null;
   if (
-    !(v.model == null || AGENT_MODELS.includes(v.model)) ||
+    !(v.model == null || AGENT_MODELS.includes(currentModel(v.model))) ||
     !(v.effort == null || AGENT_EFFORTS.includes(v.effort))
   )
     return null;
@@ -48,7 +49,7 @@ export function designInput(v) {
     node: v.node,
     ...(layer ? { layer } : {}),
     ...(said ? { said } : {}),
-    ...(v.model ? { model: v.model } : {}),
+    ...(v.model ? { model: currentModel(v.model) } : {}),
     ...(v.effort ? { effort: v.effort } : {}),
   };
 }

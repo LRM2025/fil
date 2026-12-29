@@ -122,7 +122,7 @@ export const SETTINGS = {
     type: 'string',
     maxLength: 60,
     description:
-      'A model id from list_models. Leave out for the default (for an image whose prompt asks for a transparent background, GPT Image 2.5 Flare: only GPT Image makes transparent PNGs; for code in format three or svg, Claude Opus 5.5 at xhigh effort, which makes them best).',
+      'A model id from list_models. Leave out for the default (for an image whose prompt asks for a transparent background, GPT Image 2.6 Flare: only GPT Image makes transparent PNGs; for code in format three or svg, Claude Opus 5.6 at xhigh effort, which makes them best).',
   },
   aspect_ratio: {
     type: 'string',
@@ -2731,7 +2731,7 @@ export const TOOL_SPECS = [
     name: 'turn_into_skill',
     title: 'Turn a flow into a skill',
     description:
-      'Writes an agent skill (SKILL.md) from the flow that led to a node: its prompts, documents, settings and images, so the work can be made again. Adds a Skill node fed by that node and runs it on Claude Sonnet 5.5. check_node returns the SKILL.md text, ready to save in a skills folder. Spends up to max_cents (0 returns the price).',
+      'Writes an agent skill (SKILL.md) from the flow that led to a node: its prompts, documents, settings and images, so the work can be made again. Adds a Skill node fed by that node and runs it on Claude Sonnet 5.6. check_node returns the SKILL.md text, ready to save in a skills folder. Spends up to max_cents (0 returns the price).',
     inputSchema: {
       type: 'object',
       properties: {

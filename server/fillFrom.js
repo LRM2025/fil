@@ -1,4 +1,4 @@
-import { claude } from './anthropic.js';
+import { UNSHAPED, claude, unshaped } from './anthropic.js';
 import sharp from 'sharp';
 import { costCents, settleCredits, take, updateJob, uuid } from './jobs.js';
 import { endFailed } from './failedRuns.js';
@@ -27,7 +27,7 @@ import { docFileKind } from '../src/backend/longDocs.js';
    Table, Calculator, Markdown or Plain text picked. The canvas adds
    the node at once, marked `filling`, and this reads what's connected (a
    picture as Claude sees it, a tall screenshot in parts it reads whole,
-   documents' and prompts' words, a page's HTML) and has Claude Opus 5.5
+   documents' and prompts' words, a page's HTML) and has Claude Opus 5.6
    write the node: a table's rows and columns, a calculator's lines, or a
    document. Written into the node, `filling` goes; one that fails says why
    in `fillError`. A run of its own (`job`), as a page is: Generate shows
@@ -437,6 +437,7 @@ export async function askClaude(system, content, schema, max = FILL_OUTPUT) {
   try {
     if (message.stop_reason === 'refusal')
       throw unsafe('Claude declined to make this from what’s connected.');
+    if (message.stop_reason === UNSHAPED) throw unshaped();
     if (message.stop_reason === 'max_tokens')
       throw unsafe(
         'That’s too much to make in one go. Connect less, or a smaller part.',

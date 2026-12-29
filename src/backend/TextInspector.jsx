@@ -446,7 +446,7 @@ function AskClaude({ text, name, onAsk }) {
               ? `Claude is ${busy === 'rewrite' ? 'rewriting' : 'adding to'} ${name || 'it'}…`
               : said
                 ? `Saved as a new version · ${said}`
-                : 'Claude Sonnet 5.5 changes it, saved as a new version you can go back from.'}
+                : 'Claude Sonnet 5.6 changes it, saved as a new version you can go back from.'}
         </p>
       )}
     </Sec>

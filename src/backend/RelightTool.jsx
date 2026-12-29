@@ -14,7 +14,7 @@ import {
 } from './ImageTools.jsx';
 
 // The model Relight starts on: the one that keeps the most of the picture.
-const RELIGHT_MODEL = 'gpt-image-2.5-sunburst';
+const RELIGHT_MODEL = 'gpt-image-2.6-sunburst';
 
 /* Relight: the same picture under another light. A lamp is dragged over it,
    with a rough look at the light drawn right there for free, and the look

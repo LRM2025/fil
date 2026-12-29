@@ -6,7 +6,7 @@ import { answerStep } from './takes.js';
    film's scenes), as it checks pictures (server/takes.js), before the
    next scene is built from its last frame (WorkspaceCanvas). The studio
    draws a few of its frames with Fil's own scene runtime and measures
-   them; Claude Sonnet 5.5 looks at them
+   them; Claude Sonnet 5.6 looks at them
    beside the scene before's last frame, what was measured, the scene's
    prompt, the film's documents and the scene's
    code, against the film's quality bar, and finds the faults an edit of
@@ -185,7 +185,7 @@ export async function checkScene({
       .join('\n\n'),
   });
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 4000,
     output_config: {
       effort: 'medium',

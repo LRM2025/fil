@@ -97,7 +97,7 @@ test('a page Claude is cut off writing counts toward an agent’s daily limit', 
     await use('add_node', {
       canvas_id: canvas,
       kind: 'code',
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       inputs: [prompt],
     }),
   );
@@ -112,7 +112,7 @@ test('a page Claude is cut off writing counts toward an agent’s daily limit', 
   w.answer(null);
   assert.match(seen, /run failed/);
   assert.match(seen, /It cost \$0\.\d\d/);
-  const cost = mod.models.tokenUsd('claude-opus-5-5', USED) * 100;
+  const cost = mod.models.tokenUsd('claude-opus-5-6', USED) * 100;
   const used = await spent();
   assert.ok(used > 0 && used >= Math.floor(cost), `${used} of ${cost}`);
   // Until its limit is used up.
@@ -141,7 +141,7 @@ test('Claude looking at a picture counts toward an agent’s daily limit', async
   // Declined, it's paid for all the same.
   w.answer(claudeSays({ stop: 'refusal' }));
   assert.equal((await read()).bad, true);
-  const cost = Math.ceil(mod.models.tokenUsd('claude-sonnet-5-5', USED) * 100);
+  const cost = Math.ceil(mod.models.tokenUsd('claude-sonnet-5-6', USED) * 100);
   assert.equal(await spent(), cost);
   const blocked = await read();
   w.answer(null);

@@ -10,7 +10,7 @@ import { LANGUAGES } from '../data/languages.js';
    words (and the minutes, dubbed), held, and settled at cost. */
 
 export const TRANSLATE_MODEL = 'fil/video-translate';
-export const TRANSLATE_CLAUDE = 'claude-opus-5-5';
+export const TRANSLATE_CLAUDE = 'claude-opus-5-6';
 /** The languages captions can be put into: [code, name]. */
 export { LANGUAGES };
 export const languageOf = (code) =>

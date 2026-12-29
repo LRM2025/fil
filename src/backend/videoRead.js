@@ -8,7 +8,7 @@
 
 export const READ_MODEL = 'fil/video-read';
 // What the summary's model is; Gemini reads the picture.
-export const READ_CLAUDE = 'claude-sonnet-5-5';
+export const READ_CLAUDE = 'claude-sonnet-5-6';
 export const READ_GEMINI = 'gemini-3.8-flash';
 // Gemini takes files up to 2 GB: a larger video is read by what's said.
 export const LOOK_MAX = 2 * 1024 ** 3;

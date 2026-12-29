@@ -2,7 +2,7 @@ import { claude } from './anthropic.js';
 import { LAYOUTS, MOTIONS, TAGS, TYPE } from '../src/data/taste.js';
 import { cleanArt, cleanDraft, cleanLooks } from '../src/backend/taste.js';
 
-/* Sonnet 5.5's quick draft of a site before it's made, for the taste picker
+/* Sonnet 5.6's quick draft of a site before it's made, for the taste picker
    (src/backend/TastePicker.jsx): what the brief's
    hero says and what follows it, what its look leans towards, its own
    ranking of each step's choices with a reason, palettes made for the
@@ -185,11 +185,11 @@ export const ART_SCHEMA = {
   additionalProperties: false,
 };
 
-/** One Claude Sonnet 5.5 answer as JSON in `schema`, quickly. */
+/** One Claude Sonnet 5.6 answer as JSON in `schema`, quickly. */
 async function askClaude(system, text, schema, maxTokens = 4000) {
   const client = claude({ timeout: 60000, maxRetries: 1 }, 'site-draft');
   const message = await client.beta.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: maxTokens,
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
     system,

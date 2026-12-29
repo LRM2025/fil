@@ -42,6 +42,7 @@ import {
 } from '../composerBits.jsx';
 import { useSkills, loadSkills } from '../skills.js';
 import {
+  currentModel,
   MAX_HISTORY,
   MAX_HISTORY_ITEM,
   PROVIDER_NAMES,
@@ -63,7 +64,7 @@ import { AgentWork, askerOf } from '../AgentWork.jsx';
 import { changeOf, changeTaken, workGoing } from './workTurns.js';
 
 /* The Design tab's agent: answers questions about the page and asks a code
-   model (Claude Sonnet 5.5 unless another is picked) to change its code,
+   model (Claude Sonnet 5.6 unless another is picked) to change its code,
    making the change as surgical edits (find and replace; OpenAI's write the
    page whole), a new version of the page. Each message is read first
    (server/agentMedia.js): a question is answered in the thread, with
@@ -90,12 +91,12 @@ const EFFORTS = [
 ];
 // The model menu: a row for each maker, which picks the model under its
 // name (the one in use, if it's that maker's, else its default: quick and
-// exact for edits, as Sonnet 5.5 is Claude's; MiniMax's fastest) and, with
+// exact for edits, as Sonnet 5.6 is Claude's; MiniMax's fastest) and, with
 // more than one, opens them all in a column beside it (ui.jsx).
 const MAKER_DEFAULT = {
-  anthropic: 'claude-sonnet-5-5',
-  openai: 'gpt-6.1-sol',
-  google: 'gemini-4-argon',
+  anthropic: 'claude-sonnet-5-6',
+  openai: 'gpt-6.2-sol',
+  google: 'gemini-4-carbon',
   meta: 'muse-spark-1.3',
   minimax: 'minimax-m3.1-flash',
 };
@@ -1892,12 +1893,14 @@ export default function DesignAgent({
     omit: ['plan'],
     onAct: (act) => (act === 'model' ? modelChip : effortChip).current?.click(),
   });
-  // Claude Sonnet 5.5 unless another was picked: quick and exact for edits.
+  // Claude Sonnet 5.6 unless another was picked: quick and exact for edits.
   // (Of those this server runs.)
   const ready = agent.models.filter((m) => !agent.off?.(m));
   const model =
     ready.find((m) => m.id === modelId) ||
-    ready.find((m) => m.id === 'claude-sonnet-5-5') ||
+    // (One picked before a newer model followed it is that newer one now.)
+    ready.find((m) => m.id === currentModel(modelId)) ||
+    ready.find((m) => m.id === 'claude-sonnet-5-6') ||
     ready[0];
   useEffect(() => {
     let on = true;

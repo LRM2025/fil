@@ -2650,13 +2650,13 @@ function Studio({ route }) {
     const out = await api('videoImport', request);
     return out;
   };
-  /** Variation directions for a multi-image run (Claude Sonnet 5.5). */
+  /** Variation directions for a multi-image run (Claude Sonnet 5.6). */
   const planVariations = (payload) =>
     api('vary', { ...payload, workspaceId, ...canvasArgs() });
-  /** Auto: the nodes a prompt becomes, as options to confirm (Claude Sonnet 5.5). */
+  /** Auto: the nodes a prompt becomes, as options to confirm (Claude Sonnet 5.6). */
   const planNodes = (payload) =>
     api('plan', { ...payload, workspaceId, ...canvasArgs() });
-  /** Prompts for a page's pictures (Claude Sonnet 5.5). */
+  /** Prompts for a page's pictures (Claude Sonnet 5.6). */
   const pageImagePrompts = (payload) =>
     api('pageImagePrompts', { ...payload, workspaceId, ...canvasArgs() });
   /** A new version of a page with some pictures replaced; costs nothing. */
@@ -2759,7 +2759,7 @@ function Studio({ route }) {
     },
     [assets, db],
   );
-  /** Sonnet 5.5's verdict on a run before it starts, with any proposal. */
+  /** Sonnet 5.6's verdict on a run before it starts, with any proposal. */
   const reviewRun = (payload) =>
     api('review', { ...payload, workspaceId, ...canvasArgs() });
   // Runs sent and not in the list yet, shown ahead of it.

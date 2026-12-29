@@ -454,7 +454,7 @@ const noteOf = (a) => (a.note?.trim() ? { note: a.note.trim() } : {});
 // Image models that change an image they're given (not upscalers or cutouts).
 const canEdit = (m) => m.images > 0 && !imageTool(m);
 /** How early a model that draws transparency is tried for an image that
-    asks for it: the default image model, then GPT Image 2.5 Flare. */
+    asks for it: the default image model, then GPT Image 2.6 Flare. */
 const clearRank = (m, kind) =>
   m.id === modelFor(kind).id ? 2 : m.id === TRANSPARENT_IMAGE ? 1 : 0;
 /** The model for `kind` an agent asked for, or the default (for an image
@@ -477,7 +477,7 @@ function modelAsked(kind, id, fits = () => true, prompt = '', format = null) {
             .filter((x) => x.transparent)
             // The ones the app starts a transparent picture on first: the
             // default image model when it draws them (Nano Banana 3.0), else
-            // GPT Image 2.5 Flare.
+            // GPT Image 2.6 Flare.
             .sort((x, y) => clearRank(y, kind) - clearRank(x, kind))
         : [];
     const best = kind === 'code' && bestCodeFor(format);
@@ -1363,7 +1363,7 @@ async function rendered(ctx, canvas, id, asked, wait) {
 // Its Claude, the seconds a tab has to take it up before edit_model says no
 // tab has this canvas open, the most a run may be allowed, and how long the
 // same words count as the same ask.
-const AGENT_REPLY_MODEL = 'claude-sonnet-5-5';
+const AGENT_REPLY_MODEL = 'claude-sonnet-5-6';
 const PICKUP_WAIT = 6;
 const RUN_MOST = 300;
 const AGAIN_AFTER = 15 * 60 * 1000;
@@ -6109,10 +6109,10 @@ const RUN = {
       )
     )
       throw new ToolError(`A skill can’t be written from “${src.name}”.`);
-    // Claude Sonnet 5.5, where the canvas runs its skills, when it's set up.
+    // Claude Sonnet 5.6, where the canvas runs its skills, when it's set up.
     const writer = modelAsked(
       'code',
-      providers().anthropic ? 'claude-sonnet-5-5' : null,
+      providers().anthropic ? 'claude-sonnet-5-6' : null,
     );
     const content = G.freshNode(
       g,

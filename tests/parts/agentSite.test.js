@@ -6,7 +6,7 @@ import { generationInput } from '../../server/higgsfield.js';
 const PAGE =
   '<!doctype html><html><body><h1 data-fil-bind="site.name">Orbit</h1></body></html>';
 const edit = {
-  model: 'claude-sonnet-5-5',
+  model: 'claude-sonnet-5-6',
   format: 'site',
   edit: true,
   prompt: 'Add a testimonials section after the features',
@@ -69,7 +69,7 @@ test('the site’s pages go with a page run, and only one', () => {
     generationInput(
       {
         medium: 'code',
-        model: 'claude-sonnet-5-5',
+        model: 'claude-sonnet-5-6',
         prompt: 'Add a link to pricing',
         format: 'site',
         ...body,

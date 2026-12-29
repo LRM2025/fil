@@ -8,7 +8,7 @@
    `x-goog-api-key`): Gemini TTS and Lyria, both through generateContent. */
 
 import { keyFor } from './keys.js';
-import { AUDIO_USD, voicePerChar } from './models.js';
+import { AUDIO_USD, songUsd, voicePerChar } from './models.js';
 
 const ELEVEN = 'https://api.elevenlabs.io/';
 // ElevenLabs' speech models, all on text-to-speech with the same voices.
@@ -79,7 +79,7 @@ export function audioRequest({
       path: `v1/text-to-speech/${encodeURIComponent(voice)}${mp3}`,
       body: { text: prompt, model_id: model },
     };
-  if (model === 'eleven_text_to_sound_v2')
+  if (/^eleven_text_to_sound_/.test(model))
     return {
       provider: 'elevenlabs',
       path: `v1/sound-generation${mp3}`,
@@ -257,7 +257,7 @@ export async function audioRun(input) {
   const data = await response.json();
   const file = geminiAudio(data);
   let usd;
-  if (input.kind === 'music') usd = AUDIO_USD.lyriaSong;
+  if (input.kind === 'music') usd = songUsd(input.model);
   else {
     const u = data.usageMetadata || {};
     const g = AUDIO_USD.gemini;

@@ -6,7 +6,7 @@ import { imageDims } from './magnific.js';
 import { keepOriginal, lossless } from './outpaint.js';
 import { keepDetail } from './relight.js';
 
-/* OpenAI: the Image API for GPT Image 2.5 and the Responses API for HTML. */
+/* OpenAI: the Image API for GPT Image 2.6 and the Responses API for HTML. */
 
 /** A request to the OpenAI API. `body` is JSON, or FormData for uploads. With
     `stream` the response itself is returned once OpenAI accepts the request. */

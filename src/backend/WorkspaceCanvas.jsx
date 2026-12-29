@@ -75,7 +75,7 @@ const phoneNow = () =>
   !!window.matchMedia?.('(pointer: coarse)').matches &&
   !window.matchMedia?.('(min-width: 900px)').matches;
 // The Claude a step of the 3D agent runs on (the editor's agent picks its own).
-const AGENT_REPLY_MODEL = 'claude-sonnet-5-5';
+const AGENT_REPLY_MODEL = 'claude-sonnet-5-6';
 import {
   addItems as addToEdit,
   newEdit,
@@ -905,7 +905,7 @@ const cut = (t, max) => {
 // server/review.js): a long story's last pages included.
 const NOTES_MAX = 24000;
 /** A decision kept on the node it was made for (`decided`), which the
-    chat shows (ChatPanel.jsx): Sonnet 5.5's plan or review (`by`), what
+    chat shows (ChatPanel.jsx): Sonnet 5.6's plan or review (`by`), what
     it said and asked, its options and the one picked (-1: run as it
     was). */
 const decisionOf = (by, r, picked, extra = {}) => ({
@@ -1010,7 +1010,7 @@ export function fileItems(asset, doc) {
 // returns a node's aspect ratio to following its reference. Quality isn't
 // one: every node starts at the model's default (medium).
 const PREF_KEYS = ['ar', 'res', 'n', 'dur', 'voice', 'effort', 'format'];
-// Runs Claude Sonnet 5.5 reviews before they start (every kind that makes
+// Runs Claude Sonnet 5.6 reviews before they start (every kind that makes
 // something from a prompt), and the settings it reads.
 const REVIEWED = ['image', 'video', '3d', 'code', 'audio'];
 const REVIEW_SETTINGS = [
@@ -1456,7 +1456,7 @@ function Board({
   // A chat plan whose Prompt node was just placed: applied once the canvas
   // has the node and its links (the effect after `placed`).
   const [chatApply, setChatApply] = useState(null);
-  // Sonnet 5.5 reviews image, video and 3D runs before they start: the
+  // Sonnet 5.6 reviews image, video and 3D runs before they start: the
   // proposal open on each node, and each node's run already reviewed or
   // chosen as it is, which starts without another review.
   const [reviews, setReviews] = useState({});
@@ -1489,7 +1489,7 @@ function Board({
       medium, while the server can run it, else the medium's default; with
       `images`, the first of those that takes that many references (null
       when none does). An image whose prompt `text` asks for a transparent
-      background starts on GPT Image 2.5 Flare, unless that one makes those
+      background starts on GPT Image 2.6 Flare, unless that one makes those
       too. */
   const startModel = (kind, text, images = 0) => {
     const ok = (x) => !unavailable(x, capabilities);
@@ -1497,7 +1497,7 @@ function Board({
       startModelFor(kind, { last: lastModels[kind], ready: ok, images }) ||
       (images ? null : firstModel(kind, capabilities));
     // A transparent PNG from one that can't make it: the default image
-    // model when it can (Nano Banana 3.0), else GPT Image 2.5 Flare.
+    // model when it can (Nano Banana 3.0), else GPT Image 2.6 Flare.
     const clear =
       kind === 'image' &&
       !usual?.transparent &&
@@ -3347,7 +3347,7 @@ function Board({
         // A note on a finished run, such as a model that couldn't be rigged.
         note: job?.status === 'completed' ? job.error : null,
         status,
-        // Sonnet 5.5's proposal for the next run, until one is chosen.
+        // Sonnet 5.6's proposal for the next run, until one is chosen.
         review: reviews[n.id] || null,
         // What its rows can pick: the models that run here for this node
         // and for the images it makes first, and each one's last settings.
@@ -7304,14 +7304,14 @@ function Board({
         );
       return { key: id, asset: out.asset, refreshed, name };
     }
-    // (The agent's model, else Claude Sonnet 5.5.)
+    // (The agent's model, else Claude Sonnet 5.6.)
     const model =
       (modelId &&
         makersFor('code').find(
           (m) => m.id === modelId && !unavailable(m, capabilities),
         )) ||
       makersFor('code').find(
-        (m) => m.id === 'claude-sonnet-5-5' && !unavailable(m, capabilities),
+        (m) => m.id === 'claude-sonnet-5-6' && !unavailable(m, capabilities),
       ) ||
       makersFor('code').find((m) => !unavailable(m, capabilities));
     if (!model) throw new Error('No model can make a page here yet.');
@@ -9430,7 +9430,7 @@ function Board({
     });
   /** An image node whose prompt starts asking for a transparent background
       moves to a model that makes one (startModel: the default, Nano Banana
-      3.0, else GPT Image 2.5 Flare) when its model can't (Nano Banana 2.1
+      3.0, else GPT Image 2.6 Flare) when its model can't (Nano Banana 3.0
       fills every pixel), keeping the settings Flare takes. Only
       as the ask is written, so a model picked after it stays. */
   function toTransparent(id, prompt) {
@@ -9553,7 +9553,7 @@ function Board({
       ? { asset: docFile(n, a.mime_type === TEXT_MIME, text, version) }
       : null;
   }
-  /** Markdown document `id` rewritten or added to by Claude Sonnet 5.5
+  /** Markdown document `id` rewritten or added to by Claude Sonnet 5.6
       (server/docEdit.js) as `instruction` asks, saved as one step to undo;
       the toast says what changed and can undo it. Throws why it couldn't,
       for the inspector's box (canvasNodes.jsx DocAsk). */
@@ -10375,7 +10375,7 @@ function Board({
         ? tasteIds((contentOf(id) || c).taste)
         : null;
     try {
-      // Several images: Claude Sonnet 5.5 writes a direction for each, and
+      // Several images: Claude Sonnet 5.6 writes a direction for each, and
       // each image runs as its own job with its own prompt.
       // An edit runs as written: every image is a take on the same change,
       // and so does Repeat: takes of the prompt as written, to keep the best.
@@ -11333,7 +11333,7 @@ function Board({
     for (const a of info.get(sels[0])?.pasted || []) wholePicture(a);
   }, [editable, sels, byId, info]);
   // The node being set up is reviewed ahead: once the one selected has sat
-  // unchanged for a moment, outside its prompt field, Sonnet 5.5 reviews the
+  // unchanged for a moment, outside its prompt field, Sonnet 5.6 reviews the
   // run it would start. Its button then says Plan or Generate truthfully,
   // and pressing it doesn't wait. Each run is reviewed once; a template
   // always proposes takes, so it isn't asked ahead.
@@ -11396,7 +11396,7 @@ function Board({
     // The review reads this render's state; only these changes matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sels, info, editable, capabilities]);
-  /** Starts a run once Claude Sonnet 5.5 has reviewed it: a run set up well
+  /** Starts a run once Claude Sonnet 5.6 has reviewed it: a run set up well
       goes straight on; otherwise the node asks which proposal to take.
       `answer` is the user's own direction for an open review, which asks
       again. A review done ahead (as the node was set up) is used as is.
@@ -11988,7 +11988,7 @@ function Board({
     ]);
     const why = blocked() || making.find((m) => m.plan.issue)?.plan.issue;
     if (why) return toast(why, { bad: true });
-    // Sonnet 5.5 wrote these prompts; they run without another review.
+    // Sonnet 5.6 wrote these prompts; they run without another review.
     for (const m of making) {
       approved.current.set(m.id, runKey('image', m.plan));
       submit(m.id, 'image', m.plan, m.content);
@@ -12062,7 +12062,7 @@ function Board({
     hostRef.current?.querySelector(
       `.node[data-node="${id}"] .node-f .btn-primary`,
     );
-  /** Auto: Claude Sonnet 5.5 plans the nodes prompt `id` becomes, and the
+  /** Auto: Claude Sonnet 5.6 plans the nodes prompt `id` becomes, and the
       plan waits for confirmation. The same text reopens its last plan. */
   async function autoPlan(id, anchor) {
     const p = byId.get(id);
@@ -12193,7 +12193,7 @@ function Board({
   }
   /** New pictures for page `id`'s pictures at `indexes`: one an image node
       feeding the page made runs that node again; the rest get new image
-      nodes from prompts Claude Sonnet 5.5 writes, the lead first and the
+      nodes from prompts Claude Sonnet 5.6 writes, the lead first and the
       others matched to it. The page takes them, as a new version, once
       they're made (the filling effect). */
   async function fillPage(id, indexes) {
@@ -12430,13 +12430,13 @@ function Board({
     return { text: text || 'This node has nothing before it.', images };
   };
   /** Turn into skill: a Code node writing a SKILL.md from the flow before
-      node `id`, on Claude Sonnet 5.5 where it runs. It waits for Generate,
+      node `id`, on Claude Sonnet 5.6 where it runs. It waits for Generate,
       which shows the cost, and takes optional direction in its prompt. */
   function turnIntoSkill(id) {
     const src = byId.get(id);
     if (!src || !guard()) return;
     const model =
-      [modelFor('code', 'claude-sonnet-5-5'), ...makersFor('code')].find(
+      [modelFor('code', 'claude-sonnet-5-6'), ...makersFor('code')].find(
         (m) => m && !unavailable(m, capabilities),
       ) || firstModel('code', capabilities);
     const made = addNode('code', null, [src], {
@@ -18125,7 +18125,7 @@ function Board({
           v: 'auto',
           label: 'Auto',
           sub: canPlan
-            ? 'Claude Sonnet 5.5 plans the nodes'
+            ? 'Claude Sonnet 5.6 plans the nodes'
             : 'Needs an Anthropic key',
           icon: 'spark',
           color: 'var(--accent)',
@@ -24486,7 +24486,7 @@ function Board({
                                       ])
                                     : null;
                                 },
-                                // What a message needs, read by Claude Sonnet 5.5
+                                // What a message needs, read by Claude Sonnet 5.6
                                 // before it's priced (free; the helper allowance;
                                 // server/agentMedia.js): an answer to a question, or
                                 // the pictures and videos a change makes. `thread` is
@@ -24603,7 +24603,7 @@ function Board({
                                     : null,
                                 // A change written as a plan first (plan mode), the
                                 // directions compared for one (variations) and a look
-                                // at what an edit made, each read by Claude Sonnet 5.5
+                                // at what an edit made, each read by Claude Sonnet 5.6
                                 // (server/agentPlan.js).
                                 writePlan: ({
                                   prompt,
@@ -24929,7 +24929,7 @@ function Board({
                                 },
                                 // Prompts for a new picture in place of the one
                                 // `prompt` describes, each another subject, written by
-                                // Claude Sonnet 5.5 from it, the picture there now and
+                                // Claude Sonnet 5.6 from it, the picture there now and
                                 // the words `around` it (free; the helper allowance),
                                 // none of `previous`.
                                 ideas: async ({
@@ -25192,7 +25192,7 @@ function Board({
                                     const model =
                                       makersFor('code').find(
                                         (m) =>
-                                          m.id === 'claude-sonnet-5-5' &&
+                                          m.id === 'claude-sonnet-5-6' &&
                                           !unavailable(m, capabilities),
                                       ) ||
                                       makersFor('code').find(

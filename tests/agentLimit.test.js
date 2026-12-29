@@ -207,7 +207,7 @@ test('captions and a cleaned voice count toward the limit', async () => {
 
 test('Claude looking for several things at once is held once, and counted at what it used', async () => {
   const { tokenUsd } = await import('../server/models.js');
-  const cost = tokenUsd('claude-sonnet-5-5', USED) * 100;
+  const cost = tokenUsd('claude-sonnet-5-6', USED) * 100;
   const name = 'Finds';
   const { use, spent } = await w.agent(name, 5);
   const image = await w.keep(

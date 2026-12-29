@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { keyFor } from './keys.js';
 
 /* OpenAI-compatible chat completions on the page models' own APIs: Grok on
-   xAI, MiniMax M3 and M3.1 Flash on MiniMax, Kimi K3.1 Pro and K3 on Moonshot AI and
+   xAI, MiniMax M4 and M3.1 Flash on MiniMax, Kimi K3.1 Pro and K3.2 Flash on Moonshot AI and
    Muse Wonder and Spark on Meta's Model API (server/code.js chatHtml writes the
    pages). The keys never leave the server (server/providers.js says which
    are set). */

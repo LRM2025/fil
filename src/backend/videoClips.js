@@ -11,7 +11,7 @@
    each a 9:16 video edit (video/clipsEdit.js). */
 
 export const CLIPS_MODEL = 'fil/video-clips';
-export const CLIPS_CLAUDE = 'claude-opus-5-5';
+export const CLIPS_CLAUDE = 'claude-opus-5-6';
 export const CLIPS_COUNTS = [5, 10, 15];
 export const CLIPS_LENGTHS = {
   auto: { label: 'Auto', s: [25, 90] },

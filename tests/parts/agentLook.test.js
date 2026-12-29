@@ -39,7 +39,7 @@ test('the planner picks the attached images an edit looks at, each once, from th
 
 const PAGE = '<!doctype html><html><body><h1>Orbit</h1></body></html>';
 const edit = {
-  model: 'claude-sonnet-5-5',
+  model: 'claude-sonnet-5-6',
   format: 'site',
   edit: true,
   prompt: 'Add an intro animation',
@@ -98,11 +98,11 @@ test('a new page keeps its images first and the list as it was, with nothing mar
 });
 
 test('an hour’s cache entry is paid at twice the input price, five minutes’ at 1.25 times', () => {
-  const usd = (u) => tokenUsd('claude-sonnet-5-5', u);
+  const usd = (u) => tokenUsd('claude-sonnet-5-6', u);
   assert.equal(usd({ cacheWrite1h: 1e6 }), 4);
   assert.equal(usd({ cacheWrite: 1e6 }), 2.5);
-  assert.equal(usd({ cached: 1e6 }), 0.2);
-  const usage = tokenUsage('claude-sonnet-5-5', {
+  assert.equal(usd({ cached: 1e6 }), 0.1);
+  const usage = tokenUsage('claude-sonnet-5-6', {
     input: 1000,
     cacheWrite1h: 9000,
     cached: 30000,
@@ -112,6 +112,6 @@ test('an hour’s cache entry is paid at twice the input price, five minutes’ 
   assert.equal(usage.cached_tokens, 30000);
   assert.equal(
     usage.usd,
-    (1000 * 2 + 9000 * 4 + 30000 * 0.2 + 2000 * 10) / 1e6,
+    (1000 * 2 + 9000 * 4 + 30000 * 0.1 + 2000 * 10) / 1e6,
   );
 });

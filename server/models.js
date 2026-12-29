@@ -341,14 +341,19 @@ export const FORMAT_LABEL = {
 };
 /* Three.js scenes and SVG drawings are the hardest code to get right (real
    runs on Sonnet left flat lights, lumpy floors and faces missing from
-   SVGs), so they're made on Claude Opus 5.5 at extra high effort: new nodes
+   SVGs), so they're made on Claude Opus 5.6 at extra high effort: new nodes
    in those formats start on it, picking the format moves a node to it, and
    the menus say it's recommended. A node
    already on Opus or the more capable Fable keeps its model. */
 export const BEST_CODE = {
-  model: 'claude-opus-5-5',
+  model: 'claude-opus-5-6',
   effort: 'xhigh',
-  keeps: ['claude-opus-5-5', 'claude-fable-5-1'],
+  keeps: [
+    'claude-opus-5-6',
+    'claude-fable-5-2',
+    'claude-opus-5-5',
+    'claude-fable-5-1',
+  ],
 };
 export const BEST_CODE_FORMATS = ['three', 'svg'];
 export const bestCodeFor = (format) =>
@@ -447,6 +452,8 @@ export const validReads = (v) =>
   v.reduce((n, r) => n + r.text.length, 0) <= MAX_READS_TEXT;
 
 // Built-in voices. OpenAI recommends marin or cedar; Gemini's are prebuilt.
+// OpenAI's last day of speech from text (its deprecations page, 2026-12-29).
+const OPENAI_TTS_END = Date.UTC(2027, 0, 6);
 const OPENAI_VOICES = [
   'marin',
   'cedar',
@@ -684,29 +691,12 @@ const GROK_VOICES = [
 
 export const MODELS = {
   image: [
-    {
-      ...GPT_IMAGE,
-      id: 'gpt-image-2.5-flare',
-      name: 'GPT Image 2.5 Flare',
-      by: 'OpenAI · fast, four variants, transparent PNGs',
-      endpoint: 'openai/gpt-image-2.5-flare',
-      defaults: { ar: '4:3', res: '2k', quality: 'medium', n: 4 },
-    },
-    {
-      ...GPT_IMAGE,
-      id: 'gpt-image-2.5-sunburst',
-      name: 'GPT Image 2.5 Sunburst',
-      by: 'OpenAI · precise edits',
-      endpoint: 'openai/gpt-image-2.5-sunburst',
-      defaults: { ar: '4:3', res: '2k', quality: 'medium', n: 1 },
-    },
     // OpenAI's GPT Image 2.6 (2026-11): Flare for fast rounds, Sunburst for
     // detailed work. The same Image API requests as 2.5 (sizes in steps of
     // 16 up to 3840 a side, low to high quality, WebP, transparency, masks)
     // at the same token prices, but more tokens at low (GPT_IMAGE_26); its
-    // GIF and SVG output isn't offered yet. Listed after 2.5, so the models
-    // the editors, transparent pictures and agents start on stay 2.5's,
-    // which their tools were tuned and checked on.
+    // GIF and SVG output isn't offered yet. The picture editors, transparent
+    // pictures and agents start on these two since 29 Dec 2026, 2.5's before.
     {
       ...GPT_IMAGE_26,
       id: 'gpt-image-2.6-flare',
@@ -737,30 +727,13 @@ export const MODELS = {
       // The first image is edited; the rest guide it.
       images: 5,
     },
-    {
-      // Google's Gemini API, one image a call (variants run side by side).
-      // It always thinks before it draws; Effort sets how long. It also
-      // makes 1:8 and 8:1, left out: a node that shape would be too tall.
-      id: 'nano-banana-2.1',
-      name: 'Nano Banana 2.1',
-      by: 'Google · plans before it draws',
-      provider: 'google',
-      endpoint: 'google/gemini-nano-banana-2.1',
-      version: 'gemini-nano-banana-2.1',
-      ar: [...IMAGE_AR, '4:5', '5:4', '21:9', '4:1', '1:4'],
-      res: ['1k', '2k', '4k'],
-      effort: ['minimal', 'medium', 'high'],
-      n: [1, 2, 4],
-      defaults: { ar: '4:3', res: '2k', effort: 'medium', n: 1 },
-      images: 14,
-    },
     // Nano Banana 3 (Google, GA 8 Dec 2026), the same Interactions request
     // as 2.1 at the same token prices (NANO_BANANA_USD): every ratio from
     // 1:4 to 4:1, 1K to 4K, Minimal/Medium/High thinking, 14 references,
     // and, unlike 2.1, a transparent PNG when asked (server/google.js).
     // Its 8K output, masks and upscaling aren't offered yet. The default
-    // image model (DEFAULTS); listed after 2.1, which the 3D repaint and
-    // gear tools still use, as they were tuned on it.
+    // image model (DEFAULTS). The 3D repaint and gear tools still draw on
+    // 2.1 (below, retired), as they were tuned on it.
     {
       id: 'nano-banana-3.0',
       name: 'Nano Banana 3.0',
@@ -898,12 +871,12 @@ export const MODELS = {
       // it runs in the background. It draws at its own resolution
       // (the ratio is all it takes of a size), and Effort is its reasoning
       // strength: high refines over several passes, low draws once.
-      id: 'muse-image-1.0',
-      name: 'Muse Image',
-      by: 'Meta · edits, looks things up',
+      id: 'muse-image-2.0',
+      name: 'Muse Image 2',
+      by: 'Meta · edits, up to 10 references',
       provider: 'meta',
-      endpoint: 'meta/muse-image-1.0',
-      version: 'muse-image-1.0',
+      endpoint: 'meta/muse-image-2.0',
+      version: 'muse-image-2.0',
       ar: [...IMAGE_AR, '4:5', '5:4', '21:9'],
       effort: ['low', 'high'],
       n: [1, 2, 4],
@@ -942,6 +915,63 @@ export const MODELS = {
       res: ['1k', '2k'],
       defaults: { ar: '4:3', res: '2k' },
       images: 3,
+    },
+    // The image models a newer one has followed (`retired`, as in `code`).
+    {
+      // Meta's Model API (META_API_KEY), one flat price an image whatever it
+      // does first: it may search the web for references and facts, and lay
+      // out charts in code, before it draws. It answers only when done, so
+      // it runs in the background function. It draws at its own resolution
+      // (the ratio is all it takes of a size), and Effort is its reasoning
+      // strength: high refines over several passes, low draws once.
+      id: 'muse-image-1.0',
+      retired: 'muse-image-2.0',
+      name: 'Muse Image',
+      by: 'Meta · edits, looks things up',
+      provider: 'meta',
+      endpoint: 'meta/muse-image-1.0',
+      version: 'muse-image-1.0',
+      ar: [...IMAGE_AR, '4:5', '5:4', '21:9'],
+      effort: ['low', 'high'],
+      n: [1, 2, 4],
+      defaults: { ar: '4:3', effort: 'high', n: 1 },
+      images: 10,
+    },
+    {
+      ...GPT_IMAGE,
+      id: 'gpt-image-2.5-flare',
+      retired: 'gpt-image-2.6-flare',
+      name: 'GPT Image 2.5 Flare',
+      by: 'OpenAI · fast, four variants, transparent PNGs',
+      endpoint: 'openai/gpt-image-2.5-flare',
+      defaults: { ar: '4:3', res: '2k', quality: 'medium', n: 4 },
+    },
+    {
+      ...GPT_IMAGE,
+      id: 'gpt-image-2.5-sunburst',
+      retired: 'gpt-image-2.6-sunburst',
+      name: 'GPT Image 2.5 Sunburst',
+      by: 'OpenAI · precise edits',
+      endpoint: 'openai/gpt-image-2.5-sunburst',
+      defaults: { ar: '4:3', res: '2k', quality: 'medium', n: 1 },
+    },
+    {
+      // Google's Gemini API, one image a call (variants run side by side).
+      // It always thinks before it draws; Effort sets how long. It also
+      // makes 1:8 and 8:1, left out: a node that shape would be too tall.
+      id: 'nano-banana-2.1',
+      retired: 'nano-banana-3.0',
+      name: 'Nano Banana 2.1',
+      by: 'Google · plans before it draws',
+      provider: 'google',
+      endpoint: 'google/gemini-nano-banana-2.1',
+      version: 'gemini-nano-banana-2.1',
+      ar: [...IMAGE_AR, '4:5', '5:4', '21:9', '4:1', '1:4'],
+      res: ['1k', '2k', '4k'],
+      effort: ['minimal', 'medium', 'high'],
+      n: [1, 2, 4],
+      defaults: { ar: '4:3', res: '2k', effort: 'medium', n: 1 },
+      images: 14,
     },
   ],
   video: [
@@ -1033,18 +1063,21 @@ export const MODELS = {
       videos: 0,
     },
     {
-      // Google's Gemini API: one call returns the clip, with sound. Gemini
-      // Omni Flash replaces Veo, which the Gemini API retires on October 22,
-      // 2026. Clips run 3–10 s; the prompt steers the length.
+      // Google's Gemini API: one call returns the clip, with sound. 1.2 since
+      // December 10, 2026, when Google moved 1.1's requests to it. Clips run
+      // 3–15 s, as long as asked (its own default is 10 s, which nodes from
+      // before the length could be picked keep). Past 10 s a clip can
+      // outgrow the 4 MB Google sends back inline, so those aren't offered.
       id: 'gemini-omni-flash',
-      name: 'Gemini Omni Flash',
-      by: 'Google · with sound, 3–10 s',
+      name: 'Gemini Omni 1.2 Flash',
+      by: 'Google · with sound, up to 10 s',
       provider: 'google',
-      endpoint: 'google/gemini-omni-1.1-flash',
-      version: 'gemini-omni-1.1-flash',
+      endpoint: 'google/gemini-omni-1.2-flash',
+      version: 'gemini-omni-1.2-flash',
       ar: ['16:9', '9:16'],
       res: ['720p'],
-      defaults: { ar: '16:9', res: '720p' },
+      dur: [5, 8, 10],
+      defaults: { ar: '16:9', res: '720p', dur: 10 },
       // One image is the first frame.
       images: 1,
       videos: 0,
@@ -1385,7 +1418,22 @@ export const MODELS = {
     // task textures; one to four images make a textured model directly.
     // Tripo Rig and Animate below can rig its models too.
     {
+      // Meshy's newest (December 4, 2026): 7.1's requests and prices.
+      id: 'meshy-7.5',
+      name: 'Meshy 7.5',
+      by: 'Meshy · textured GLB, PBR',
+      provider: 'meshy',
+      endpoint: 'meshy/meshy-7.5',
+      version: 'meshy-7.5',
+      // Texture size; shown as the resolution option.
+      res: ['2k', '4k'],
+      defaults: { res: '2k' },
+      images: 4,
+      maxPrompt: 800,
+    },
+    {
       id: 'meshy-7.1',
+      retired: 'meshy-7.5',
       name: 'Meshy 7.1',
       by: 'Meshy · textured GLB, PBR',
       provider: 'meshy',
@@ -1544,12 +1592,15 @@ export const MODELS = {
   // pages to revise. `price` is USD per million input and output tokens, and
   // `maxOut` the most the model writes in one reply.
   code: [
+    // Claude Opus and Sonnet 5.6 (21 Dec 2026) and Fable 5.2 (9 Nov 2026), on
+    // the same requests as the models they follow. The ones before them are
+    // kept, retired, at the end of the list.
     {
-      id: 'claude-opus-5-5',
-      name: 'Claude Opus 5.5',
+      id: 'claude-opus-5-6',
+      name: 'Claude Opus 5.6',
       by: 'Anthropic',
       provider: 'anthropic',
-      endpoint: 'anthropic/claude-opus-5-5',
+      endpoint: 'anthropic/claude-opus-5-6',
       effort: EFFORTS,
       format: CODE_FORMATS,
       defaults: { effort: 'medium', format: 'site' },
@@ -1562,25 +1613,25 @@ export const MODELS = {
       // Anthropic's most capable model, for the hardest pages (where Opus at
       // a higher effort still falls short). A hard page can take many
       // minutes.
-      id: 'claude-fable-5-1',
-      name: 'Claude Fable 5.1',
+      id: 'claude-fable-5-2',
+      name: 'Claude Fable 5.2',
       by: 'Anthropic · most capable',
       provider: 'anthropic',
-      endpoint: 'anthropic/claude-fable-5-1',
+      endpoint: 'anthropic/claude-fable-5-2',
       effort: EFFORTS,
       format: CODE_FORMATS,
       defaults: { effort: 'medium', format: 'site' },
       images: 8,
       codes: 2,
       maxOut: 128000,
-      price: { in: 10, out: 50 },
+      price: { in: 8, out: 40 },
     },
     {
-      id: 'claude-sonnet-5-5',
-      name: 'Claude Sonnet 5.5',
+      id: 'claude-sonnet-5-6',
+      name: 'Claude Sonnet 5.6',
       by: 'Anthropic · faster',
       provider: 'anthropic',
-      endpoint: 'anthropic/claude-sonnet-5-5',
+      endpoint: 'anthropic/claude-sonnet-5-6',
       effort: EFFORTS,
       format: CODE_FORMATS,
       defaults: { effort: 'medium', format: 'site' },
@@ -1607,25 +1658,27 @@ export const MODELS = {
       fallback: false,
     },
     {
-      id: 'gpt-6-astra',
-      name: 'GPT-6 Astra',
-      by: 'OpenAI',
+      // OpenAI's flagship. A prompt over 272,000 tokens costs twice as much,
+      // and its cache writes cost more than plain input (TOKEN_USD).
+      id: 'gpt-6.3-astra',
+      name: 'GPT-6.3 Astra',
+      by: 'OpenAI · most capable',
       provider: 'openai',
-      endpoint: 'openai/gpt-6-astra',
+      endpoint: 'openai/gpt-6.3-astra',
       effort: EFFORTS,
       format: CODE_FORMATS,
       defaults: { effort: 'medium', format: 'site' },
       images: 8,
       codes: 2,
       maxOut: 100000,
-      price: { in: 10, out: 50 },
+      price: { in: 8, out: 40 },
     },
     {
-      id: 'gpt-6.1-sol',
-      name: 'GPT-6.1 Sol',
+      id: 'gpt-6.2-sol',
+      name: 'GPT-6.2 Sol',
       by: 'OpenAI · faster',
       provider: 'openai',
-      endpoint: 'openai/gpt-6.1-sol',
+      endpoint: 'openai/gpt-6.2-sol',
       effort: EFFORTS,
       format: CODE_FORMATS,
       defaults: { effort: 'medium', format: 'site' },
@@ -1635,37 +1688,36 @@ export const MODELS = {
       price: { in: 2, out: 10 },
     },
     {
-      // Google's flagship, on the Gemini API like Flash (geminiHtml), with
-      // the same three thinking levels. Its launch price doubles on
-      // December 1, 2026 (TOKEN_USD).
-      id: 'gemini-4-argon',
-      name: 'Gemini 4 Argon',
+      // Google's flagship, on the Gemini API like Helium (geminiHtml), with
+      // three thinking levels. It took Argon's place on December 15, 2026.
+      id: 'gemini-4-carbon',
+      name: 'Gemini 4 Carbon',
       by: 'Google · most capable',
       provider: 'google',
-      endpoint: 'google/gemini-4-argon',
+      endpoint: 'google/gemini-4-carbon',
       effort: ['low', 'medium', 'high'],
       format: CODE_FORMATS,
       defaults: { effort: 'medium', format: 'site' },
       images: 8,
       codes: 2,
       maxOut: 65536,
-      price: { in: 2, out: 10 },
+      price: { in: 4, out: 20 },
     },
     {
-      // Google's Gemini API, streamed (server/code.js geminiHtml). It thinks
-      // at low, medium or high; its price doubles in 2027 (TOKEN_USD).
-      id: 'gemini-3.8-flash',
-      name: 'Gemini 3.8 Flash',
+      // Google's fast model (December 18, 2026), streamed (server/code.js
+      // geminiHtml). It thinks up to extra high.
+      id: 'gemini-helium',
+      name: 'Gemini Helium',
       by: 'Google · fast, low cost',
       provider: 'google',
-      endpoint: 'google/gemini-3.8-flash',
-      effort: ['low', 'medium', 'high'],
+      endpoint: 'google/gemini-helium',
+      effort: ['low', 'medium', 'high', 'xhigh'],
       format: CODE_FORMATS,
       defaults: { effort: 'medium', format: 'site' },
       images: 8,
       codes: 2,
       maxOut: 65536,
-      price: { in: 0.75, out: 3.75 },
+      price: { in: 1.5, out: 7.5 },
     },
     // The rest are OpenAI-compatible chat completions on their makers' own
     // APIs, streamed (server/code.js chatHtml), with reference images sent
@@ -1758,38 +1810,37 @@ export const MODELS = {
       price: { in: 4, out: 20 },
     },
     {
-      // K3, the generation before. It always thinks, at low, high or max
-      // (its own default); it writes up to 131,072 tokens unless asked for
-      // more.
-      id: 'kimi-k3',
-      name: 'Kimi K3',
-      by: 'Moonshot AI',
+      // Moonshot AI's small, quick model (2026-12): K3.1 Pro's requests, at
+      // all five efforts (its own default is max), always thinking.
+      id: 'kimi-k3.2-flash',
+      name: 'Kimi K3.2 Flash',
+      by: 'Moonshot AI · fast, low cost',
       provider: 'moonshot',
-      endpoint: 'moonshot/kimi-k3',
-      effort: ['low', 'high', 'max'],
+      endpoint: 'moonshot/kimi-k3.2-flash',
+      effort: EFFORTS,
       format: CODE_FORMATS,
       defaults: { effort: 'high', format: 'site' },
       images: 8,
       codes: 2,
       maxOut: 131072,
-      price: { in: 3, out: 15 },
+      price: { in: 0.3, out: 1.2 },
     },
     {
-      // MiniMax's text model (its H3 makes video, above). M3 always thinks
-      // at full depth (MiniMax tunes thinking on M3.1 Flash only, below), so
-      // it has no effort: each run may write the default effort's tokens.
-      id: 'minimax-m3',
-      name: 'MiniMax M3',
-      by: 'MiniMax · low cost',
+      // MiniMax's flagship text model (its H3 makes video, above), 2026-12.
+      // It always thinks, at all five efforts (its own default is max).
+      id: 'minimax-m4',
+      name: 'MiniMax M4',
+      by: 'MiniMax · most capable',
       provider: 'minimax',
-      endpoint: 'hailuo/minimax-m3',
-      version: 'MiniMax-M3',
+      endpoint: 'hailuo/minimax-m4',
+      version: 'MiniMax-M4',
+      effort: EFFORTS,
       format: CODE_FORMATS,
-      defaults: { format: 'site' },
+      defaults: { effort: 'high', format: 'site' },
       images: 8,
       codes: 2,
       maxOut: 524288,
-      price: { in: 0.3, out: 1.2 },
+      price: { in: 0.8, out: 3.1 },
     },
     {
       // MiniMax's faster, cheaper text model (2026-10-19). It always thinks,
@@ -1810,6 +1861,155 @@ export const MODELS = {
       maxOut: 524288,
       price: { in: 0.15, out: 0.6 },
     },
+    // The models each maker has followed with a newer one. `retired` leaves
+    // them out of every menu, list and fallback, and names the one to start on
+    // instead; a node already on one keeps it and still runs.
+    {
+      id: 'claude-opus-5-5',
+      retired: 'claude-opus-5-6',
+      name: 'Claude Opus 5.5',
+      by: 'Anthropic',
+      provider: 'anthropic',
+      endpoint: 'anthropic/claude-opus-5-5',
+      effort: EFFORTS,
+      format: CODE_FORMATS,
+      defaults: { effort: 'medium', format: 'site' },
+      images: 8,
+      codes: 2,
+      maxOut: 128000,
+      price: { in: 4, out: 20 },
+    },
+    {
+      id: 'claude-fable-5-1',
+      retired: 'claude-fable-5-2',
+      name: 'Claude Fable 5.1',
+      by: 'Anthropic · most capable',
+      provider: 'anthropic',
+      endpoint: 'anthropic/claude-fable-5-1',
+      effort: EFFORTS,
+      format: CODE_FORMATS,
+      defaults: { effort: 'medium', format: 'site' },
+      images: 8,
+      codes: 2,
+      maxOut: 128000,
+      price: { in: 10, out: 50 },
+    },
+    {
+      id: 'claude-sonnet-5-5',
+      retired: 'claude-sonnet-5-6',
+      name: 'Claude Sonnet 5.5',
+      by: 'Anthropic · faster',
+      provider: 'anthropic',
+      endpoint: 'anthropic/claude-sonnet-5-5',
+      effort: EFFORTS,
+      format: CODE_FORMATS,
+      defaults: { effort: 'medium', format: 'site' },
+      images: 8,
+      codes: 2,
+      maxOut: 128000,
+      price: { in: 2, out: 10 },
+    },
+    {
+      id: 'gpt-6-astra',
+      retired: 'gpt-6.3-astra',
+      name: 'GPT-6 Astra',
+      by: 'OpenAI',
+      provider: 'openai',
+      endpoint: 'openai/gpt-6-astra',
+      effort: EFFORTS,
+      format: CODE_FORMATS,
+      defaults: { effort: 'medium', format: 'site' },
+      images: 8,
+      codes: 2,
+      maxOut: 100000,
+      price: { in: 10, out: 50 },
+    },
+    {
+      id: 'gpt-6.1-sol',
+      retired: 'gpt-6.2-sol',
+      name: 'GPT-6.1 Sol',
+      by: 'OpenAI · faster',
+      provider: 'openai',
+      endpoint: 'openai/gpt-6.1-sol',
+      effort: EFFORTS,
+      format: CODE_FORMATS,
+      defaults: { effort: 'medium', format: 'site' },
+      images: 8,
+      codes: 2,
+      maxOut: 100000,
+      price: { in: 2, out: 10 },
+    },
+    {
+      // Google switched Argon off and answers it with Carbon since December
+      // 15, 2026, at the same price: a node on it runs on Carbon, and says so.
+      id: 'gemini-4-argon',
+      retired: 'gemini-4-carbon',
+      runsAs: { model: 'gemini-4-carbon', set: {} },
+      name: 'Gemini 4 Argon',
+      by: 'Google · retired, runs on Carbon',
+      provider: 'google',
+      endpoint: 'google/gemini-4-argon',
+      effort: ['low', 'medium', 'high'],
+      format: CODE_FORMATS,
+      defaults: { effort: 'medium', format: 'site' },
+      images: 8,
+      codes: 2,
+      maxOut: 65536,
+      price: { in: 4, out: 20 },
+    },
+    {
+      // K3, the generation before. It always thinks, at low, high or max
+      // (its own default); it writes up to 131,072 tokens unless asked for
+      // more.
+      id: 'kimi-k3',
+      retired: 'kimi-k3.1-pro',
+      name: 'Kimi K3',
+      by: 'Moonshot AI',
+      provider: 'moonshot',
+      endpoint: 'moonshot/kimi-k3',
+      effort: ['low', 'high', 'max'],
+      format: CODE_FORMATS,
+      defaults: { effort: 'high', format: 'site' },
+      images: 8,
+      codes: 2,
+      maxOut: 131072,
+      price: { in: 3, out: 15 },
+    },
+    {
+      // MiniMax's text model (its H3 makes video, above). M3 always thinks
+      // at full depth (MiniMax tunes thinking on M3.1 Flash only, below), so
+      // it has no effort: each run may write the default effort's tokens.
+      id: 'minimax-m3',
+      retired: 'minimax-m4',
+      name: 'MiniMax M3',
+      by: 'MiniMax · low cost',
+      provider: 'minimax',
+      endpoint: 'hailuo/minimax-m3',
+      version: 'MiniMax-M3',
+      format: CODE_FORMATS,
+      defaults: { format: 'site' },
+      images: 8,
+      codes: 2,
+      maxOut: 524288,
+      price: { in: 0.3, out: 1.2 },
+    },
+    {
+      // Google's Gemini API, streamed (server/code.js geminiHtml). It thinks
+      // at low, medium or high; its price doubles in 2027 (TOKEN_USD).
+      id: 'gemini-3.8-flash',
+      retired: 'gemini-helium',
+      name: 'Gemini 3.8 Flash',
+      by: 'Google · fast, low cost',
+      provider: 'google',
+      endpoint: 'google/gemini-3.8-flash',
+      effort: ['low', 'medium', 'high'],
+      format: CODE_FORMATS,
+      defaults: { effort: 'medium', format: 'site' },
+      images: 8,
+      codes: 2,
+      maxOut: 65536,
+      price: { in: 0.75, out: 3.75 },
+    },
   ],
   // Audio: `audio` says what each model makes. Voice models read the prompt
   // aloud; sound and music models take it as a description. None takes
@@ -1817,23 +2017,10 @@ export const MODELS = {
   // finished file).
   audio: [
     {
-      id: 'eleven-v3',
-      name: 'ElevenLabs v3',
-      by: 'ElevenLabs · expressive voiceover',
-      provider: 'elevenlabs',
-      audio: 'voice',
-      endpoint: 'elevenlabs/tts/eleven_v3',
-      version: 'eleven_v3',
-      // The picker offers ELEVEN_VOICES; any voice ID is accepted (an
-      // agent's, or one picked before), and Hope is the fallback.
-      voiceList: ELEVEN_VOICES,
-      voicePattern: /^[A-Za-z0-9]{16,40}$/,
-      defaults: { voice: ELEVEN_VOICE },
-      maxPrompt: 5000,
-    },
-    {
-      // ElevenLabs' newest flagship, on the same route and voices as v3.
-      // It reads up to 10,000 characters; Fil's prompts stop at 4,000.
+      // ElevenLabs' flagship. It reads up to 10,000 characters; Fil's
+      // prompts stop at 4,000. The picker offers ELEVEN_VOICES; any voice ID
+      // is accepted (an agent's, a clone's, or one picked before), and Hope
+      // is the fallback.
       id: 'eleven-v4',
       name: 'ElevenLabs v4',
       by: 'ElevenLabs · most expressive voiceover',
@@ -1861,9 +2048,24 @@ export const MODELS = {
       maxPrompt: 5000,
     },
     {
-      // ElevenLabs' model for professional voice clones, in 29
-      // languages. Priced as v3.
+      id: 'eleven-v3',
+      retired: 'eleven-v4',
+      name: 'ElevenLabs v3',
+      by: 'ElevenLabs · expressive voiceover',
+      provider: 'elevenlabs',
+      audio: 'voice',
+      endpoint: 'elevenlabs/tts/eleven_v3',
+      version: 'eleven_v3',
+      voiceList: ELEVEN_VOICES,
+      voicePattern: /^[A-Za-z0-9]{16,40}$/,
+      defaults: { voice: ELEVEN_VOICE },
+      maxPrompt: 5000,
+    },
+    {
+      // The model professional voice clones were first made for; v4 reads
+      // them too. Priced as v4 (a credit a character).
       id: 'eleven-multilingual-v2',
+      retired: 'eleven-v4',
       name: 'ElevenLabs Multilingual v2',
       by: 'ElevenLabs · your cloned voice, 29 languages',
       provider: 'elevenlabs',
@@ -1876,7 +2078,16 @@ export const MODELS = {
       maxPrompt: 5000,
     },
     {
+      // OpenAI switches it off on January 6, 2027, and its new voices only
+      // speak live (the Realtime API). From then a node on it reads on Gemini
+      // TTS, whose voices have other names, so it takes the default one.
       id: 'openai-tts',
+      retired: 'gemini-tts',
+      get runsAs() {
+        return Date.now() < OPENAI_TTS_END
+          ? undefined
+          : { model: 'gemini-tts', set: {} };
+      },
       name: 'GPT-4o mini TTS',
       by: 'OpenAI · voiceover',
       provider: 'openai',
@@ -1919,8 +2130,10 @@ export const MODELS = {
       by: 'ElevenLabs · 0.5 to 30 s, seamless loops',
       provider: 'elevenlabs',
       audio: 'sfx',
-      endpoint: 'elevenlabs/sound/eleven_text_to_sound_v2',
-      version: 'eleven_text_to_sound_v2',
+      // v3 since 29 Dec 2026, on v2's request; ElevenLabs removes v2 on
+      // March 1, 2027.
+      endpoint: 'elevenlabs/sound/eleven_text_to_sound_v3',
+      version: 'eleven_text_to_sound_v3',
       // Any length from 0.5 to 30 s, in tenths (`durRange`): a click is a
       // quarter second, an ambience bed 20. `dur` lists the lengths its menu
       // offers. `loop` makes a sound that repeats seamlessly; `influence` is
@@ -1945,7 +2158,21 @@ export const MODELS = {
       maxPrompt: 2000,
     },
     {
+      // Google's song model (December 15, 2026): 45 seconds to 5 minutes, as
+      // the prompt says.
+      id: 'lyria-4',
+      name: 'Lyria 4',
+      by: 'Google · full songs, up to 5 min',
+      provider: 'google',
+      audio: 'music',
+      endpoint: 'google/lyria-4',
+      version: 'lyria-4',
+      defaults: {},
+      maxPrompt: 2000,
+    },
+    {
       id: 'lyria',
+      retired: 'lyria-4',
       name: 'Lyria 3.5',
       by: 'Google · full songs',
       provider: 'google',
@@ -2052,8 +2279,11 @@ export const RES_LABEL = {
   xhigh: 'Extra high',
   max: 'Max',
 };
-// Earlier Higgsfield routes still label older files and jobs.
+// Earlier routes still label older files and jobs.
 const LEGACY = {
+  // The versions before 29 Dec 2026's.
+  'google/gemini-omni-1.1-flash': 'Gemini Omni Flash',
+  'elevenlabs/sound/eleven_text_to_sound_v2': 'ElevenLabs Sound Effects',
   'marketing-studio/image/flare': 'GPT Image 2.5 Flare',
   'xai/grok-imagine-video/v1.5/reference-to-video': 'Grok Imagine Video 1.5',
   'bytedance/seedance-2.5/text-to-video': 'Seedance 2.5',
@@ -2102,7 +2332,7 @@ const LEGACY = {
 const DEFAULTS = {
   image: 'nano-banana-3.0',
   video: 'grok-imagine-video',
-  code: 'claude-sonnet-5-5',
+  code: 'claude-sonnet-5-6',
   audio: 'eleven-v4',
 };
 
@@ -2114,7 +2344,7 @@ const DEFAULTS = {
    asks count: "transparent background", "transparent PNG", "PNG with
    alpha", "on transparency", "make the background transparent", never
    "transparent glass" or "a background of transparent bubbles". */
-export const TRANSPARENT_IMAGE = 'gpt-image-2.5-flare';
+export const TRANSPARENT_IMAGE = 'gpt-image-2.6-flare';
 // Said right after "transparent(cy)": the end of a phrase, not a noun.
 const ENDS = String.raw`(?=\s*(?:[.,;:!?)\n]|$|and\b|so\b|for\b|please\b|with\b))`;
 const TRANSPARENT = [
@@ -2825,26 +3055,34 @@ function seedanceUsd(set, s, model) {
 }
 // Audio, USD. Voice is priced by the characters read (`chars`): ElevenLabs
 // v3, v4 and Multilingual v2 at $0.08 per 1,000 and v4 Turbo at $0.04
-// (list prices; v4's launch discount runs to October 12, 2026); OpenAI's
-// speech held at its legacy $0.015 per 1,000 (gpt-4o-mini-tts bills audio
-// tokens it doesn't report back); xAI's Grok TTS at $15 per million; Gemini
-// TTS by tokens at about 15 characters and 25 audio tokens a second. Sound
-// effects and music by the minute; Lyria per song.
+// (list prices); OpenAI's speech held at its legacy $0.015 per 1,000
+// (gpt-4o-mini-tts bills audio tokens it doesn't report back); xAI's Grok TTS
+// at $15 per million; Gemini TTS by tokens at about 15 characters and 25
+// audio tokens a second. Sound effects and music by the minute; Lyria per
+// song (songUsd).
 export const AUDIO_USD = {
   elevenVoicePerChar: 0.00008,
   elevenTurboPerChar: 0.00004,
   openaiVoicePerChar: 0.000015,
   grokVoicePerChar: 0.000015,
-  gemini: {
-    input: 0.5e-6,
-    audio: 9e-6,
-    tokensPerSecond: 25,
-    charsPerSecond: 15,
+  // Google's launch price for Gemini 3.8 Flash TTS ends with 2026, then
+  // doubles, as Gemini 3.8 Flash's does (its price list, 2026-12-29).
+  get gemini() {
+    const k = Date.now() < GEMINI_FLASH_RAISE ? 1 : 2;
+    return {
+      input: 0.5e-6 * k,
+      audio: 9e-6 * k,
+      tokensPerSecond: 25,
+      charsPerSecond: 15,
+    };
   },
   sfxPerMinute: 0.12,
   musicPerMinute: 0.15,
-  lyriaSong: 0.08,
+  lyriaSong: { 'lyria-4': 0.1, 'lyria-3.5': 0.08 },
 };
+/** What a song costs on Lyria `version`, in USD. */
+export const songUsd = (version) =>
+  AUDIO_USD.lyriaSong[version] ?? AUDIO_USD.lyriaSong['lyria-4'];
 /** What one character read aloud costs on a voice model (`version`), in
     USD, for the voices billed by the character. */
 export function voicePerChar(version) {
@@ -2869,18 +3107,17 @@ function audioUsd(model, set, s) {
     return ((set.dur || 5) / 60) * AUDIO_USD.sfxPerMinute;
   if (model.id === 'eleven-music')
     return ((set.dur || 30) / 60) * AUDIO_USD.musicPerMinute;
-  if (model.id === 'lyria') return AUDIO_USD.lyriaSong;
+  if (/^lyria/.test(model.version)) return songUsd(model.version);
   return 0.1;
 }
 // Gemini Omni Flash, USD per token: input, text and thinking output, video
-// output (5,792 tokens a second at 720p). A run holds its 10 s maximum and
-// settles on the tokens Google reports.
+// output (5,792 tokens a second at 720p; 1.2's price, 2026-12-29). A run
+// holds its 15 s maximum and settles on the tokens Google reports.
 export const GEMINI_OMNI_USD = {
   input: 1.5e-6,
   text: 9e-6,
-  video: 17.5e-6,
+  video: 12e-6,
   videoPerSecond: 5792,
-  maxSeconds: 10,
 };
 // Nano Banana 2.1 and 3.0 on the Gemini API, USD per token: input (text and
 // images, about 1,120 tokens an image), text and thinking output, image
@@ -3089,6 +3326,7 @@ export const museVideoUsd = (seconds, inputSeconds = 0) =>
 // two cents. Larger plans pay less per credit.
 export const MESHY_CREDIT_USD = 0.02;
 const MESHY = {
+  'meshy-7.5': { draft: 20, refine: 10, image: 30 },
   'meshy-7.1': { draft: 20, refine: 10, image: 30 },
   'meshy-6-lite': { draft: 5, refine: 10, image: 15 },
 };
@@ -3218,17 +3456,21 @@ export const tripoFaces = (version, ultra) =>
   /^v3\.5/.test(version || '') ? { face_limit: ultra ? 2000000 : 1500000 } : {};
 // Claude's look at a reference image before a 3D run: about 1¢, held at 2.
 export const PLAN_CREDITS = 2;
-// When Gemini 3.8 Flash's and Gemini 4 Argon's launch prices end.
+// When Gemini 3.8 Flash's launch price ends.
 const GEMINI_FLASH_RAISE = Date.UTC(2027, 0, 1);
-const GEMINI_ARGON_RAISE = Date.UTC(2026, 11, 1);
 // Token-billed page models, USD per million tokens: input, output, cached
 // input and cache writes (input's price when not given). A model priced by
 // its prompt's length has a `long` price for every token of a request whose
 // prompt (cached and cache writes included) is at least `from` tokens.
 export const TOKEN_USD = {
+  // Anthropic's price list, 2026-12-29. The 5.5 models stay: a declined 5.6
+  // request is answered by one, and older runs name them.
+  'claude-opus-5-6': { in: 4, out: 20, cached: 0.2, write: 5 },
+  'claude-fable-5-2': { in: 8, out: 40, cached: 0.2, write: 10 },
+  'claude-sonnet-5-6': { in: 2, out: 10, cached: 0.1, write: 2.5 },
   'claude-opus-5-5': { in: 4, out: 20, cached: 0.2, write: 5 },
   'claude-fable-5-1': { in: 10, out: 50, cached: 0.25, write: 12.5 },
-  'claude-sonnet-5-5': { in: 2, out: 10, cached: 0.2, write: 2.5 },
+  'claude-sonnet-5-5': { in: 2, out: 10, cached: 0.1, write: 2.5 },
   'claude-haiku-5-5': {
     in: 0.1,
     out: 0.5,
@@ -3236,8 +3478,24 @@ export const TOKEN_USD = {
     write: 0.125,
     long: { from: 100001, in: 0.5, out: 2.5, cached: 0.05, write: 0.625 },
   },
-  'gpt-6-astra': { in: 10, out: 50, cached: 1 },
-  'gpt-6.1-sol': { in: 2, out: 10, cached: 0.1 },
+  // OpenAI's price list, 2026-12-29: writing the cache costs a quarter more
+  // than plain input, and a prompt over 272,000 tokens doubles the request.
+  'gpt-6.3-astra': {
+    in: 8,
+    out: 40,
+    cached: 0.4,
+    write: 10,
+    long: { from: 272001, in: 16, out: 60, cached: 0.8, write: 20 },
+  },
+  'gpt-6.2-sol': {
+    in: 2,
+    out: 10,
+    cached: 0.1,
+    write: 2.5,
+    long: { from: 272001, in: 4, out: 15, cached: 0.2, write: 5 },
+  },
+  'gpt-6-astra': { in: 10, out: 50, cached: 1, write: 12.5 },
+  'gpt-6.1-sol': { in: 2, out: 10, cached: 0.1, write: 2.5 },
   'grok-4.7': {
     in: 2,
     out: 6,
@@ -3249,11 +3507,15 @@ export const TOKEN_USD = {
   'kimi-k3.1-pro': { in: 2, out: 10, cached: 0.2 },
   'kimi-k3.1-pro-highspeed': { in: 4, out: 20, cached: 0.2 },
   'kimi-k3': { in: 3, out: 15, cached: 0.3 },
+  // Its guide's prices, 2026-12-29; its default cache write costs input's.
+  'kimi-k3.2-flash': { in: 0.3, out: 1.2, cached: 0.006 },
   // Meta's standard tier, 2026-10-10: caching is automatic and free, and a
   // long prompt costs no more.
   'muse-spark-1.3': { in: 1.25, out: 4.25, cached: 0.15 },
   // Meta's price list, 2026-10-12: the same, with a twentieth for cached.
   'muse-wonder-1.0': { in: 4, out: 20, cached: 0.2 },
+  // MiniMax's price list, 2026-12-29.
+  'minimax-m4': { in: 0.8, out: 3.1, cached: 0.05 },
   // MiniMax's price list, 2026-10-09 (marked permanently half off).
   'minimax-m3': {
     in: 0.3,
@@ -3270,13 +3532,12 @@ export const TOKEN_USD = {
       ? { in: 0.75, out: 3.75, cached: 0.075 }
       : { in: 1.5, out: 7.5, cached: 0.15 };
   },
-  // Argon's runs to November 30, 2026, then doubles; it caches on its own
-  // and a long prompt costs no more (Google's price list, 2026-10-15).
-  get 'gemini-4-argon'() {
-    return Date.now() < GEMINI_ARGON_RAISE
-      ? { in: 2, out: 10, cached: 0.1 }
-      : { in: 4, out: 20, cached: 0.2 };
-  },
+  // Google's price list, 2026-12-29. Carbon answers Argon's requests too, at
+  // the price Argon had since December 1. Both cache on their own, and a long
+  // prompt costs no more.
+  'gemini-4-carbon': { in: 4, out: 20, cached: 0.2 },
+  'gemini-4-argon': { in: 4, out: 20, cached: 0.2 },
+  'gemini-helium': { in: 1.5, out: 7.5, cached: 0.075 },
 };
 // The input a page run is held for, in tokens: the instructions and the
 // prompt's own, each reference image (Claude reads one at up to about
@@ -3304,6 +3565,14 @@ function pageCredits(model, s) {
   return Math.max(1, cents(usd ?? 0));
 }
 
+/** The id of the model that took `id`'s place, or `id` itself: what a chat
+    or a picker remembers, and a page left open since before a model was
+    retired still asks for. */
+export const currentModel = (id) =>
+  Object.values(MODELS)
+    .flat()
+    .find((m) => m.id === id)?.retired || id;
+
 /** What one run of `model` with settings `s` costs, in US cents. Beyond the model's own
     settings, `s` says what feeds the run: `refs` reference images,
     `refVideos` reference videos, `planned` (a 3D run from an image, which
@@ -3313,6 +3582,14 @@ function pageCredits(model, s) {
     prompt's length) and `eurUsd` (today's rate, for Magnific). */
 export function creditsFor(model, s = {}) {
   if (!model) return 0;
+  // A model its maker switched off costs what the one it runs on does.
+  const as = model.runsAs;
+  if (as) {
+    const now = Object.values(MODELS)
+      .flat()
+      .find((m) => m.id === as.model);
+    return creditsFor(now, { ...s, ...as.set });
+  }
   if (model.post === 'agent') return AGENT_STEP_CREDITS;
   const refs = s.refs || 0;
   if (model.audio)
@@ -3326,7 +3603,7 @@ export function creditsFor(model, s = {}) {
         MESHY_CREDIT_USD,
     );
   if (model.provider === 'meshy') {
-    const m = MESHY[model.id] || MESHY['meshy-7.1'];
+    const m = MESHY[model.id] || MESHY['meshy-7.5'];
     return cents((refs ? m.image : m.draft + m.refine) * MESHY_CREDIT_USD);
   }
   if (modelTool(model)) {
@@ -3373,7 +3650,7 @@ export function creditsFor(model, s = {}) {
   if (model.id === 'nano-banana-2.1' || model.id === 'nano-banana-3.0')
     return cents(nanoBananaUsd(set, refs));
   if (MAI_IMAGE_USD[model.version]) return cents(maiUsd(model.version, refs));
-  if (model.id === 'muse-image-1.0')
+  if (model.id.startsWith('muse-image-'))
     return cents(MUSE_IMAGE_USD * (set.n || 1));
   if (model.id === 'muse-video-2.0')
     return cents(museVideoUsd(set.dur, s.refVideos ? MUSE_INPUT_SECONDS : 0));
@@ -3418,9 +3695,7 @@ export function creditsFor(model, s = {}) {
     return cents(seedanceUsd(set, s, model));
   if (model.id === 'gemini-omni-flash')
     return cents(
-      GEMINI_OMNI_USD.videoPerSecond *
-        GEMINI_OMNI_USD.maxSeconds *
-        GEMINI_OMNI_USD.video +
+      GEMINI_OMNI_USD.videoPerSecond * (set.dur || 10) * GEMINI_OMNI_USD.video +
         // The prompt, an image and the model's thinking: a few thousand tokens.
         2000 * GEMINI_OMNI_USD.text +
         (refs ? 1500 : 0) * GEMINI_OMNI_USD.input,

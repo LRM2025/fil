@@ -100,7 +100,7 @@ test('each kind is run as the canvas runs it, priced as the server quotes', () =
     [],
   );
   assert.ok(makeCost('video', vid, { ...box, prompt: 'x' }) > 0);
-  const code = MODELS.code.find((m) => m.id === 'claude-sonnet-5-5');
+  const code = MODELS.code.find((m) => m.id === 'claude-sonnet-5-6');
   const page = makeRun('code', code, {
     ...box,
     ref: JOB,

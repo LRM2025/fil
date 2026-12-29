@@ -42,3 +42,14 @@ test('subtract multiple curved holes, preserve the fill rule and handle empty re
   }
   assert.deepEqual(combineCurves('intersect', [circle(0), circle(50)]), []);
 });
+
+test('union of overlapping circles stays editable after SVG round trip', () => {
+  const d = nodesPath(combineCurves('union', [circle(0), circle(12)]));
+  const result = pathNodes(d);
+  assert.equal(result.length, 1);
+  assert.ok(result[0].closed);
+  assert.equal(result[0].nodes.length, 8);
+  assert.equal((d.match(/C/g) || []).length, 8);
+  assert.doesNotMatch(d, /[LH]/);
+  assert.ok(result[0].nodes.every((n) => n.i && n.o));
+});

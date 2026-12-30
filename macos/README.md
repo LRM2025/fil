@@ -1,0 +1,41 @@
+# Build and test the macOS app
+
+This optional Apple Silicon build targets macOS 14 and later. It embeds the existing editor in WKWebView with AppKit menus and windows, a SwiftUI chat sidebar, and the same loopback server and Node runtime as the web app.
+
+## From a clean checkout
+
+Use Xcode command line tools, native arm64 Node 24 and npm. From the repository root run
+
+```sh
+npm ci --ignore-scripts
+npm ci --prefix PenImport --ignore-scripts
+bash macos/check.sh
+```
+
+This compiles mock client checks, runs both test suites, builds the web app, verifies the Sparkle archive and builds an ad-hoc signed app. The final smoke test starts only the bundled backend on a temporary port, checks authentication boundaries, imports a synthetic Pen file and exports a PDF. The workflow never needs a provider account. Use `bash macos/build.sh` after a successful web build to rebuild just the bundle.
+
+Copy `macos/build/Fil.app` to Applications before launching it. Build locally for personal testing. Public distribution requires the project owner's branding decision and a release process. See [the trademark policy](../TRADEMARKS.md).
+
+## First launch and data
+
+The editor opens on 127.0.0.1:4747. Stop any other Fil service using that port first. This build uses its own folder under ~/Library/Application Support/Fil. It does not import an existing web library automatically. It verifies the local OAuth issuer and compares the served entry page to the bundled file. The managed service may stay running after the last window closes. When changing builds, use the same installation path and a higher numeric BUILD_NUMBER. A managed library is backed up before opening it with a new build.
+
+The runtime restricts writes to the app data directory and permits loopback, DNS resolution and outbound TCP port 443. This is a port rule, not a domain allowlist. External provider requests may incur charges. Use the existing quote and budget controls. The optional CLI launcher is a separate local process on port 4751. The native chat uses the installed codex, claude or agy CLI with the user's own login, an isolated working directory and a minimal environment. Sign in separately. The Claude check expects a personal Max login. Provider policies and quotas apply. Verify the selected client and attached context before sending. The CLI chat does not cover image or video API costs.
+
+## Keyboard and accessibility
+
+| Shortcut | Command |
+|---|---|
+| ⌘N / ⇧⌘N | New canvas / window |
+| ⌘O / ⌘S | Import Pen files / save design |
+| ⌘Z / ⇧⌘Z | Undo / redo in the active responder |
+| ⌘1 / ⌘2 / ⌘3 / ⌘4 | Home / library / AI apps / chat |
+| ⌘, / ⌘W / ⌘M / ⌘Q | Settings / close / minimize / quit |
+| ⌥⌘+ / ⌥⌘− / ⌥⌘0 | Interface zoom / reset |
+| ⌃⌘F | Full screen |
+
+The shell selects German or English from macOS preferences. Check keyboard focus, VoiceOver, increased contrast, reduced motion and unsaved edits with real assistive technology before a public release. The background tests cover only part of this behavior.
+
+## Updates
+
+The default build has no release feed. To enable Sparkle set BUILD_NUMBER, UPDATE_FEED (HTTPS) and UPDATE_PUBLIC_KEY (the publisher's base64 EdDSA public key) before building. Use the same bundle identifier and a strictly increasing version. Sign each archive and appcast separately with the matching private key in a trusted release job. Verify the signature and test an upgrade on a separate library before publishing. No contributor key, private feed or account is shared. Never run pull request code with release secrets. This CI job checks the candidate and has read-only permissions. It cannot publish a release or install an update on someone's computer.

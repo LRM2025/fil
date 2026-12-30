@@ -164,6 +164,7 @@ import { canEraseNode, loadTrashedNodes, restoreNodes } from './nodeTrash.js';
 import { nodeName } from './NodeTrash.jsx';
 import { canvasesIn, usesOf } from './fileUses.js';
 import { readEarly, seedEarly } from './canvasEarly.js';
+import { vectorEdit } from './subscriptionEdit.js';
 import { readItems } from './canvasItems.js';
 import { canEditRole } from './sharing.js';
 import { olderVersions } from './nodeRuns.js';
@@ -1717,6 +1718,7 @@ function Studio({ route }) {
   }
 
   const newCanvas = () => task(() => createCanvas());
+  const colorJob = useRef(null);
   useEffect(() => {
     if (!navigator.userAgent.includes('FilMac/')) return;
     const create = (event) => {
@@ -1733,6 +1735,60 @@ function Studio({ route }) {
         project || '',
         location.hash,
       ].join('|');
+      // Fall back to the sole SVG on a canvas only when no editor owns the request.
+      if (detail.op === 'canvasColor') {
+        const q = detail.job;
+        if (
+          !current ||
+          modal ||
+          busy ||
+          !memberEditable ||
+          localStorage.getItem('fil.editRoute') === 'api'
+        )
+          return;
+        const hash = location.hash;
+        detail.result = (async () => {
+          const rows = unwrap(await readItems(db, current.id, 'id,content'));
+          if (hash !== location.hash || rows.length !== 1) return null;
+          const row = rows[0],
+            file = row.content?.assetId && (await assetOf(row.content.assetId));
+          if (!file?.url || !isSvgAsset(file)) return null;
+          const id = [scope, row.id, file.id].join('|');
+          if (q.op === 'peek') return { id, svg: true };
+          if (q.op === 'begin' && q.id === id) {
+            const response = await fetch(file.url);
+            if (!response.ok || location.hash !== hash)
+              throw Error('Reopen the SVG.');
+            const vector = vectorEdit(await response.text(), null, false);
+            const token = crypto.randomUUID();
+            colorJob.current = { id, token, vector };
+            return { token, palette: JSON.stringify(vector.palette) };
+          }
+          const job = colorJob.current;
+          if (
+            q.op !== 'finish' ||
+            !job ||
+            job.token !== q.token ||
+            job.id !== id
+          )
+            return null;
+          colorJob.current = null;
+          if (q.error) return null;
+          const text = job.vector.apply(JSON.parse(q.colors));
+          const saved = await canvasCommands.current.saveCanvasColor(
+            file,
+            row.id,
+            text,
+          );
+          const check = unwrap(await readItems(db, current.id, 'id,content'));
+          if (
+            !check.some((r) => r.id === row.id && r.content?.assetId === saved)
+          )
+            throw Error('Check the saved canvas version.');
+          return { ok: true, id: saved };
+        })().catch((e) => ({ error: e.message }));
+        return;
+      }
       if (detail.op === 'context') {
         detail.result = {
           scope,

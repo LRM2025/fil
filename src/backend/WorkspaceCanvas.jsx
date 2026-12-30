@@ -20409,6 +20409,20 @@ function Board({
   // ⌘K's commands for this canvas. Gone with the canvas.
   if (commands)
     commands.current = {
+      async saveCanvasColor(asset, page, text) {
+        if (!guard() || !saveDesign || contentOf(page)?.assetId !== asset.id)
+          throw Error('Reopen the SVG.');
+        const { out, cur } = await saveOnNode({
+          asset,
+          page,
+          node: page,
+          text,
+          guard: true,
+          note: 'Subscription · color edit',
+        });
+        if (!out?.asset || cur?.id !== page) throw Error('Version changed.');
+        return out.asset.id;
+      },
       // Video edits', and the open video editor's, read when ⌘K opens.
       extra: () => [
         ...(designCommands.current?.list || []),

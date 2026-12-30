@@ -69,3 +69,9 @@ For an SVG consisting of untransformed paths with six-digit fill colors, mark a 
 For a raster image, Apply sends an image copy (up to 2048 pixels on its longest side) and edit instructions to the signed-in Codex client. It creates a separate PNG. Exact masking is not guaranteed. Reference attachments and other media generation workflows still need their own provider support.
 
 Regression check: use a disposable project, close the sidebar, edit a fill, then reopen the canvas. Check the asset version, project membership, unchanged path geometry and the original in history. Switch to API and back. The subscription route must never display a provider-key requirement or price.
+
+### Auto permissions and single SVG canvases
+
+In Fil mode, Auto can list canvases and read the active canvas without a review card. Reading a different canvas still needs review. The sidebar removes signed token URLs from tool output before adding it to the transcript.
+
+For a canvas with one SVG file, try “Change all orange to another color” from the canvas itself. The subscription client receives fill colors and the instruction. Fil checks the workspace, canvas, node and asset again before saving and verifies the new asset ID on the node. Reopen the canvas, then repeat with another color to exercise version lookup. With multiple files, open the target in Edit. Turn Auto off to review edits individually.

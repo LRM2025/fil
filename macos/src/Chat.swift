@@ -157,7 +157,7 @@ struct FilChatLine: Identifiable {
       return
     }
     guard proposal.scope==lastScope else{return}
-    localResult=text
+    localResult=text.replacingOccurrences(of:#"https?://[^\s]+[?&]token=[^\s]+"#,with:"",options:.regularExpression)
     if result["ok"] as? Bool == true,let id=result["canvas"] as? String,UUID(uuidString:id) != nil {savedCanvas=id}
     if result["ok"] as? Bool != true {error=L("Fil meldet einen Fehler.","Fil reported an error.")}
     _=await readContext()
@@ -271,6 +271,8 @@ struct FilChatLine: Identifiable {
     let s=text.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
     if ["irgendeine","irgendeine farbe","any color","any colour"].contains(s){return true}
     guard s.range(of:#"\b(nicht|kein|keine|never|new|neues|neue[s]* projekt|don't|do not|without|ohne)\b"#,options:.regularExpression)==nil else{return false}
+    if !s.contains("?"),s.range(of:#"\b(anpassen|umfärben|ändern|wechseln|ersetzen|einfärben)\b"#,options:.regularExpression) != nil,
+       s.range(of:#"(farbe|farbton|umfärben|einfärben|#[0-9a-f]{6})"#,options:.regularExpression) != nil {return true}
     return s.range(of:#"^(?:(?:please|bitte|kannst du|can you|could you)\s+)*(?:recolou?r|repaint|umfärben|färbe?|mach(?:e)?|änder(?:e|n)?|change|make|set)\b"#,options:.regularExpression) != nil &&
       s.range(of:#"(colou?r|repaint|umfärb|farb|färb|türkis|teal|#[0-9a-f]{6})"#,options:.regularExpression) != nil
   }
@@ -278,7 +280,10 @@ struct FilChatLine: Identifiable {
     guard let w=owner,w.verified,Local.editor(w.web.url) else{return nil}
     return try? await w.web.callAsyncJavaScript("""
       window.dispatchEvent(new CustomEvent('fil:editor-job',{detail}));
-      return (await detail.result)||null;
+      if (detail.result !== undefined) return (await detail.result)||null;
+      const fallback={op:'canvasColor',job:detail};
+      window.dispatchEvent(new CustomEvent('fil:mac-chat',{detail:fallback}));
+      return (await fallback.result)||null;
       """,arguments:["detail":detail],in:nil,contentWorld:.page) as? [String:Any]
   }
   func edit(_ id:String,chat:String?=nil) async {
@@ -296,7 +301,7 @@ struct FilChatLine: Identifiable {
     do{
       guard !instruction.isEmpty,instruction.count<=12000 else{throw Issue("Check the edit description.")}
       if let palette=ctx?["palette"] as? String {
-        let prompt="Return only a JSON object mapping allowed path indices to replacement six-digit hex fill strings. No tools. Only change colors. If unspecified choose a fresh contrasting color yourself. Preserve shading where possible. If unrelated to colors return {}. Allowed path colors: "+palette+"\nEdit: "+instruction
+        let prompt="Return only a JSON object mapping allowed path indices to replacement six-digit hex fill strings. No tools. Only change colors. If unspecified choose a fresh contrasting color yourself. Preserve shading where possible. If a color family is specified, change every shade of that family and leave all other fills untouched. If unrelated to colors return {}. Allowed path colors: "+palette+"\nEdit: "+instruction
         let colors=try await Task.detached {try job.send(client,prompt,choice:choice,catalog:models)}.value
         guard request===job,selectionRoute==route else{throw Issue("Edit cancelled.")}
         let result=await editorJob(["op":"finish","token":token,"colors":colors])
@@ -345,7 +350,14 @@ struct FilChatLine: Identifiable {
     lines.append(FilChatLine(mine:true,text:body))
     Task { [weak self] in
       guard let self else{return}
-      if useTools,Self.requestsColorEdit(text),let active=await self.editorJob(["op":"peek"]),let id=active["id"] as? String {
+      if useTools,Self.requestsColorEdit(text) {
+        let active=await self.editorJob(["op":"peek"])
+        guard let id=active?["id"] as? String else {
+          guard self.request===task else{return}
+          self.stop()
+          self.error=L("Öffne das gewünschte Bild im Abo-Bildeditor.","Open the target image in the subscription editor.")
+          return
+        }
         guard self.request===task else{return}
         self.busy=false;self.request=nil;self.sendingText=""
         if self.automatic {
@@ -373,7 +385,7 @@ struct FilChatLine: Identifiable {
       switch result {
       case .success(let answer):
         if useTools,!instructions.isEmpty,route==self.selectionRoute,let proposal=FilProposal.parse(answer,scope:origin,names:self.available) {
-          if self.automatic && proposal.autoDesign {
+          if self.automatic && proposal.canRunAutomatically {
             self.pending=proposal
             await self.run(proposal)
             if self.error.isEmpty,self.selectionRoute==route {
@@ -405,9 +417,18 @@ struct FilProposal:Identifiable {
   let name:String
   let args:[String:Any]
   let scope:String
+  var canRunAutomatically:Bool {
+    if name=="get_canvas" {
+      let fields=scope.components(separatedBy:"|")
+      guard fields.count>=3,fields[1]=="canvas",let id=args["canvas_id"] as? String,
+            UUID(uuidString:id) != nil,fields[2]==id else{return false}
+      return true
+    }
+    return autoDesign
+  }
   var autoDesign:Bool {
     // Default to review for unknown tools, UI clicks, destructive operations, external services and paid generation.
-    ["codex_image","create_project","create_vector","create_canvas","add_prompt","add_document","add_section","add_canvas_page","add_drawing","draw","connect","arrange","add_file","mesh_gradient","add_page","save_design"].contains(name)
+    ["list_canvases","codex_image","create_project","create_vector","create_canvas","add_prompt","add_document","add_section","add_canvas_page","add_drawing","draw","connect","arrange","add_file","mesh_gradient","add_page","save_design"].contains(name)
   }
   var preview:String {
     guard let data=try? JSONSerialization.data(withJSONObject:args,options:[.prettyPrinted,.sortedKeys]) else{return ""}

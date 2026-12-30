@@ -103,7 +103,7 @@ struct FilChatLine: Identifiable {
     return """
     You are inside Fil. \(info) You have metadata, not a screenshot. Never claim to have seen pixels or completed an action.
     For a Fil request return the complete operation as a single raw JSON object {"tool":"name","arguments":{}}. No markdown.
-    For a logo, icon or vector request ALWAYS use create_vector, including when also asked for a project. Design actual original vector geometry now. Never return only a project for artwork. Format {"tool":"create_vector","arguments":{"name":"Artwork title","new_project":"New folder title","paths":[{"d":"M64 64 L448 64 L256 448 Z","fill":"#6545EC"}]}}. Replace the example with your own polished multi-path mark in a 512 by 512 viewBox. Use filled SVG paths starting with capital M, six digit hex fill, no strokes, markup, fonts or images. Omit new_project unless asked to create a project. This saves the artwork, creates its canvas and verifies both.
+    For new logo, icon or vector creation ALWAYS use create_vector, including when also asked for a project. Design actual original vector geometry now. Never return only a project for artwork. Format {"tool":"create_vector","arguments":{"name":"Artwork title","new_project":"New folder title","paths":[{"d":"M64 64 L448 64 L256 448 Z","fill":"#6545EC"}]}}. Replace the example with your own polished multi-path mark in a 512 by 512 viewBox. Use filled SVG paths starting with capital M, six digit hex fill, no strokes, markup, fonts or images. Omit new_project unless asked to create a project. This saves the artwork, creates its canvas and verifies both.
     For an empty project use create_project(name*), for a canvas use create_canvas. For questions about content request get_canvas or list_canvases. Never invent ids. Otherwise reply normally.
     For image creation prefer codex_image(prompt*) using ChatGPT subscription, even if another chat client is selected. Never propose a paid generation unless explicitly requested. To interact with Fil UI inspect_controls() then use_control(id*,label*,action*,value) with an exact id and label from the inspection.
     Available Fil tools (* required): create_vector(name*,paths*,new_project), create_project(name*), import_pen() opens the native file chooser, save_design(), open_library(), open_settings() \(specs.joined(separator:" "))
@@ -282,13 +282,32 @@ struct FilChatLine: Identifiable {
     forgetSelection()
   }
   static func requestsColorEdit(_ text:String) -> Bool {
-    let s=text.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
-    if ["irgendeine","irgendeine farbe","any color","any colour"].contains(s){return true}
-    guard s.range(of:#"\b(nicht|kein|keine|never|new|neues|neue[s]* projekt|don't|do not|without|ohne)\b"#,options:.regularExpression)==nil else{return false}
+    let raw=text.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
+    if ["irgendeine","irgendeine farbe","any color","any colour"].contains(raw){return true}
+    // A desired end state ("no longer orange") does not negate the edit verb.
+    let s=raw.replacingOccurrences(of:#"\b(?:nicht mehr|no longer)\s+(?=orange|rot\b|blau\b|grün\b|gelb\b|türkis\b|red\b|blue\b|green\b|yellow\b|teal\b)"#,with:"",options:.regularExpression)
+    guard s.range(of:#"\b(nicht|kein|keine|never|not|new|neues|neue[s]* projekt|don't|do not|without|ohne)\b"#,options:.regularExpression)==nil else{return false}
+    if !s.contains("?"),s.range(of:#"\b(?:alle|die)\s+(?:(?:anderen|übrigen|restlichen)\s+)?(?:farben|farbtöne|orangetöne|farbabstufungen)\b"#,options:.regularExpression) != nil,
+       s.range(of:#"\b(?:machen|umfärben|ersetzen|ändern|anpassen|einfärben)\b"#,options:.regularExpression) != nil {return true}
     if !s.contains("?"),s.range(of:#"\b(anpassen|umfärben|ändern|wechseln|ersetzen|einfärben)\b"#,options:.regularExpression) != nil,
        s.range(of:#"(farbe|farbton|umfärben|einfärben|#[0-9a-f]{6})"#,options:.regularExpression) != nil {return true}
     return s.range(of:#"^(?:(?:please|bitte|kannst du|can you|could you)\s+)*(?:recolou?r|repaint|umfärben|färbe?|mach(?:e)?|änder(?:e|n)?|change|make|set)\b"#,options:.regularExpression) != nil &&
       s.range(of:#"(colou?r|repaint|umfärb|farb|färb|türkis|teal|#[0-9a-f]{6})"#,options:.regularExpression) != nil
+  }
+  // Restrict explicit source-color requests before sending a palette to the client.
+  static func sourceOrange(_ instruction:String,_ palette:String) throws -> [String:String]? {
+    let text=instruction.lowercased()
+    guard text.range(of:#"\b(?:die orange sind|das komplette orange|alle orangetöne|all orange shades)\b"#,options:.regularExpression) != nil,
+          !text.contains(" und rot"),!text.contains(" and red") else{return nil}
+    let fills=try JSONDecoder().decode([String:String].self,from:Data(palette.utf8))
+    let selected=fills.filter { _,hex in
+      guard hex.count==7,hex.first=="#",let rgb=Int(hex.dropFirst(),radix:16) else{return false}
+      let r=Double(rgb>>16),g=Double((rgb>>8)&255),b=Double(rgb&255)
+      guard r>g,g>b,r-b>=0.35*r else{return false}
+      return (8...44).contains(60*(g-b)/(r-b))
+    }
+    guard !selected.isEmpty else {throw Issue(L("Keine orangefarbene Fläche gefunden.","No orange fills found."))}
+    return selected
   }
   func editorJob(_ detail:[String:String]) async -> [String:Any]? {
     guard let w=owner,w.verified,Local.editor(w.web.url) else{return nil}
@@ -317,9 +336,18 @@ struct FilChatLine: Identifiable {
     do{
       guard !instruction.isEmpty,instruction.count<=12000 else{throw Issue("Check the edit description.")}
       if let palette=ctx?["palette"] as? String {
-        let prompt="Return only a JSON object mapping allowed path indices to replacement six-digit hex fill strings. No tools. Only change colors. If unspecified choose a fresh contrasting color yourself. Preserve shading where possible. If a color family is specified, change every shade of that family and leave all other fills untouched. If unrelated to colors return {}. Allowed path colors: "+palette+"\nEdit: "+instruction
-        let colors=try await Task.detached {try job.send(client,prompt,choice:choice,catalog:models)}.value
+        let restricted=try Self.sourceOrange(instruction,palette)
+        var allowed=palette
+        if let restricted {allowed=String(decoding:try JSONEncoder().encode(restricted),as:UTF8.self)}
+        let guidance=restricted==nil ? "" : "Restricted palette. Cover every index. Use distinct teal shades by default. "
+        let prompt=guidance+"Return only a JSON object mapping allowed path indices to replacement six-digit hex fill strings. No tools. Only change colors. If unspecified choose a fresh contrasting color yourself. Preserve distinct light and dark shades. If no target is specified and some areas already use a new hue, match that hue. Preserve neutral, cream and pale skin tones unless specifically requested. If a color family is specified, change every shade of that family and leave all other fills untouched. If unrelated to colors return {}. Allowed path colors: "+allowed+"\nEdit: "+instruction
+        var colors=try await Task.detached {try job.send(client,prompt,choice:choice,catalog:models)}.value
         guard request===job,selectionRoute==route else{throw Issue("Edit cancelled.")}
+        if let restricted {
+          let replacements=try JSONDecoder().decode([String:String].self,from:Data(colors.utf8)).filter{restricted[$0.key] != nil}
+          guard replacements.count==restricted.count else{throw Issue(L("Unvollständige Farbänderung.","Incomplete recoloring."))}
+          colors=String(decoding:try JSONEncoder().encode(replacements),as:UTF8.self)
+        }
         let result=await editorJob(["op":"finish","token":token,"colors":colors])
         guard result?["ok"] as? Bool==true else{throw Issue(result?["error"] as? String ?? "Edit target changed.")}
         localResult=L("SVG-Farben geändert. Original im Verlauf.","SVG colors updated. Original in history.")
@@ -336,7 +364,7 @@ struct FilChatLine: Identifiable {
         localResult=result["text"] as? String ?? "Saved"
       }
       markedImage=nil
-      if chat != nil {lines.append(FilChatLine(mine:false,text:localResult))}
+      if chat != nil {lines.append(FilChatLine(mine:false,text:localResult));if generated==nil {localResult=""}}
     }catch{
       self.error=error.localizedDescription
       _=await editorJob(["op":"finish","token":token,"error":self.error])
@@ -390,7 +418,12 @@ struct FilChatLine: Identifiable {
         }
         return
       }
-      let instructions = useTools ? await self.instructions() : ""
+      var instructions = useTools ? await self.instructions() : ""
+      var svgID:String?
+      if useTools,!instructions.isEmpty,let image=await self.editorJob(["op":"peek"]),image["svg"] as? Bool==true,let id=image["id"] as? String {
+        svgID=id
+        instructions+="\nAn SVG is active. For a request to change its colors or shades, including follow-ups, return {\"tool\":\"edit_current_image\",\"arguments\":{}}. Never use get_canvas or image creation for recoloring. Do not edit for questions or prohibited changes."
+      }
       guard self.request === task else{return}
       if useTools && instructions.isEmpty {
         self.stop()
@@ -398,8 +431,9 @@ struct FilChatLine: Identifiable {
         return
       }
       let origin=self.lastScope
+      let systemInstructions=instructions
       let result = await Task.detached(priority:.userInitiated) { () -> Result<String,Error> in
-        Result { try task.send(client,instructions+"\n"+prompt,choice:selectedChoice,catalog:options) }
+        Result { try task.send(client,systemInstructions+"\n"+prompt,choice:selectedChoice,catalog:options) }
       }.value
       guard self.request === task else { return }
       self.request=nil
@@ -407,11 +441,20 @@ struct FilChatLine: Identifiable {
       self.busy=false
       switch result {
       case .success(let answer):
-        if useTools,!instructions.isEmpty,route==self.selectionRoute,let proposal=FilProposal.parse(answer,scope:origin,names:self.available) {
+        if useTools,!instructions.isEmpty,route==self.selectionRoute,let proposal=FilProposal.parse(answer,scope:origin,names:self.available.union(svgID == nil ? [] : ["edit_current_image"])) {
+          if proposal.name=="edit_current_image",let id=svgID {
+            if self.automatic {await self.edit(id,chat:text)}
+            else {self.pending=FilProposal(name:proposal.name,args:["instruction":text],scope:id)}
+            return
+          }
           if self.automatic && proposal.canRunAutomatically {
             self.pending=proposal
             await self.run(proposal)
             if self.error.isEmpty,self.selectionRoute==route {
+              if proposal.name=="get_canvas" {
+                self.lines.append(FilChatLine(mine:false,text:L("Arbeitsfläche gelesen. Es wurde nichts geändert.","Canvas inspected. No changes were made.")))
+                return
+              }
               self.lines.append(FilChatLine(mine:false,text:self.localResult.isEmpty ? L("Ausgeführt","Completed")+" · "+proposal.name : String(self.localResult.prefix(240))))
             }
             return

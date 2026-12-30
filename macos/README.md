@@ -87,3 +87,11 @@ To check the first mark, fit a square image, hover off-center and click once. Th
 In Subscription mode, choose **+ → Add selection** in the sidebar. In View this opens the brush on the displayed image. On a canvas select one image file first, or start with a single image node. In Edit the brush keeps existing marks. Draw a mark and send a short instruction from the Fil sidebar. For supported SVGs only the marked paths are eligible for color changes. Raster editing still has the limitations described above. In Design the same menu item attaches a selected layer.
 
 To check the empty-selection guard, enter a draft before drawing. Verify the draft survives and no edit starts. Mark a single path, use Add selection again and check that only that path is included. Repeat from the canvas and from View.
+
+### Follow-up SVG recoloring
+
+In Fil mode, an active SVG can receive a color edit directly from chat. A request such as “make all orange shades teal so the design is no longer orange” describes a desired result. The editor uses the original instruction and the active asset ID. A model-proposed edit cannot supply a different asset ID. Auto runs the edit directly. Review waits for approval.
+
+For explicit orange-source phrases, the client limits the allowed fills to saturated orange shades and rejects incomplete mappings. This heuristic covers solid hex fills. It does not identify semantic objects or handle arbitrary color names. The image editor still checks the edit token and applies changes to a new version.
+
+Regression check: use an SVG with several orange shades, dark red accents, pale cream and existing teal fills. Ask to recolor the remaining orange shades without marking a region. Reopen the saved version and compare each path and fill with the original. Expect unchanged geometry and non-target colors. Also try a color question, a negated instruction and a canvas inspection. Inspection alone must never report an edit.

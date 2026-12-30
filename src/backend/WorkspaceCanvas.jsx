@@ -1300,6 +1300,7 @@ function Board({
   uploadDrive,
   // What ⌘K can do here (Workspace's CommandMenu), filled in below.
   commands,
+  colorHistory,
 }) {
   const { toast, openMenu, openPanel, ask } = useUI();
   // The node whose Version history the right panel shows (NodeHistory.jsx),
@@ -23772,6 +23773,9 @@ function Board({
                     // the view afresh on it.
                     key={full.designing ? 'design:' + full.asset.id : 'view'}
                     asset={full.asset}
+                    colorHistory={colorHistory}
+                    colorNode={full.node}
+                    colorCanvas={canvas.id}
                     items={full.items || canvasFiles}
                     groupOf={full.items ? undefined : (a) => fileNode.get(a.id)}
                     // A page's link to another page of its site opens it.

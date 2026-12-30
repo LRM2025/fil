@@ -918,9 +918,22 @@ export function FullView({
   // { from: the picture's id, label, onUse(asset) }, offered once the view
   // is on anything else (Design's Edit).
   use = null,
+  colorHistory,
+  colorNode,
+  colorCanvas,
 }) {
   const [shown, setShown] = useState(asset);
-  const [lastRecolor, setLastRecolor] = useState(null);
+  // Carry the current version across the result viewer and canvas, within
+  // this workspace. The saved asset id is still checked before every write.
+  const [lastRecolor, setLastRecolor] = useState(() => {
+    const last = colorHistory?.current;
+    return last &&
+      last.node === colorNode &&
+      last.canvas === colorCanvas &&
+      last.id === asset.id
+      ? last
+      : null;
+  });
   // Ready by the time they're picked.
   useEffect(() => {
     if (design) loadDesign();
@@ -1461,6 +1474,7 @@ export function FullView({
           asset={shown}
           {...editHere}
           canRestore={lastRecolor?.id === shown.id}
+          canRedoColors={!!lastRecolor?.redo}
           saveVector={async (text, previous) => {
             if (!text && lastRecolor?.id !== shown.id)
               throw Error('Version changed.');
@@ -1473,13 +1487,24 @@ export function FullView({
               text,
               guard: true,
               note: restoring
-                ? 'Restore previous colors'
+                ? lastRecolor.redo
+                  ? 'Redo color change'
+                  : 'Restore previous colors'
                 : 'Subscription · color edit',
             });
             if (!out?.asset || out.moved)
               throw Error('Version changed. Reopen this design.');
             const next = { ...out.asset, url: svgDataUrl(text), png: null };
-            setLastRecolor(restoring ? null : { id: next.id, text: previous });
+            const history = {
+              node: colorNode,
+              canvas: colorCanvas,
+              id: next.id,
+              text: restoring ? lastRecolor.other : previous,
+              other: text,
+              redo: restoring && !lastRecolor.redo,
+            };
+            setLastRecolor(history);
+            if (colorHistory && colorNode) colorHistory.current = history;
             setShown(next);
             setDrawn(next);
             return next.id;
@@ -1630,6 +1655,7 @@ const OPTIONS = [
 export default function ImageEditor({
   saveVector,
   canRestore = false,
+  canRedoColors = false,
   asset,
   models: imageModels,
   initialModel,
@@ -1756,9 +1782,13 @@ export default function ImageEditor({
   const [vectorError, setVectorError] = useState('');
   const [subscription] = useEditRoute();
   const de = window.filMacLanguage === 'de';
+  const highlight = useRef(null);
+  const [regions, setRegions] = useState(null);
+  const [selection, setSelection] = useState({ count: 0, axes: [] });
   const colorEdit = subscription && isSvgAsset(asset);
   useEffect(() => {
     setSwatches([]);
+    setRegions(null);
     setVectorError('');
     if ((!svg && !colorEdit) || !asset.url) return;
     let on = true;
@@ -1769,9 +1799,20 @@ export default function ImageEditor({
         setViewBox(svgViewBox(t));
         if (colorEdit)
           try {
-            setSwatches(
-              Object.values(vectorEdit(t, null, false).colors).flat(),
-            );
+            const edit = vectorEdit(t, null, false);
+            setSwatches(Object.values(edit.colors).flat());
+            // Whole-image colors can still work for art without local geometry.
+            if (
+              t.length <= 512000 &&
+              Object.keys(edit.palette).length <= 1200
+            ) {
+              try {
+                setRegions(edit.regions());
+                setTool((t) => (t === 'brush' ? 'pick' : t));
+              } catch {
+                setRegions(null);
+              }
+            }
           } catch (e) {
             setVectorError(e.message);
           }
@@ -1865,7 +1906,14 @@ export default function ImageEditor({
     if (!canRestore || busy || waiting) return;
     setBusy(true);
     try {
-      await saveVector(null);
+      const id = await saveVector(null);
+      window.webkit?.messageHandlers?.filChat?.postMessage({
+        action: 'colorHistory',
+        id,
+        previous: asset.id,
+        direction: canRedoColors ? 'redo' : 'undo',
+      });
+      return { ok: true, id };
     } catch (e) {
       setStatus(e.message);
     } finally {
@@ -1876,18 +1924,34 @@ export default function ImageEditor({
   useEffect(() => {
     if (!active || !subscription) return;
     const brush = () => {
-      setTool('brush');
+      setTool(regions ? 'pick' : 'brush');
       setSpace(false);
     };
     window.addEventListener('fil:brush', brush);
     const listen = ({ detail: q }) => {
+      if (q.op === 'history' && q.id === asset.id) {
+        q.result =
+          canRestore &&
+          !marked &&
+          !general &&
+          q.direction === (canRedoColors ? 'redo' : 'undo')
+            ? restoreColors()
+            : null;
+        return;
+      }
       if (q.op === 'notice' && q.id === asset.id) {
         setStatus(q.error);
         q.result = { ok: true };
         return;
       }
       if (q.op === 'peek') {
-        q.result = { id: asset.id, svg: colorEdit, marked, revision };
+        q.result = {
+          id: asset.id,
+          svg: colorEdit,
+          marked,
+          revision,
+          mirrors: selection.axes.join(','),
+        };
         return;
       }
       if (q.op === 'clearMarks' && q.id === asset.id && !busy && !waiting) {
@@ -1953,6 +2017,7 @@ export default function ImageEditor({
                 token: job.id,
                 request,
                 palette: JSON.stringify(job.vector.colors),
+                mirrors: job.vector.mirrorAxes.join(','),
                 marked,
               };
             }
@@ -1986,7 +2051,10 @@ export default function ImageEditor({
           if (job.ops !== ops || job.asset !== asset.id)
             throw Error('Selection changed.');
           if (job.vector) {
-            const { text, count } = job.vector.finish(JSON.parse(q.colors));
+            const { text, count, pairs } = job.vector.finish(
+              JSON.parse(q.colors),
+            );
+            if (q.preview) return { ok: true, count, pairs };
             const id = await saveVector(text, job.original);
             return { ok: true, id, count };
           }
@@ -2052,7 +2120,8 @@ export default function ImageEditor({
       const was = fitWas.current;
       // A new mark adds a prompt row. Keep the point under the pointer
       // while the panel grows, including the first click at fit zoom.
-      const marking = was && zones.length > was.count && was.w > next[0];
+      const marking =
+        was && zones.length > was.count && (colorEdit || was.w > next[0]);
       if (was)
         setView((v) =>
           v.z === 1 && !marking
@@ -2074,7 +2143,7 @@ export default function ImageEditor({
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [nat, zones.length]);
+  }, [nat, zones.length, colorEdit]);
   useEffect(() => {
     if (shown.current && nat)
       paint(shown.current, ops, scale, color(), {
@@ -2082,6 +2151,30 @@ export default function ImageEditor({
         soft: blend * scale,
       });
   }, [ops, nat, fitted, scale, keep, blend]);
+
+  useEffect(() => {
+    const canvas = highlight.current;
+    if (!canvas || !regions || !nat) return;
+    const c = canvas.getContext('2d');
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    if (!marked) return;
+    const hits = regions.selected(shown.current);
+    const axes = ['horizontal', 'vertical'].filter((axis) => {
+      const pairs = regions.mirror(hits, axis === 'vertical');
+      return (
+        pairs &&
+        Object.entries(pairs).some(
+          ([i, v]) => regions.items.get(Number(i) + 1).color !== v,
+        )
+      );
+    });
+    setSelection({
+      count: hits.size,
+      axes,
+      code: hits.size === 1 ? [...hits][0] : null,
+    });
+    c.drawImage(regions.render(hits, true), 0, 0);
+  }, [ops, nat, fitted, scale, keep, blend, regions, marked]);
 
   /* ---------- zooming and moving the picture ---------- */
   const stageSize = () => {
@@ -2284,8 +2377,18 @@ export default function ImageEditor({
     const r = e.currentTarget.getBoundingClientRect();
     setSplit(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
   };
-  const undo = () => dispatch({ type: 'undo' });
-  const redo = () => dispatch({ type: 'redo' });
+  const undo = () =>
+    ops.length
+      ? dispatch({ type: 'undo' })
+      : canRestore && !canRedoColors && !general && restoreColors();
+  const redo = () =>
+    undone.length
+      ? dispatch({ type: 'redo' })
+      : canRestore &&
+        canRedoColors &&
+        !ops.length &&
+        !general &&
+        restoreColors();
   const clear = () => dispatch({ type: 'clear', op: { t: 'clear' } });
   const drop = (zone) => dispatch({ type: 'add', op: { t: 'drop', zone } });
   const resize = (by) =>
@@ -2350,7 +2453,37 @@ export default function ImageEditor({
   }
   /** Marks the object where pointer event `e` is, found by Select, or takes
       it out (`cut`). */
+  function pickShape(region, cut = false) {
+    if (!region || !nat || !regions || busy || waiting) return;
+    const w = nat[0] / regions.size,
+      h = nat[1] / regions.size;
+    const op = {
+      t: 'pick',
+      mask: regions.render(new Set([region.code])),
+      w: nat[0],
+      h: nat[1],
+      box: {
+        x: region.x * w,
+        y: region.y * h,
+        w: (region.endX - region.x + 1) * w,
+        h: (region.endY - region.y + 1) * h,
+      },
+    };
+    setStatus('');
+    if (cut) dispatch({ type: 'add', op: { ...op, cut: true } });
+    else add(op);
+  }
   async function pick(e, cut, subject = false) {
+    if (regions && !subject) {
+      const [x, y] = at(e);
+      const region = regions.at(x / nat[0], y / nat[1]);
+      if (!region)
+        setStatus(
+          de ? 'Hier liegt keine farbige Form.' : 'No painted shape here.',
+        );
+      else pickShape(region, cut);
+      return;
+    }
     if (pickBusy.current) return;
     // On the same thing again: its next size, the smallest after the largest.
     if (!cut && sameSpot(e)) {
@@ -2460,7 +2593,7 @@ export default function ImageEditor({
   /** Picks tool `id`; Select starts on this picture the first time. */
   const chooseTool = (id) => {
     setTool(id);
-    if (id === 'pick') warmSelect(asset.png || asset.url);
+    if (id === 'pick' && !regions) warmSelect(asset.png || asset.url);
   };
   function down(e) {
     if (e.button !== 0 || !nat || busy || waiting) return;
@@ -2516,7 +2649,7 @@ export default function ImageEditor({
     const zone = near?.id || crypto.randomUUID();
     const made = { ...op, zone };
     dispatch({ type: 'add', op: made });
-    if (!near && !inverted) setAsking(zone);
+    if (!near && !inverted && !colorEdit) setAsking(zone);
     return made;
   }
   function up(e) {
@@ -2749,7 +2882,11 @@ export default function ImageEditor({
             </button>
           ))}
         </div>
-        {tool === 'pick' ? (
+        {tool === 'pick' && regions ? (
+          <span className="lv-ed-hint">
+            {de ? 'Form anklicken' : 'Click a shape'}
+          </span>
+        ) : tool === 'pick' ? (
           // Each keeps the question's focus, and what's typed in it.
           <div
             className="lv-ed-sizes"
@@ -2807,7 +2944,7 @@ export default function ImageEditor({
           aria-label="Undo"
           data-tip="Undo"
           data-key="⌘Z"
-          disabled={!ops.length}
+          disabled={!ops.length && !(canRestore && !canRedoColors && !general)}
           onClick={undo}
         >
           <Icon name="undo" />
@@ -2818,7 +2955,10 @@ export default function ImageEditor({
           aria-label="Redo"
           data-tip="Redo"
           data-key="⇧⌘Z"
-          disabled={!undone.length}
+          disabled={
+            !undone.length &&
+            !(canRestore && canRedoColors && !ops.length && !general)
+          }
           onClick={redo}
         >
           <Icon name="redo" />
@@ -2995,9 +3135,22 @@ export default function ImageEditor({
               {nat && (
                 <canvas
                   ref={shown}
+                  style={
+                    regions && marked && selection.count
+                      ? { opacity: 0.06 }
+                      : undefined
+                  }
                   className="lv-ed-marks"
                   width={Math.round(nat[0] * scale)}
                   height={Math.round(nat[1] * scale)}
+                />
+              )}
+              {regions && (
+                <canvas
+                  ref={highlight}
+                  width={regions.size}
+                  height={regions.size}
+                  aria-hidden="true"
                 />
               )}
               {nat && draft && (
@@ -3034,6 +3187,7 @@ export default function ImageEditor({
             </div>
             {/* Each zone's number, at its corner; it reopens its question. */}
             {fitted &&
+              !colorEdit &&
               zones.map((z) => (
                 <button
                   key={z.id}
@@ -3117,7 +3271,7 @@ export default function ImageEditor({
                 </span>
               </div>
             )}
-            {fitted && ask && (
+            {!colorEdit && fitted && ask && (
               <ZoneQuestion
                 key={ask.id}
                 zone={ask}
@@ -3190,7 +3344,7 @@ export default function ImageEditor({
         }}
       >
         {colorEdit && (
-          <div className="lv-svg-scope">
+          <div className="lv-svg-scope" aria-live="polite">
             <strong>
               {marked
                 ? de
@@ -3199,7 +3353,99 @@ export default function ImageEditor({
                 : de
                   ? 'Ganze Grafik'
                   : 'Whole graphic'}
+              {marked &&
+                regions &&
+                ' · ' +
+                  selection.count +
+                  ' ' +
+                  (de
+                    ? selection.count === 1
+                      ? 'Fläche'
+                      : 'Flächen'
+                    : selection.count === 1
+                      ? 'shape'
+                      : 'shapes')}
             </strong>
+            {regions && nat && (
+              <select
+                aria-label={de ? 'Form auswählen' : 'Select a shape'}
+                value={marked && selection.code ? selection.code : ''}
+                disabled={busy || waiting}
+                onChange={(e) => pickShape(regions.items.get(+e.target.value))}
+              >
+                <option value="" disabled>
+                  {de ? 'Form auswählen…' : 'Select a shape…'}
+                </option>
+                {Array.from(regions.items.values(), (r) => {
+                  const x = (r.x + r.endX) / (2 * regions.size),
+                    y = (r.y + r.endY) / (2 * regions.size);
+                  const where =
+                    (x < 0.38
+                      ? de
+                        ? 'links'
+                        : 'left'
+                      : x > 0.62
+                        ? de
+                          ? 'rechts'
+                          : 'right'
+                        : de
+                          ? 'mittig'
+                          : 'middle') +
+                    ' ' +
+                    (y < 0.38
+                      ? de
+                        ? 'oben'
+                        : 'top'
+                      : y > 0.62
+                        ? de
+                          ? 'unten'
+                          : 'bottom'
+                        : '');
+                  return (
+                    <option key={r.code} value={r.code}>
+                      {r.code} · {where} · {r.color}
+                    </option>
+                  );
+                })}
+              </select>
+            )}
+            {marked &&
+              regions &&
+              !general &&
+              selection.axes.map((axis) => (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  key={axis}
+                  disabled={busy || waiting}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const source = await fetch(asset.url).then((r) =>
+                        r.text(),
+                      );
+                      const { text } = vectorEdit(
+                        source,
+                        shown.current,
+                        true,
+                      ).finish({ mirror: axis });
+                      await saveVector(text, source);
+                    } catch (e) {
+                      setStatus(e.message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {axis === 'horizontal'
+                    ? de
+                      ? 'Farbe von gegenüber ↔'
+                      : 'Match opposite color ↔'
+                    : de
+                      ? 'Farbe von gegenüber ↕'
+                      : 'Match opposite color ↕'}
+                </button>
+              ))}
             {marked ? (
               <button
                 type="button"
@@ -3262,12 +3508,18 @@ export default function ImageEditor({
                 disabled={busy || waiting}
                 onClick={restoreColors}
               >
-                {de ? 'Farbänderung rückgängig' : 'Undo color change'}
+                {canRedoColors
+                  ? de
+                    ? 'Farbänderung wiederholen'
+                    : 'Redo color change'
+                  : de
+                    ? 'Farbänderung rückgängig'
+                    : 'Undo color change'}
               </button>
             )}
           </div>
         )}
-        {zones.length > 0 && (
+        {!colorEdit && zones.length > 0 && (
           <ol className="lv-ed-zones" aria-label="Changes">
             {zones.map((z) => (
               <li key={z.id}>

@@ -1,3 +1,10 @@
+import {
+  accountApprovals,
+  setAccountApprovals,
+  CAPS,
+  macAutomatic,
+  onApprovals,
+} from './approvals.js';
 import { vectorSource } from './vectorAction.js';
 import { controlAction } from './macControls.js';
 import { MOST_PAST_EDITS } from './imageTools.js';
@@ -1719,6 +1726,7 @@ function Studio({ route }) {
 
   const newCanvas = () => task(() => createCanvas());
   const colorJob = useRef(null);
+  const colorHistory = useRef(null);
   useEffect(() => {
     if (!navigator.userAgent.includes('FilMac/')) return;
     const create = (event) => {
@@ -1772,6 +1780,48 @@ function Studio({ route }) {
           )
             return null;
           const id = [scope, row.id, file.id].join('|');
+          if (q.op === 'viewResult' && file.id === q.id)
+            return canvasCommands.current.markImage();
+          const save = async (text, previous, count, redo) => {
+            if (
+              hash !== location.hash ||
+              canvasCommands.current?.colorTarget() !== target
+            )
+              return null;
+            const saved = await canvasCommands.current.saveCanvasColor(
+              file,
+              row.id,
+              text,
+            );
+            const check = unwrap(await readItems(db, current.id, 'id,content'));
+            if (
+              !check.some(
+                (r) => r.id === row.id && r.content?.assetId === saved,
+              )
+            )
+              throw Error('Check the saved canvas version.');
+            colorHistory.current = {
+              id: saved,
+              node: row.id,
+              canvas: current.id,
+              text: previous,
+              other: text,
+              redo,
+            };
+            return { ok: true, id: saved, count };
+          };
+          if (q.op === 'history') {
+            const last = colorHistory.current;
+            if (
+              last?.id !== file.id ||
+              last.node !== row.id ||
+              last.canvas !== current.id ||
+              q.id !== file.id ||
+              q.direction !== (last.redo ? 'redo' : 'undo')
+            )
+              return null;
+            return save(last.text, last.other, 0, !last.redo);
+          }
           if (q.op === 'peek' && q.preview) {
             const info = { id, svg: true, title: file.name || '' };
             // Swatches are local hints. Skip previews for large files and
@@ -1779,24 +1829,31 @@ function Studio({ route }) {
             if (Number(file.size) > 512000) return info;
             try {
               const res = await fetch(file.url);
-              if (!res.ok || Number(res.headers.get('content-length')) > 512000) return info;
+              if (!res.ok || Number(res.headers.get('content-length')) > 512000)
+                return info;
               const svg = await res.text();
               if (svg.length <= 512000) {
-                info.colors = Object.values(vectorEdit(svg, null, false).colors).flat();
+                info.colors = Object.values(
+                  vectorEdit(svg, null, false).colors,
+                ).flat();
               }
             } catch {
               return info;
             }
-            return location.hash === hash && canvasCommands.current?.colorTarget() === target ? info : null;
+            return location.hash === hash &&
+              canvasCommands.current?.colorTarget() === target
+              ? info
+              : null;
           }
           if (q.op === 'peek') return { id, svg: true };
           if (q.op === 'begin' && q.id === id) {
             const response = await fetch(file.url);
             if (!response.ok || location.hash !== hash)
               throw Error('Reopen the SVG.');
-            const vector = vectorEdit(await response.text(), null, false);
+            const original = await response.text();
+            const vector = vectorEdit(original, null, false);
             const token = crypto.randomUUID();
-            colorJob.current = { id, token, vector };
+            colorJob.current = { id, token, vector, original };
             return { token, palette: JSON.stringify(vector.colors) };
           }
           const job = colorJob.current;
@@ -1809,25 +1866,63 @@ function Studio({ route }) {
             return null;
           colorJob.current = null;
           if (q.error) return null;
-          const { text, count } = job.vector.finish(JSON.parse(q.colors));
-          const saved = await canvasCommands.current.saveCanvasColor(
-            file,
-            row.id,
-            text,
+          const { text, count, pairs } = job.vector.finish(
+            JSON.parse(q.colors),
           );
-          const check = unwrap(await readItems(db, current.id, 'id,content'));
-          if (
-            !check.some((r) => r.id === row.id && r.content?.assetId === saved)
-          )
-            throw Error('Check the saved canvas version.');
-          return { ok: true, id: saved, count };
+          if (q.preview) return { ok: true, count, pairs };
+          return save(text, job.original, count, false);
         })().catch((e) => ({ error: e.message }));
         return;
+      }
+      const prefs = () => {
+        const { auto, cap, task } = accountApprovals(user);
+        return { auto, cap, task };
+      };
+      if (detail.op === 'apiPreference') {
+        if (
+          !user?.id ||
+          !CAPS.includes(detail.cap) ||
+          typeof detail.auto !== 'boolean'
+        )
+          return;
+        detail.result = setAccountApprovals(
+          user,
+          { auto: detail.auto, cap: detail.cap },
+          db,
+        )
+          .then(() => ({ approval: prefs() }))
+          .catch(() => ({ approval: prefs(), syncError: true }));
+        return;
+      }
+      // Never execute the model's permission claims. Only the native access
+      // controls and the current account decide, including at dispatch.
+      if (
+        detail.op === 'eligible' ||
+        (detail.op === 'run' && detail.automatic)
+      ) {
+        const allowed =
+          detail.scope === scope &&
+          memberEditable &&
+          !busy &&
+          !modal &&
+          macAutomatic(
+            detail.name,
+            detail.args,
+            current?.id,
+            prefs(),
+            detail.trash,
+          );
+        if (detail.op === 'eligible') {
+          detail.result = { allowed };
+          return;
+        }
+        if (!allowed) return;
       }
       if (detail.op === 'context') {
         detail.result = {
           scope,
           view,
+          approval: prefs(),
           count: canvases.length,
           projects: projects.length,
           project: project || '',
@@ -1895,9 +1990,15 @@ function Studio({ route }) {
         }
       }
     };
+    const stopApprovalUpdates = onApprovals(() =>
+      window.webkit?.messageHandlers?.filChat?.postMessage({
+        action: 'apiRefresh',
+      }),
+    );
     window.addEventListener('fil:mac-chat', chat);
     window.addEventListener('fil:new-canvas', create);
     return () => {
+      stopApprovalUpdates();
       window.removeEventListener('fil:new-canvas', create);
       window.removeEventListener('fil:mac-chat', chat);
     };
@@ -4519,6 +4620,7 @@ function Studio({ route }) {
           active={view === 'canvas'}
           actionsHost={canvasActionsHost}
           commands={canvasCommands}
+          colorHistory={colorHistory}
           loading={
             loading ||
             listing ||

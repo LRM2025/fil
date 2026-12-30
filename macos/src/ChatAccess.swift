@@ -22,7 +22,7 @@ enum FilAccess: String, CaseIterable {
     switch self {
     case .chat: return L("Antwortet ohne Zugriff auf Fil-Werkzeuge.", "Answers without using Fil tools.")
     case .review: return L("Du bestätigst jede Aktion vor der Ausführung.", "You approve each action before it runs.")
-    case .automatic: return L("Bearbeitet direkt. Löschen und API-Kosten nur mit Freigabe.", "Edits directly. Deletion and API charges need approval.")
+    case .automatic: return L("Bearbeitet direkt nach deinen Zugriffseinstellungen.", "Edits directly using your permissions.")
     }
   }
 
@@ -73,6 +73,8 @@ struct FilProposal:Identifiable {
   var title:String {
     switch name {
     case "edit_current_image": return L("Bild bearbeiten","Edit image")
+    case "remove_node": return L("Objekt in den Papierkorb legen","Move item to Trash")
+    case "update_canvas_page": return L("Seite ändern","Change page")
     case "get_canvas":return L("Arbeitsfläche lesen","Inspect canvas")
     case "new_project","create_project":return L("Projekt anlegen","Create project")
     case "create_canvas":return L("Arbeitsfläche anlegen","Create canvas")

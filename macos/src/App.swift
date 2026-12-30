@@ -105,7 +105,8 @@ final class FilApp: NSObject, NSApplicationDelegate {
     case "less": front?.zoom(-0.1)
     case "original": front?.web.pageZoom = 1
     case "reload": front?.reload()
-    case "home", "library", "settings/agents", "settings":
+    case "settings/agents": makeWindow(route:"settings/agents")
+    case "home", "library", "settings":
       (front ?? makeWindow()).go(command == "home" ? "studio" : command)
     case "chatSettings": let w=front ?? makeWindow();w.showChat();w.chat.showSettings=true
     case "chat": (front ?? makeWindow()).toggleChat()
@@ -475,7 +476,7 @@ final class FilWindow: NSObject, NSWindowDelegate, NSToolbarDelegate {
     case "forward": history(back: false)
     case "home": go("studio")
     case "library": go("library")
-    case "agents": go("settings/agents")
+    case "agents": FilApp.shared.makeWindow(route:"settings/agents")
     case "new": FilApp.shared.makeWindow(create: true)
     default: break
     }

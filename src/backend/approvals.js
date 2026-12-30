@@ -277,3 +277,51 @@ export function askingWhy(a, why, left = 0) {
     return `This task has ${money(Math.max(0, Math.floor(left)))} left`;
   return '';
 }
+
+// The Mac subscription sidebar performs one Fil operation per user message.
+// Keep this allowlist limited to reversible trash and tools whose server
+// rejects a price above the supplied maximum. No inferred or open budget.
+const boundedCalls = new Set([
+  'generate',
+  'make_final',
+  'edit_image',
+  'outpaint_image',
+  'relight_image',
+  'angle_image',
+  'edit_image_text',
+  'fix_cameras',
+  'edit_model',
+]);
+
+export function macAutomatic(name, args, canvas, prefs, trash) {
+  if (!canvas || args?.canvas_id !== canvas) return false;
+  if (name === 'remove_node') {
+    return (
+      trash === true &&
+      typeof args.node_id === 'string' &&
+      !!args.node_id.trim() &&
+      Object.keys(args).every((k) => ['canvas_id', 'node_id'].includes(k))
+    );
+  }
+  if (name === 'update_canvas_page') {
+    return (
+      trash === true &&
+      args.remove === true &&
+      typeof args.page === 'string' &&
+      !!args.page.trim() &&
+      Number.isSafeInteger(args.nodes_to_trash) &&
+      args.nodes_to_trash >= 0 &&
+      Object.keys(args).every((k) =>
+        ['canvas_id', 'page', 'remove', 'nodes_to_trash'].includes(k),
+      )
+    );
+  }
+  return (
+    boundedCalls.has(name) &&
+    prefs?.auto === true &&
+    CAPS.includes(prefs.cap) &&
+    TASK_BUDGETS.includes(prefs.task) &&
+    Number.isSafeInteger(args.max_cents) &&
+    decide({ mode: 'all', cap: prefs.cap }, args.max_cents, prefs.task).auto
+  );
+}

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export FIL_DATA="$work/data"
-for f in local localFeatures mcp penImport parts/figmaPaste parts/vectorPaper parts/macLabels parts/fileLinks parts/vectorColors; do
+for f in local localFeatures mcp penImport parts/figmaPaste parts/vectorPaper parts/macLabels parts/fileLinks parts/vectorColors parts/macInteraction; do
   test -s "tests/$f.test.js"
 done
 test -s PenImport/portable.test.mjs

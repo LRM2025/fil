@@ -1,5 +1,5 @@
 import { parseColor, toHex } from './design/cssValues.js';
-import { describePalette, planColors } from './vectorColors.js';
+import { describePalette, planColors, mirrorPalette } from './vectorColors.js';
 import { svgViewBox, SVG_MAX } from './svg.js';
 import { useEffect, useState } from 'react';
 export function useEditRoute() {
@@ -117,17 +117,15 @@ function geometry(node) {
 
 // Render one opaque hit color per paint operation. Read only the original mask.
 // A mark selects the topmost fill or stroke, never every occurrence of its color.
-function hitTest(root, entries, mask) {
+function regionMap(root, entries) {
   const box = svgViewBox(new XMLSerializer().serializeToString(root));
-  if (!mask?.width || !mask.height || !box) unsupported();
+  if (!box || root.querySelector('svg,linearGradient,radialGradient'))
+    unsupported();
   const [x, y, w, h] = box;
   const layer = document.createElement('canvas'),
     size = 768;
   layer.width = layer.height = size;
   const ctx = layer.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(mask, 0, 0, size, size);
-  const marks = ctx.getImageData(0, 0, size, size).data;
-  ctx.clearRect(0, 0, size, size);
   ctx.scale(size / w, size / h);
   ctx.translate(-x, -y);
   entries.forEach(({ node, attr }, i) => {
@@ -174,20 +172,116 @@ function hitTest(root, entries, mask) {
       );
     ctx.restore();
   });
-  const ids = ctx.getImageData(0, 0, size, size).data,
-    counts = new Map();
-  for (let i = 0; i < ids.length; i += 4)
-    if (marks[i + 3] > 100 && ids[i + 3] === 255) {
-      const code = ids[i] * 256 + ids[i + 1];
-      if (
-        code > 0 &&
-        code <= entries.length &&
-        ((code * 137) & 255) === ids[i + 2]
-      )
-        counts.set(code - 1, (counts.get(code - 1) || 0) + 1);
+  const pixels = ctx.getImageData(0, 0, size, size).data;
+  const ids = new Uint16Array(size * size);
+  const items = new Map();
+  let left = size,
+    right = 0,
+    top = size,
+    bottom = 0;
+  for (let i = 0; i < ids.length; i++) {
+    const p = i * 4,
+      code = pixels[p] * 256 + pixels[p + 1];
+    if (
+      pixels[p + 3] !== 255 ||
+      !code ||
+      code > entries.length ||
+      ((code * 137) & 255) !== pixels[p + 2]
+    )
+      continue;
+    ids[i] = code;
+    const px = i % size,
+      py = Math.floor(i / size);
+    let r = items.get(code);
+    if (!r) {
+      r = {
+        code,
+        color: entries[code - 1].color,
+        x: px,
+        y: py,
+        endX: px,
+        endY: py,
+        count: 0,
+      };
+      items.set(code, r);
     }
-  const min = Math.max(2, ...counts.values()) * 0.05;
-  return new Set([...counts].filter(([, n]) => n >= min).map(([id]) => id));
+    r.count++;
+    r.x = Math.min(r.x, px);
+    r.y = Math.min(r.y, py);
+    r.endX = Math.max(r.endX, px);
+    r.endY = Math.max(r.endY, py);
+    left = Math.min(left, px);
+    right = Math.max(right, px);
+    top = Math.min(top, py);
+    bottom = Math.max(bottom, py);
+  }
+
+  function selected(mask) {
+    if (!mask?.width || !mask.height) unsupported();
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(mask, 0, 0, size, size);
+    const marks = ctx.getImageData(0, 0, size, size).data,
+      counts = new Map();
+    for (let i = 0; i < ids.length; i++)
+      if (ids[i] && marks[4 * i + 3] > 100)
+        counts.set(ids[i], (counts.get(ids[i]) || 0) + 1);
+    const min = Math.max(2, ...counts.values()) * 0.05;
+    return new Set(
+      [...counts]
+        .filter(([id, n]) => n >= min || n >= items.get(id).count * 0.8)
+        .map(([id]) => id),
+    );
+  }
+
+  function mirror(selected, vertical) {
+    return mirrorPalette(
+      { ids, items, entries, size, top, bottom, left, right },
+      selected,
+      vertical,
+    );
+  }
+  function render(selected, outline = false) {
+    const out = document.createElement('canvas');
+    out.width = out.height = size;
+    const c = out.getContext('2d'),
+      im = c.createImageData(size, size);
+    for (let i = 0; i < ids.length; i++) {
+      const code = ids[i];
+      if (!code || !selected.has(code)) continue;
+      const edge =
+        outline &&
+        (ids[i - 3] !== code ||
+          ids[i + 3] !== code ||
+          ids[i - size * 3] !== code ||
+          ids[i + size * 3] !== code);
+      const p = 4 * i;
+      // Alternating contrast keeps the selected edge legible on light
+      // backgrounds, dark artwork and shapes of the same original color.
+      const tone =
+        Math.floor(((i % size) + Math.floor(i / size)) / 8) % 2 ? 250 : 18;
+      im.data[p] = edge ? tone : 53;
+      im.data[p + 1] = edge ? tone : 158;
+      im.data[p + 2] = edge ? tone : 255;
+      im.data[p + 3] = outline ? (edge ? 255 : 24) : 255;
+    }
+    c.putImageData(im, 0, 0);
+    return out;
+  }
+
+  return {
+    size,
+    items,
+    selected,
+    mirror,
+    render,
+    at(x, y) {
+      if (x >= 0 && x < 1 && y >= 0 && y < 1)
+        return items.get(
+          ids[Math.floor(y * size) * size + Math.floor(x * size)],
+        );
+    },
+  };
 }
 
 export function vectorEdit(source, mask, marked) {
@@ -257,10 +351,19 @@ export function vectorEdit(source, mask, marked) {
     }
     if (entries.length > 10000) unsupported();
   }
-  const selected = marked ? hitTest(root, entries, mask) : null;
+  let map;
+  const regions = () => (map ??= regionMap(root, entries));
+  const selected = marked ? regions().selected(mask) : null;
+  const mirrors = {};
+  if (selected?.size) {
+    for (const axis of ['horizontal', 'vertical']) {
+      const pairs = regions().mirror(selected, axis === 'vertical');
+      if (pairs) mirrors[axis] = pairs;
+    }
+  }
   const palette = Object.fromEntries(
     entries.flatMap(({ color }, i) =>
-      !selected || selected.has(i) ? [[i, color]] : [],
+      !selected || selected.has(i + 1) ? [[i, color]] : [],
     ),
   );
   if (!Object.keys(palette).length)
@@ -274,9 +377,45 @@ export function vectorEdit(source, mask, marked) {
   return {
     palette,
     colors,
+    regions,
+    mirrorAxes: Object.keys(mirrors),
     finish(plan) {
-      const changes = planColors(palette, plan, languages());
-      return { text: this.apply(changes), count: Object.keys(changes).length };
+      let changes;
+      if (plan?.mirror !== undefined) {
+        if (
+          typeof plan.mirror !== 'string' ||
+          Object.keys(plan).length !== 1 ||
+          !Object.hasOwn(mirrors, plan.mirror)
+        )
+          throw Error(
+            languages()
+              ? 'Keine eindeutige Gegenform. Wähle eine Zielfarbe.'
+              : 'No clear match on the other side. Choose a target color.',
+          );
+        changes = Object.fromEntries(
+          Object.entries(mirrors[plan.mirror]).filter(
+            ([id, v]) => palette[id] !== v,
+          ),
+        );
+        if (!Object.keys(changes).length)
+          throw Error(
+            languages()
+              ? 'Die Farben stimmen bereits überein.'
+              : 'These colors already match.',
+          );
+      } else changes = planColors(palette, plan, languages());
+      const pairs = [
+        ...new Set(
+          Object.entries(changes).map(
+            ([id, v]) => palette[id] + ' → ' + v.toUpperCase(),
+          ),
+        ),
+      ].slice(0, 5);
+      return {
+        text: this.apply(changes),
+        count: Object.keys(changes).length,
+        pairs,
+      };
     },
     apply(changes) {
       const edits = Object.entries(changes);

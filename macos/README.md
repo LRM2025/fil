@@ -49,10 +49,15 @@ Choose **Access level** at the top of the sidebar or in Chat Settings. The choic
 | Access level | Behavior |
 | --- | --- |
 | Chat only | Send conversation text and explicit text attachments to the selected client. No Fil tools are offered. |
-| Ask first | Inspect an action and its target. Choose **Allow once** or **Decline**. Declining a color edit keeps the draft. |
+| Ask first | Inspect an action and its target. The SVG preview shows the affected paint count and up to five source and target colors. Choose **Allow once** or **Decline**. Declining a color edit keeps the draft. |
 | Automatic | Run supported actions such as reading the active canvas, creating a project or editing SVG colors. Image generation through the signed-in Codex client can consume subscription allowance. |
 
-Deletion, raw UI actions and paid generation requests require review. The bridge checks the active view and workspace. Switching levels cannot approve a pending action. The scope label above the input shows the current target. The **+** menu offers relevant actions and attachments. A selection does not elevate access.
+In **Automatic**, two independent controls let you grant permission once.
+
+- **Delete items and pages** applies to the active canvas. Items go to Trash. A page removal needs the affected item count and can lose the page and its links. This switch is off by default. It does not authorize permanent erasure.
+- **Paid API** uses the existing account setting shared across chats and agents. Choose **Ask** to revoke it or select a maximum of $0.50, $1.00 or $2.50 per run. This sidebar performs one action per message. The lower of the per-run and task limits applies. The server still checks the quote. Missing or excessive limits, unsupported tools and raw UI operations require review. Switching to Automatic does not turn on paid requests. An existing account grant applies immediately. Ask first still reviews every action.
+
+The access summary shows the effective limits. These controls are also available in Chat Settings. Opening Accounts keeps your canvas open in its own window. The bridge checks the active view and workspace. Switching levels cannot approve a pending action. The scope label above the input shows the current target. The **+** menu offers relevant actions and attachments. A selection does not elevate access.
 
 In the two tool-enabled modes the client receives view metadata, counts, the active canvas ID when available and a list of supported actions. It receives no live screenshot. Tool results stay local until attached or included in the conversation. The control bridge can inspect labeled controls, activate buttons, select options and fill supported fields. It cannot operate other apps.
 
@@ -71,7 +76,11 @@ The model provides filled paths with six-digit hex colors in a 512 × 512 viewBo
 
 Under AI Apps → Subscriptions on this Mac, choose Subscription or API for the image editor. The Mac editor defaults to Subscription. API mode keeps the provider price and key checks. An unavailable subscription never triggers a paid retry.
 
-For SVGs, select a source swatch to insert its exact color in the draft. Supply a target color or choose a second swatch. Sending a color request edits the entire graphic unless you mark an area. A mark targets a complete shape fill or stroke. **Clear marks** returns to the entire graphic. **Undo color change** in the image editor restores the previous colors as a new version while the undo action is available.
+For SVGs, select a source swatch to insert its exact color in the draft. Supply a target color or choose a second swatch. Sending a color request edits the entire graphic unless you mark an area. A mark targets a complete shape fill or stroke. **Clear marks** returns to the entire graphic. Use **Select a shape** to choose a numbered fill by keyboard or click it with the selection tool. A contrasting outline shows the actual selection. Enter one instruction for the marked areas. Clear marks before changing versions.
+
+Choose **Match opposite color** to copy paint from the matching shape without calling a model. The arrow shows the direction. You can also ask for symmetry in chat. The client gets the available directions, and the editor resolves the color locally. Reflection uses the bounds of the visible artwork. A pair must overlap by at least 80% of both visible paints after reflection. Only the marked side changes. A selected counterpart, unmatched shape or incompatible paint type prevents that direction from being offered. This operation preserves path geometry. For asymmetric drawings or a different axis, choose a color directly.
+
+**View result** opens a canvas edit. The latest color change supports Undo and Redo from the editor and chat while the matching version is active. Each operation saves a new version. The in-memory shortcut is temporary. Older versions stay in the project history.
 
 For a raster image, Apply sends an image copy (up to 2048 pixels on its longest side) and edit instructions to the signed-in Codex client. It creates a separate PNG. Exact masking is not guaranteed. Reference attachments and other media generation workflows still need their own provider support.
 
@@ -91,7 +100,7 @@ To check the first mark, fit a square image, hover off-center and click once. Th
 
 ### Add selection in image views
 
-In Subscription mode, choose **Mark an area** or **+ → Add selection** in the sidebar. In View this opens the brush on the displayed image. On a canvas select one image file first, or start with a single image node. In Edit the brush keeps existing marks. Draw a mark and send a short instruction from the sidebar. For supported SVGs only the marked paths are eligible for color changes. Raster editing still has the limitations described above. In Design the same menu item attaches a selected layer.
+In Subscription mode, choose **Mark an area** or **+ → Add selection** in the sidebar. In View this opens the image editor. Supported SVGs offer direct shape selection. The brush remains available for freehand marks. On a canvas select one image file first, or start with a single image node. Existing marks survive tool changes. Draw a mark and send a short instruction from the sidebar. For supported SVGs only the marked paths are eligible for color changes. Raster editing still has the limitations described above. In Design the same menu item attaches a selected layer.
 
 To check the empty-selection guard, enter a draft before drawing. Verify the draft survives and no edit starts. Mark a single path, choose Mark an area again and check that only that path is included. Repeat from the canvas and from View.
 
@@ -103,7 +112,19 @@ SVG support includes solid fills, strokes, inherited colors, inline styles, nest
 
 #### Verification
 
-- Run `node --test tests/parts/vectorColors.test.js` for hue coverage, repeated fills, protected colors, simultaneous edits and malformed plans. Run `bash macos/check.sh` for the integrated Mac checks.
+- Run `node --test tests/parts/vectorColors.test.js tests/parts/macInteraction.test.js` for hue coverage, repeated fills, protected colors, simultaneous edits and malformed plans. Run `bash macos/check.sh` for the integrated Mac checks.
 - Use disposable SVGs with multiple shades, a repeated fill, contrasting accents and a neutral. Ask for blue to green with shading, violet to gold while protecting red, and uniform gray to an explicit hex value. Compare each saved fill and path with the original after reopening.
 - Repeat one request under all three access levels. Verify the original stays intact in Chat only and until approval in Ask first. Change the marks before approving and verify the stale request is rejected. Test Automatic against the same target and compare the stored asset.
 - Test keyboard swatch selection, undo, an empty mark, a how-to question and a color change on just one of two same-colored shapes. Check the original file and versions. Repeat in English and German at narrow and wide window sizes.
+
+### First-use review
+
+Three independent AI participants used fresh sample projects without source access. Two used the SwiftUI sidebar with a hidden WebKit editor in English and German. The third used a headless browser. The app ran against isolated storage with offline provider fixtures. These observations informed the controls above. They do not measure human success rates or live provider billing.
+
+| Task | First attempt | Regression check |
+| --- | --- | --- |
+| Review and change several shades | The confirmation repeated the message. Opening the saved image required navigation. | Decline preserves the draft. Inspect actual color pairs before accepting. Open the result and alternate Undo and Redo across both views. |
+| Target a single repeated color | A brush dot covered part of the shape. Keyboard focus skipped individual shapes. | Choose a shape by keyboard, inspect the outline, recolor it and check the other occurrence. Repeat at a narrow width. |
+| Discover account limits | The sidebar contradicted the account preference. | Set and revoke a limit. Check under-budget, over-budget, changed-canvas and revoked cases with no live charge. Verify removal on a disposable item. |
+
+A fourth AI participant received the two application prompts in isolation. It chose the existing-image edit and horizontal reflection. Reading back the saved SVG confirmed one changed fill and unchanged geometry on all 25 paths. Additional local fixtures covered both axes and rejected unmatched pairs. The test did not require a live subscription account. Native system popup menus and provider-specific responses need separate coverage.

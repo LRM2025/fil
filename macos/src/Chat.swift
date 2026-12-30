@@ -5,7 +5,7 @@ import WebKit
 struct FilChatLine: Identifiable {
   let id = UUID()
   let mine: Bool
-  let text: String
+  var text: String
   // Only an explicit user attachment supplies this local navigation target.
   // Never treat assistant output as a layer identifier or a command.
   var layer: [String:String]? = nil
@@ -22,7 +22,42 @@ struct FilChatLine: Identifiable {
   @Published private(set) var access = FilAccess.stored
   var agent: Bool { access != .chat }
   var automatic: Bool { access == .automatic }
-  var canChangeAccess: Bool { !busy && !executing && pending == nil }
+  var canChangeAccess: Bool { !busy && !executing && pending == nil && !savingAccess }
+  @Published var savingAccess=false
+  @Published var apiAuto=false
+  @Published var apiCap=100
+  @Published var apiBudget=300
+  @Published var apiReady=false
+  @Published var savedDefaults=false
+  var trash:Bool {UserDefaults.standard.bool(forKey:"chat.allowTrash")}
+  var accessSummary:String {
+    guard automatic else{return access.summary}
+    let remove=trash ? L("Löschen an","Delete on") : L("Löschen mit Freigabe","Ask to delete")
+    let api=apiReady && apiAuto ? L("API bis ","API up to ")+Self.price(min(apiCap,apiBudget)) : L("API mit Freigabe","Ask for API")
+    return L("Direkt bearbeiten","Edit directly")+" · "+remove+" · "+api
+  }
+  static func price(_ cents:Int)->String { String(format:"$%.2f",Double(cents)/100) }
+  func readLimits(_ data:[String:Any]?) {
+    guard let pref=data?["approval"] as? [String:Any],let cap=pref["cap"] as? Int,let budget=pref["task"] as? Int else {apiReady=false;return}
+    apiAuto=pref["auto"] as? Bool==true
+    apiCap=cap;apiBudget=budget;apiReady=true
+  }
+  func changeAPI(_ cap:Int) async {
+    guard automatic,canChangeAccess,apiReady,[0,50,100,250].contains(cap) else{return}
+    savingAccess=true
+    defer{savingAccess=false}
+    let value=await bridge("apiPreference",options:["auto":cap>0,"cap":cap>0 ? cap:apiCap])
+    readLimits(value)
+    if !apiReady || apiAuto != (cap>0) || (apiAuto && apiCap != cap) {
+      error=L("API-Einstellung prüfen.","Check the API setting.")
+    } else if value?["syncError"] as? Bool==true {
+      error=L("Lokal gesichert. Kontosynchronisierung fehlgeschlagen.","Saved locally. Account sync failed.")
+    } else {error=""}
+  }
+  func showDefaultsNotice(){
+    savedDefaults=true
+    Task {try? await Task.sleep(for:.seconds(4));savedDefaults=false}
+  }
 
   func selectAccess(_ next: FilAccess) {
     guard canChangeAccess, next != access else { return }
@@ -85,9 +120,9 @@ struct FilChatLine: Identifiable {
       catalogs["google"]=google
     }
   }
-  func bridge(_ op:String, proposal:FilProposal?=nil) async -> [String:Any]? {
+  func bridge(_ op:String, proposal:FilProposal?=nil,options:[String:Any]=[:]) async -> [String:Any]? {
     guard let w=owner,w.verified,Local.editor(w.web.url) else{return nil}
-    var detail:[String:Any]=["op":op]
+    var detail=options;detail["op"]=op
     if let p=proposal {detail["scope"]=p.scope;detail["name"]=p.name;detail["args"]=p.args}
     return try? await w.web.callAsyncJavaScript("""
       window.dispatchEvent(new CustomEvent('fil:mac-chat',{detail}));
@@ -96,8 +131,9 @@ struct FilChatLine: Identifiable {
   }
   func readContext() async -> String {
     guard let data=await bridge("context"),let scope=data["scope"] as? String else {
-      summary="";lastScope="";canvasSVG=false;return ""
+      summary="";lastScope="";canvasSVG=false;apiReady=false;return ""
     }
+    readLimits(data)
     lastScope=scope
     let name=data["name"] as? String ?? ""
     let id=data["canvas"] as? String ?? ""
@@ -144,7 +180,7 @@ struct FilChatLine: Identifiable {
     For a Fil request return the complete operation as a single raw JSON object {"tool":"name","arguments":{}}. No markdown.
     For new logo, icon or vector creation ALWAYS use create_vector, including when also asked for a project. Design actual original vector geometry now. Never return only a project for artwork. Format {"tool":"create_vector","arguments":{"name":"Artwork title","new_project":"New folder title","paths":[{"d":"M64 64 L448 64 L256 448 Z","fill":"#6545EC"}]}}. Replace the example with your own polished multi-path mark in a 512 by 512 viewBox. Use filled SVG paths starting with capital M, six digit hex fill, no strokes, markup, fonts or images. Omit new_project unless asked to create a project. This saves the artwork, creates its canvas and verifies both.
     For an empty project use create_project(name*), for a canvas use create_canvas. For questions about content request get_canvas or list_canvases. Never invent ids. Otherwise reply normally.
-    For image creation prefer codex_image(prompt*) using ChatGPT subscription, even if another chat client is selected. Never propose a paid generation unless explicitly requested. To interact with Fil UI inspect_controls() then use_control(id*,label*,action*,value) with an exact id and label from the inspection.
+    For image creation prefer codex_image(prompt*) using ChatGPT subscription, even if another chat client is selected. Never propose a paid generation unless explicitly requested. Never switch from subscription to paid API as a fallback. \(automatic && apiReady && apiAuto ? "For an explicit paid API request with no smaller user budget set max_cents to at most "+String(min(apiCap,apiBudget))+". Respect smaller user limits." : "Paid runs require review.") To interact with Fil UI inspect_controls() then use_control(id*,label*,action*,value) with an exact id and label from the inspection.
     Available Fil tools (* required): create_vector(name*,paths*,new_project), create_project(name*), import_pen() opens the native file chooser, save_design(), open_library(), open_settings() \(specs.joined(separator:" "))
     """
   }
@@ -157,11 +193,11 @@ struct FilChatLine: Identifiable {
     if !lines.isEmpty {lines.append(FilChatLine(mine:false,text:L("Abgelehnt. Keine Änderung.","Declined. No changes.")))}
   }
 
-  func run(_ proposal:FilProposal) async {
+  func run(_ proposal:FilProposal,usingGrant:Bool=false) async {
     guard !busy,!executing,agent,pending?.id==proposal.id else{return}
     if proposal.name=="edit_current_image" {
       pending=nil
-      await edit(proposal.scope,chat:proposal.args["instruction"] as? String,revision:proposal.args["revision"] as? String)
+      await edit(proposal.scope,chat:proposal.args["instruction"] as? String,revision:proposal.args["revision"] as? String,approved:proposal.args["plan"] as? String)
       return
     }
     pending=nil; executing=true;localResult="";error=""
@@ -200,7 +236,7 @@ struct FilChatLine: Identifiable {
       return
     }
     defer{executing=false}
-    guard let result=await bridge("run",proposal:proposal),let text=result["text"] as? String else{
+    guard let result=await bridge("run",proposal:proposal,options:usingGrant ? ["automatic":true,"trash":trash]:[:]),let text=result["text"] as? String else{
       error=L("Aktion nicht bestätigt. Ansicht und Rechte prüfen.","Action unconfirmed. Check the current view and permissions.")
       return
     }
@@ -249,6 +285,7 @@ struct FilChatLine: Identifiable {
     history[workspace + "/" + provider.id] = (lines,draft)
     savedCanvas=nil;pending=nil;localResult="";generated=nil;provider = choice
     lastColorEdit=nil
+    resultLine=nil;resultAsset=""
     workspace = next
     (lines,draft) = history[next + "/" + provider.id] ?? ([], "")
     forgetSelection()
@@ -260,6 +297,7 @@ struct FilChatLine: Identifiable {
     showAccess=false
     stop()
     savedCanvas=nil;pending=nil;localResult="";generated=nil
+    resultLine=nil;resultAsset=""
     lines = []
     error = ""
     draft = ""
@@ -369,6 +407,7 @@ struct FilChatLine: Identifiable {
   @Published var hasMarks=false
   var isVector:Bool {imageKind=="svg" || (openImage.isEmpty && canvasSVG)}
   var progress:String {
+    if preparingPreview {return L("Vorschau wird erstellt …","Preparing preview…")}
     if executing && !openImage.isEmpty {return L("Bild wird bearbeitet …","Editing image…")}
     return executing ? L("Aktion läuft …","Working in Fil…") : L("Anfrage läuft …","Thinking…")
   }
@@ -383,17 +422,44 @@ struct FilChatLine: Identifiable {
     error=""
     forgetSelection()
   }
-  static func palettePrompt(_ palette:String, _ instruction:String, marked:Bool, previous:String) -> String {
+  static func palettePrompt(_ palette:String, _ instruction:String, marked:Bool, previous:String, mirrors:String="") -> String {
     """
     Plan a color edit on an existing SVG. Return just a JSON object. No markdown, tools, files or commands.
     Available source groups with their actual colors: \(palette)
     Scope: \(marked ? "only shapes under the brush" : "the whole graphic"). Each source applies to all of its occurrences in this scope.
     For an edit return {"edits":[{"source":"<listed group name or one listed #RRGGBB or all>","target":"#RRGGBB","shades":true}]}.
     Use a listed group for a requested color family, a listed hex for a specific shade, and 'all' only if the entire scope is requested. Use multiple nonoverlapping entries for multiple replacements. Keep accents, pastels, neutrals and other groups unchanged unless requested. Never widen a missing source to all. Preserve shades unless explicitly flat or an exact uniform replacement is requested. For a relative change choose specific new hex colors for each affected source. When asked for another color without a target, choose a harmonious different hue. Reuse an existing accent for remaining shades when appropriate. A desired end state is not a prohibition.
-    Use {"reply":"short explanation in the user's language"} for questions, absent colors, instructions to leave things alone, and ambiguous requests. If a location or object cannot be identified from the palette, ask for a brush mark. Never claim an edit has happened.
+    Use {"reply":"short explanation in the user's language"} for questions, absent colors, instructions to leave things alone, and ambiguous requests. \(marked ? "The selection is already made. Never ask the user to mark again. The editor identified these precise reflected counterparts to copy from: "+(mirrors.isEmpty ? "none" : mirrors)+". For a symmetry or match-the-other-side request return only {\"mirror\":\"horizontal\"} for left/right or {\"mirror\":\"vertical\"} for top/bottom. Use only a listed direction. If unspecified use horizontal if listed or the only listed direction. The editor copies each counterpart's original color to its marked partner only. If the requested match is unavailable ask for a target color, never invent a match." : "If an unmarked location cannot be identified from the palette, ask for a brush mark.") Never claim an edit has happened.
     Earlier edit on this canvas, only to interpret references: \(previous)
     Current request: \(instruction)
     """
+  }
+  @Published var resultLine:UUID?
+  @Published var resultAsset=""
+  @Published var resultUndone=false
+  @Published var preparingPreview=false
+  var resultIsCurrent:Bool { openImage.isEmpty || openImage==resultAsset }
+  private func noteResult(_ id:String,_ message:String,undone:Bool=false){
+    let line=FilChatLine(mine:false,text:message)
+    resultLine=line.id;resultAsset=id;resultUndone=undone
+    lines.append(line)
+  }
+  func historyNotice(_ id:String,previous:String,undo:Bool) {
+    guard previous==resultAsset else{return}
+    lastColorEdit=nil
+    noteResult(id,undo ? L("Farbänderung rückgängig gemacht.","Color change undone.") : L("Farbänderung wiederhergestellt.","Color change redone."),undone:undo)
+  }
+  func resultAction(view:Bool) async {
+    guard canChangeAccess,agent,!resultAsset.isEmpty else{return}
+    executing=true;defer{executing=false}
+    let previous=resultAsset,undo = !resultUndone
+    let response=await editorJob(["op":view ? "viewResult":"history","id":previous,"direction":undo ? "undo":"redo"])
+    if let id=response?["id"] as? String, UUID(uuidString:id) != nil {
+      if !view {historyNotice(id,previous:previous,undo:undo)}
+      error=""
+    }else{
+      error=L("Prüfe die aktuelle Auswahl oder den Versionsverlauf.","Check the current selection or version history.")
+    }
   }
   private var lastColorEdit:(id:String,description:String)?
   func editorJob(_ detail:[String:String]) async -> [String:Any]? {
@@ -406,15 +472,16 @@ struct FilChatLine: Identifiable {
       return (await fallback.result)||null;
       """,arguments:["detail":detail],in:nil,contentWorld:.page) as? [String:Any]
   }
-  func edit(_ id:String,chat:String?=nil,revision:String?=nil) async {
+  func edit(_ id:String,chat:String?=nil,revision:String?=nil,review:Bool=false,approved:String?=nil) async {
     guard !executing,!busy,pending==nil else{
       if chat==nil {
         _=await editorJob(["op":"notice","id":id,"error":L("Beende zuerst die laufende Chat-Aktion.","Finish the current chat action first.")])
       }
       return
     }
+    preparingPreview=review
     executing=true;error="";localResult="";generated=nil
-    defer{executing=false}
+    defer{executing=false;preparingPreview=false}
     if models.isEmpty || catalogs["codex"]==nil {await reloadModels()}
     let route=selectionRoute,client=provider,choice=choice,models=models
     var begin=["op":"begin","id":id]
@@ -435,26 +502,46 @@ struct FilChatLine: Identifiable {
     defer{if request===job{request=nil}}
     do{
       guard !instruction.isEmpty,instruction.count<=12000 else{throw Issue("Check the edit description.")}
+      if review && ctx?["palette"] == nil {throw Issue(L("Grafik geändert.","Image changed."))}
       if let palette=ctx?["palette"] as? String {
         let previous=lastColorEdit?.id==id.split(separator:"|").last.map(String.init) ? lastColorEdit?.description ?? "" : ""
-        let prompt=Self.palettePrompt(palette,instruction,marked:ctx?["marked"] as? Bool==true,previous:previous)
-        let answer=try await Task.detached {try job.send(client,prompt,choice:choice,catalog:models)}.value
+        let mirrors=ctx?["mirrors"] as? String ?? ""
+        let marked=ctx?["marked"] as? Bool==true
+        let prompt=Self.palettePrompt(palette,instruction,marked:marked,previous:previous,mirrors:mirrors)
+        let answer:String
+        if let approved {answer=approved}
+        else {answer=try await Task.detached {try job.send(client,prompt,choice:choice,catalog:models)}.value}
         guard request===job,selectionRoute==route else{throw Issue(L("Bearbeitung abgebrochen.","Edit cancelled."))}
         guard let plan=try? JSONSerialization.jsonObject(with:Data(answer.utf8)) as? [String:Any] else {
           throw Issue(L("Nenne die Ausgangsfarbe und die Zielfarbe.","Specify the original and new colors."))
         }
         if let message=plan["reply"] as? String {
+          if marked && message.range(of:#"(?i)(markier|mark (it|the|an)|brush|pinsel|select (it|the|an))"#,options:.regularExpression) != nil {
+            throw Issue(mirrors.isEmpty ? L("Markierung erkannt. Welche Zielfarbe möchtest du?","Selection detected. What color should it be?") : L("Markierung erkannt. Mit „Farbe von gegenüber“ kannst du die Farbe direkt übernehmen.","Selection detected. Choose Match opposite color to copy its color directly."))
+          }
           throw Issue(String(message.prefix(300)))
         }
-        guard let edits=plan["edits"] as? [[String:Any]],!edits.isEmpty else {
+        let mirror=plan["mirror"] as? String ?? ""
+        guard (plan["edits"] as? [[String:Any]])?.isEmpty==false || (!mirror.isEmpty && mirrors.components(separatedBy:",").contains(mirror)) else {
           throw Issue(L("Welche Farbe möchtest du ersetzen?","Which color would you like to replace?"))
+        }
+        if review {
+          let preview=await editorJob(["op":"finish","token":token,"colors":answer,"preview":"yes"])
+          guard request===job,selectionRoute==route,let count=preview?["count"] as? Int,count>0,let pairs=preview?["pairs"] as? [String] else{
+            throw Issue(preview?["error"] as? String ?? L("Vorschau nicht verfügbar.","Preview unavailable."))
+          }
+          var args:[String:Any]=["instruction":instruction,"range":targetScope,"target":targetLabel,"plan":answer,"pairs":pairs,"count":count]
+          args["revision"]=revision
+          pending=FilProposal(name:"edit_current_image",args:args,scope:id)
+          return
         }
         let result=await editorJob(["op":"finish","token":token,"colors":answer])
         guard result?["ok"] as? Bool==true,let count=result?["count"] as? Int,count>0,let saved=result?["id"] as? String else{
           throw Issue(result?["error"] as? String ?? L("Bild oder Auswahl hat sich geändert. Prüfe die aktuelle Version.","Image or selection changed. Check the current version."))
         }
         lastColorEdit=(saved,String(instruction.prefix(450))+" "+String(answer.prefix(600)))
-        localResult=L("Geänderte Farbwerte: ","Colors updated: ")+String(count)+L(". Vorherige Version im Verlauf.",". Previous version in history.")
+        let done=String(count)+(count==1 ? L(" Fläche geändert."," shape updated.") : L(" Flächen geändert."," shapes updated."))
+        if chat != nil {noteResult(saved,done)}
       }else{
         guard let data=ctx?["png"] as? String,data.count<26000000,let source=Data(base64Encoded:data) else{throw Issue("Image unavailable.")}
         let options=catalogs["codex"] ?? [],pick=choices["codex"] ?? ChatChoice()
@@ -468,7 +555,7 @@ struct FilChatLine: Identifiable {
         localResult=result["text"] as? String ?? "Saved"
       }
       markedImage=nil
-      if chat != nil {lines.append(FilChatLine(mine:false,text:localResult))}
+      if chat != nil && !localResult.isEmpty {lines.append(FilChatLine(mine:false,text:localResult))}
       if generated==nil {localResult=""}
     }catch{
       let message=error.localizedDescription
@@ -481,7 +568,7 @@ struct FilChatLine: Identifiable {
   }
   private func proposeEdit(_ id:String,text:String,revision:String?) async {
     guard agent else{return}
-    if automatic {await edit(id,chat:text,revision:revision);return}
+    if automatic || isVector {await edit(id,chat:text,revision:revision,review:!automatic);return}
     var args=["instruction":text,"range":targetScope,"target":targetLabel]
     args["revision"]=revision
     pending=FilProposal(name:"edit_current_image",args:args,scope:id)
@@ -528,11 +615,11 @@ struct FilChatLine: Identifiable {
         revision=image["revision"] as? String
         instructions+="""
 
-        For instructions or help, answer directly in the user’s language using this guide. Do not call any tool for a how-to question. In the subscription sidebar, select a single image, choose Mark an area or use + and Add selection. In the image editor choose Edit, then click or brush over a shape, adjust brush size with the slider, and describe the edit. Clear the marks to edit the whole image. For SVGs click a swatch to insert an exact source color. After a successful color edit in the image editor, Undo color change restores the previous colors. In the subscription chat, Access offers Chat only for answers, Ask first for reviewed actions and Automatic for supported edits. Deleting and paid API requests require explicit approval. Use plain text for instructions.
+        For instructions or help, answer directly in the user’s language using this guide. Do not call any tool for a how-to question. In the subscription sidebar, select a single image, choose Mark an area or use + and Add selection. In the image editor choose Edit, then click or brush over a shape, adjust brush size with the slider, and describe the edit. Clear the marks to edit the whole image. For SVGs click a swatch to insert an exact source color. After a successful color edit in the image editor, Undo color change restores the previous colors. In the subscription chat, Access offers Chat only for answers, Ask first for reviewed actions and Automatic for supported edits. Automatic lets the person opt into deletion on the active canvas and bounded API calls. Anything outside the chosen limits needs review. Use plain text for instructions.
         The current file is an existing \(image["svg"] as? Bool==true ? "SVG" : "bitmap"). For color changes to it, including short follow-ups, requests in any language, preserving shades, and requests phrased as questions, use {"tool":"edit_current_image","arguments":{}}. This tool reads the actual colors and applies the user's request. Never request get_canvas or create new artwork for such edits. Never edit in response to information-only questions or requests to leave the design unchanged. Only create a new logo or image if explicitly asked for new artwork.
         """
         if scoped {
-          instructions+="\nThe user marked an image area. For edits to that area, even a single color name, use edit_current_image. Do not use any other tool. For information or instructions, answer in text only."
+          instructions+="\nThe marked selection is already available. Do not request a new brush mark. For any change, including symmetry, matching the opposite side or a single color name, use edit_current_image. Do not use any other tool. For information or instructions, answer in text only."
         }
       }
       guard self.request === task else{return}
@@ -562,12 +649,28 @@ struct FilChatLine: Identifiable {
             self.draft=text
             return
           }
-          if self.automatic && proposal.canRunAutomatically {
+          var granted=false
+          if self.automatic && !proposal.canRunAutomatically && (proposal.args["max_cents"] != nil || proposal.name=="remove_node" || proposal.name=="update_canvas_page") {
+            self.executing=true
+            granted=await self.bridge("eligible",proposal:proposal,options:["trash":self.trash])?["allowed"] as? Bool==true
+            self.executing=false
+            guard route==self.selectionRoute,self.automatic else{return}
+          }
+          if self.automatic && (proposal.canRunAutomatically || granted) {
             self.pending=proposal
-            await self.run(proposal)
+            await self.run(proposal,usingGrant:granted)
             if self.error.isEmpty,self.selectionRoute==route {
               if proposal.name=="get_canvas" {return}
-              self.lines.append(FilChatLine(mine:false,text:self.localResult.isEmpty ? L("Ausgeführt","Completed")+" · "+proposal.name : String(self.localResult.prefix(240))))
+              let message:String
+              if proposal.name=="remove_node" {
+                message=L("Objekt von der Arbeitsfläche entfernt.","Item removed from the canvas.")
+              }else if proposal.name=="update_canvas_page",proposal.args["remove"] as? Bool==true{
+                message=L("Seite entfernt. Ihre Objekte findest du im Papierkorb.","Page removed. Find its items in Trash.")
+              }else{
+                message=self.localResult.isEmpty ? L("Ausgeführt","Completed")+" · "+proposal.title : String(self.localResult.prefix(240))
+              }
+              self.lines.append(FilChatLine(mine:false,text:message))
+              if self.localResult.count<=240 || proposal.name=="remove_node" || proposal.name=="update_canvas_page" {self.localResult=""}
             }
             return
           }
@@ -601,7 +704,8 @@ struct AccessChoices: View {
         let current = model.access == option
         Button {
           model.selectAccess(option)
-          finish()
+          if option == .automatic && !model.showSettings {model.showAccess=true}
+          else {finish()}
         } label: {
           HStack(alignment:.top,spacing:11) {
             Image(systemName: option.icon).font(.system(size:14,weight:.medium))
@@ -626,12 +730,46 @@ struct AccessChoices: View {
           .accessibilityIdentifier("access."+option.rawValue)
           .disabled(!model.canChangeAccess)
       }
-      Label {
-        Text(L("Löschen und kostenpflichtige API-Aufträge erfordern immer deine Freigabe.","Deletion and paid API requests always need approval."))
-      } icon: { Image(systemName:"lock") }.font(.callout).fixedSize(horizontal:false,vertical:true).padding(.top,5)
-      Text(L("Gilt für den Chat in diesem und in neuen Fenstern. Der Bildeditor hat eine eigene Abrechnung.","Applies to chat in this and new windows. Image editor billing is separate."))
+      if model.automatic {AutomaticOptions(model:model)}
+      Text(L("Die Stufe gilt sofort für dieses und neue Fenster. Die Abrechnung im Bildeditor bleibt separat.","Access applies now to this and new windows. Image editor billing is separate."))
         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
     }
+  }
+}
+
+private struct AutomaticOptions:View {
+  @ObservedObject var model:FilConversation
+  @AppStorage("chat.allowTrash") private var trash=false
+  var body:some View {
+    VStack(alignment:.leading,spacing:9) {
+      Text(L("Ohne Rückfrage","Without asking")).font(.headline)
+      Button {trash.toggle();model.objectWillChange.send()} label:{
+        HStack {
+          Image(systemName:trash ? "checkmark.square.fill":"square").foregroundStyle(trash ? Color.teal : Color.secondary)
+          Text(L("Objekte und Seiten löschen","Delete items and pages"))
+        }
+      }.buttonStyle(.plain).accessibilityValue(trash ? L("Ein","On"):L("Aus","Off"))
+      Text(L("Nur aktive Arbeitsfläche. Objekte landen im Papierkorb. Seiten und ihre Verknüpfungen können verloren gehen.","Active canvas only. Items go to Trash. Pages and their links can be lost.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+      Divider()
+      Text(L("Kostenpflichtige API · pro Auftrag","Paid API · per run")).font(.callout.bold())
+      Text(L("Gilt für alle Chats im Konto. Bei höheren oder unbekannten Kosten fragt Fil nach.","Account setting for all chats. Higher or unknown costs need review.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+      HStack(spacing:4) {
+        ForEach([0,50,100,250],id:\.self) {cap in
+          let current=model.apiReady && (model.apiAuto ? model.apiCap:0)==cap
+          Button {Task{await model.changeAPI(cap)}} label:{
+            Text(cap==0 ? L("Fragen","Ask") : FilConversation.price(cap)).font(.callout.weight(current ? .semibold:.regular))
+              .frame(maxWidth:.infinity).padding(.vertical,6)
+              .background(current ? Color.teal.opacity(0.20):Color.primary.opacity(0.04),in:RoundedRectangle(cornerRadius:7))
+              .overlay(RoundedRectangle(cornerRadius:7).stroke(current ? Color.teal:Color.clear))
+          }.buttonStyle(.plain).accessibilityAddTraits(current ? .isSelected:[]).disabled(!model.apiReady)
+        }
+      }
+      if model.apiAuto && model.apiReady {
+        Text(L("Effektives Limit je Auftrag ","Effective limit per run ")+FilConversation.price(min(model.apiCap,model.apiBudget))).font(.caption)
+      }
+      if !model.apiReady {Text(L("Kontoeinstellung nicht verfügbar.","Account setting unavailable.")).font(.caption)}
+    }.padding(.vertical,6).disabled(!model.canChangeAccess)
+    .task{_=await model.readContext()}
   }
 }
 
@@ -652,7 +790,7 @@ private struct ChatAccessBar: View {
             .background(model.access.tint.opacity(0.12),in:Capsule())
         }
         if !model.showAccess {
-          Text(model.access.summary).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+          Text(model.accessSummary).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
         }
       }.contentShape(Rectangle()).multilineTextAlignment(.leading)
     }.buttonStyle(.plain).accessibilityValue(model.access.title)
@@ -728,9 +866,8 @@ struct ChatPreferences:View {
   var body:some View {
     VStack(alignment:.leading,spacing:16){
       Text(L("Chat-Einstellungen","Chat settings")).font(.title2.bold())
-      Text(L("Zugriff","Access level")).font(.headline)
-      AccessChoices(model:model)
-      Divider()
+      ScrollView {
+      VStack(alignment:.leading,spacing:12) {
       Text(L("Modell für diesen Chat","Model for this chat")).foregroundStyle(.secondary)
       Picker(L("Anbieter","Provider"),selection:Binding(get:{model.provider},set:{model.context(model.owner?.web.url,change:$0)})){
         ForEach(PersonalClient.allCases){Text($0.name).tag($0)}
@@ -741,10 +878,15 @@ struct ChatPreferences:View {
         Text(L("Keine Modellliste. Prüfe die Anmeldung unter ⌘3.","No models listed. Check sign-in under ⌘3.")).foregroundStyle(.secondary)
       }
       Text(L("Die Denkstufe „Standard“ wählt der Anbieter. Deine Auswahl gilt sofort. Speichere sie für neue Fenster.","Default uses the provider’s reasoning settings. Changes apply now. Save to use them in new windows.")).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+      Divider()
+      Text(L("Zugriff","Access level")).font(.headline)
+      AccessChoices(model:model)
+      }.padding(.horizontal,2)
+      }.frame(height:530)
       HStack{
         Button(L("Schließen","Close")){dismiss()}.keyboardShortcut(.cancelAction)
         Spacer()
-        Button(L("Als Standard sichern","Save defaults")){model.saveDefaults();dismiss()}.keyboardShortcut(.defaultAction)
+        Button(L("Als Standard sichern","Save defaults")){model.saveDefaults();model.showDefaultsNotice();dismiss()}.keyboardShortcut(.defaultAction)
       }
     }.padding(20).frame(width:470).background(Color(nsColor:.windowBackgroundColor))
   }
@@ -842,6 +984,21 @@ private struct ChatStart: View {
   }
 }
 
+private struct ColorPair:View {
+  let pair:String
+  var body:some View {
+    HStack(spacing:4) {
+      ForEach(Array(pair.components(separatedBy:" → ").enumerated()),id:\.offset){idx,color in
+        if idx==1 {Image(systemName:"arrow.right")}
+        if let hex=Int(color.dropFirst(),radix:16) {
+          Circle().fill(Color(red:Double(hex>>16)/255,green:Double((hex>>8)&255)/255,blue:Double(hex&255)/255)).overlay(Circle().stroke(.secondary)).frame(width:14,height:14)
+        }
+        Text(verbatim:color).monospaced()
+      }
+    }.font(.caption)
+  }
+}
+
 struct ChatSidebar: View {
   @ObservedObject var model: FilConversation
   @FocusState private var active: Bool
@@ -859,6 +1016,7 @@ struct ChatSidebar: View {
           .accessibilityLabel(L("Chat ausblenden","Hide chat")).help(L("Chat ausblenden","Hide chat"))
       }.buttonStyle(.borderless)
       ChatAccessBar(model:model)
+      if model.savedDefaults {Label(L("Standard gespeichert","Defaults saved"),systemImage:"checkmark.circle").font(.callout)}
       Divider()
       if model.showAccess {
         ScrollView {
@@ -885,6 +1043,19 @@ struct ChatSidebar: View {
                         .lineLimit(1).truncationMode(.tail)
                     }.font(.caption).buttonStyle(.borderless)
                   }
+                  if line.id==model.resultLine && model.agent {
+                    HStack {
+                      if model.openImage.isEmpty && model.scope.contains("|canvas|") {
+                        Button(L("Ergebnis ansehen","View result")){Task{await model.resultAction(view:true)}}
+                      }
+                      if model.resultIsCurrent {
+                        Button(model.resultUndone ? L("Wiederholen","Redo") : L("Rückgängig","Undo")){Task{await model.resultAction(view:false)}}.disabled(model.hasMarks)
+                      }
+                    }.disabled(!model.canChangeAccess)
+                    if model.resultIsCurrent && model.hasMarks {
+                      Text(L("Entferne zuerst die Markierung, um die Farben zurückzusetzen.","Clear the marks first to change versions.")).font(.caption).foregroundStyle(.secondary)
+                    }
+                  }
                   HStack {
                     if line.isNote {
                       Button(line.resolved ? L("Wieder öffnen","Reopen") : L("Erledigt","Resolve")) { model.resolve(line.id) }
@@ -901,10 +1072,11 @@ struct ChatSidebar: View {
             }
 
           }
-        }.onChange(of:model.lines.count){_,_ in if let id=model.lines.last?.id {reader.scrollTo(id,anchor:.bottom)} }
+        }.onChange(of:model.lines.count,initial:true){_,_ in if let id=model.lines.last?.id {reader.scrollTo(id,anchor:.bottom)} }
       }
       }
       if !model.error.isEmpty { Text(model.error).font(.callout).foregroundStyle(.orange).textSelection(.enabled).lineLimit(4).help(model.error) }
+      if !model.showAccess {
       if model.agent && (model.markedImage != nil || model.hasMarks) {
         HStack {
           Label(model.hasMarks ? L("Nur markierte Bereiche","Marked areas only") : L("Im Bild eine Stelle markieren","Mark an area on the image"),systemImage:"paintbrush").font(.callout)
@@ -939,6 +1111,10 @@ struct ChatSidebar: View {
               Text(verbatim:target+" · "+range).font(.caption.weight(.medium)).lineLimit(2)
             }
             Text(verbatim:p.preview).lineLimit(4)
+            if let pairs=p.args["pairs"] as? [String],let count=p.args["count"] as? Int {
+              Text(L("Vorschau · ","Preview · ")+String(count)+(count==1 ? L(" Fläche"," shape") : L(" Flächen"," shapes"))).font(.caption.bold())
+              ForEach(pairs,id:\.self){pair in ColorPair(pair:pair)}
+            }
             Text(model.isVector ? L("Farben per Abo ändern. Die bisherige Version bleibt erhalten.","Use your subscription to change colors. The previous version is kept.") : L("Bild über dein Abo mit Codex bearbeiten. Das Original bleibt erhalten.","Edit a copy with your Codex subscription.")).font(.caption)
           } else if !p.args.isEmpty {
             DisclosureGroup(L("Details","Details")){ScrollView {Text(verbatim:p.preview).font(.system(.caption,design:.monospaced)).textSelection(.enabled)}.frame(maxHeight:110)}
@@ -1015,15 +1191,20 @@ struct ChatSidebar: View {
             .accessibilityLabel(model.busy ? L("Stopp","Stop"):L("Senden","Send")).help(model.busy ? L("Stopp","Stop"):L("Senden ⌘↩","Send ⌘↩"))
             .disabled(model.pending != nil || model.executing || (!model.busy && model.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty))
         }
-      }.disabled(model.showAccess).padding(12).background(Color(nsColor:.textBackgroundColor).opacity(0.55),in:RoundedRectangle(cornerRadius:16))
+      }.padding(12).background(Color(nsColor:.textBackgroundColor).opacity(0.55),in:RoundedRectangle(cornerRadius:16))
         .overlay(RoundedRectangle(cornerRadius:16).stroke(active ? Color.accentColor.opacity(0.55) : Color.secondary.opacity(0.3)))
       HStack{
         Text(model.loadingModels ? L("Modelle laden …","Loading models…") : model.provider.name+" · "+L("Abo","Subscription")).lineLimit(1)
         Spacer()
-        Button(L("Konten ⌘3","Accounts ⌘3")){model.owner?.go("settings/agents")}.buttonStyle(.link)
+        Button(L("Konten ⌘3","Accounts ⌘3")){FilApp.shared.makeWindow(route:"settings/agents")}.buttonStyle(.link)
       }.font(.caption).foregroundStyle(.secondary)
+      }
     }.padding(14).background(Color(nsColor:.windowBackgroundColor))
       .onAppear { active=true }
+      .onChange(of:model.showAccess){_,shown in active = !shown}
+      .onReceive(NotificationCenter.default.publisher(for:NSWindow.didBecomeKeyNotification)) {item in
+        if let window=item.object as? NSWindow,window===model.owner?.window,model.automatic {Task{_=await model.readContext()}}
+      }
       .task(id:model.provider){await model.reloadModels();_=await model.readContext();await model.refreshTarget()}
       .onChange(of:model.openImage){_,id in if id.isEmpty {Task{await model.refreshTarget()}}}
       .onChange(of:model.access){_,level in if level != .chat {Task{_=await model.readContext();await model.refreshTarget()}}}
@@ -1037,7 +1218,18 @@ struct ChatSidebar: View {
   func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage) {
     guard message.frameInfo.isMainFrame, let w=window, w.verified,
           message.webView === w.web, Local.editor(message.frameInfo.request.url), Local.editor(w.web.url),
-          let value=message.body as? [String:String],let action=value["action"],["show","settings","edit","imageState","target"].contains(action) else {return}
+          let value=message.body as? [String:String],let action=value["action"],["show","settings","edit","imageState","target","colorHistory","apiRefresh"].contains(action) else {return}
+    if action=="apiRefresh" {
+      guard w.chatView != nil,w.chat.automatic else{return}
+      Task { _=await w.chat.readContext() }
+      return
+    }
+    if action=="colorHistory" {
+      if let id=value["id"],UUID(uuidString:id) != nil,let previous=value["previous"]{
+        w.chat.historyNotice(id,previous:previous,undo:value["direction"]=="undo")
+      }
+      return
+    }
     if action=="target" {
       guard w.chatView != nil,w.chat.agent else{return}
       Task {await w.chat.refreshTarget()}

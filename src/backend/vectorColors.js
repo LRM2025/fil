@@ -120,3 +120,39 @@ export function planColors(palette, plan, de = false) {
     );
   return out;
 }
+
+// The unmarked counterpart is a read-only reference. Reject partial
+// matches, backgrounds, off-axis shapes and ambiguous two-way swaps.
+export function mirrorPalette(
+  { ids, items, entries, size, top, bottom, left, right },
+  selected,
+  vertical,
+) {
+  if (!selected.size) return null;
+  const overlaps = new Map();
+  for (let i = 0; i < ids.length; i++) {
+    const code = ids[i];
+    if (!code || !selected.has(code)) continue;
+    const x = i % size,
+      y = Math.floor(i / size);
+    const opposite =
+      ids[
+        vertical ? (top + bottom - y) * size + x : y * size + left + right - x
+      ];
+    if (!opposite || selected.has(opposite)) continue;
+    const key = code * 65536 + opposite;
+    overlaps.set(key, (overlaps.get(key) || 0) + 1);
+  }
+  const pairs = {};
+  for (const [key, n] of overlaps) {
+    const code = key >>> 16,
+      other = key & 65535;
+    if (
+      n >= 4 &&
+      n >= 0.8 * Math.max(items.get(code).count, items.get(other).count) &&
+      entries[code - 1].attr === entries[other - 1].attr
+    )
+      pairs[code - 1] = entries[other - 1].color;
+  }
+  return Object.keys(pairs).length === selected.size ? pairs : null;
+}

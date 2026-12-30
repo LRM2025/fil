@@ -628,6 +628,11 @@ function NativeAgents() {
       )}
       {window.webkit?.messageHandlers?.filChat && (
         <Row
+          note={
+            de
+              ? 'Das API-Limit unten gilt im Abo-Chat nur bei automatischem Zugriff. „Mit Freigabe“ fragt vor jeder Aktion.'
+              : 'The API limit below applies to subscription chat in Automatic. Ask first reviews each action.'
+          }
           label={
             window.filMacLanguage === 'de' ? 'Abo-Chat' : 'Subscription chat'
           }

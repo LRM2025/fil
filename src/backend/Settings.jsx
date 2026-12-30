@@ -289,6 +289,7 @@ function Agents({ user, onClose }) {
     );
   return (
     <>
+      <NativeAgents />
       <Group title="Paid runs">
         <Row
           label="Start paid runs without asking"
@@ -573,5 +574,74 @@ function NoteForm({ most, label, text = '', save, cancel }) {
         Save
       </button>
     </form>
+  );
+}
+
+function NativeAgents() {
+  const [info, setInfo] = useState(null),
+    [note, setNote] = useState('');
+  async function call(op) {
+    try {
+      const r = await fetch('/api/local-agent/' + op, {
+        method: 'POST',
+        headers: { 'X-Fil-Agent': 'native' },
+      });
+      if (!r.ok) throw Error();
+      const v = await r.json();
+      if (op === 'status') {
+        setInfo(v);
+        setNote('');
+      } else
+        setNote(
+          'Continue in the official app in Terminal. Ask it to use Fil MCP.',
+        );
+    } catch {
+      setNote('Local agent launcher unavailable. Restart Fil on this Mac.');
+    }
+  }
+  useEffect(() => {
+    call('status');
+  }, []);
+  return (
+    <Group title="Subscriptions on this Mac">
+      {Object.entries({
+        codex: 'ChatGPT · Codex',
+        claude: 'Claude Max · Claude Code',
+        google: 'Gemini · Antigravity',
+      }).map(([id, title]) => (
+        <Row
+          key={id}
+          label={title}
+          note={
+            info ? (info[id] ? 'Signed in' : 'Sign-in required') : 'Checking…'
+          }
+        >
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!info}
+            aria-label={(info?.[id] ? 'Open ' : 'Sign in to ') + title}
+            onClick={() => call(id)}
+          >
+            {info?.[id] ? 'Open' : 'Sign in'}
+          </button>
+        </Row>
+      ))}
+      <Row
+        label="Use Fil MCP in the official client"
+        note={
+          note ||
+          'Uses your existing login. Fil’s own generators still require separate API keys.'
+        }
+      >
+        <button
+          className="btn btn-sm"
+          type="button"
+          onClick={() => call('status')}
+        >
+          Refresh
+        </button>
+      </Row>
+    </Group>
   );
 }

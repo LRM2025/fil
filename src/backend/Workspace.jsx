@@ -126,6 +126,7 @@ import { MODES, themeById } from '../data/themes.js';
 import ChatHome from './ChatHome.jsx';
 import {
   canvasRoute,
+  canShowKeptCanvas,
   canvasHash,
   canvasUrl,
   isId,
@@ -413,7 +414,10 @@ function Studio({ route }) {
   // What the studio opens on: the workspace as this browser last loaded
   // it, when every file's link is still good (workspaceCache.js); it's
   // refreshed behind. Otherwise it waits for the workspace to load.
-  const [start] = useState(() => keptStart(user.id));
+  const [start] = useState(() => {
+    const saved = keptStart(user.id);
+    return canShowKeptCanvas(linkedCanvas) ? saved : { ...saved, ready: false };
+  });
   const opening = start.ready ? start.data : null;
   const [workspaces, setWorkspaces] = useState(start.spaces?.workspaces || []),
     [workspaceId, setWorkspaceId] = useState(start.workspaceId),
@@ -606,7 +610,7 @@ function Studio({ route }) {
         photo: myProfile.photo || null,
       });
   }, [myProfile, user.id]);
-  const displayName = (myProfile || keptMe)?.name || 'You';
+  const displayName = (myProfile || keptMe)?.name || (globalThis.filMacLanguage === 'de' ? 'Du' : 'You');
   const myAvatar = (myProfile || keptMe)?.photo || null;
   // Everything here was made by the one person whose Fil this is, or by an
   // agent working for them.
@@ -1178,6 +1182,9 @@ function Studio({ route }) {
   const pagesDrawn = useRef(null);
   usePageThumbs(assets, {
     can: memberEditable,
+    // Snapshotting a large HTML page can occupy the same UI process for
+    // seconds. Library thumbnails can catch up after leaving Design.
+    editing: linkedCanvas.open?.screen === 'design',
     onSaved: (asset) => {
       thumbUrls.current.delete(asset.storage_path);
       pagesDrawn.current ||= setTimeout(() => {
@@ -1224,7 +1231,12 @@ function Studio({ route }) {
     // if every file's link is still good, and loads behind; else it waits
     // for the load, while the links of the files kept for it are signed
     // meanwhile, and shows them as soon as they are.
-    const data = workspaceId && keptRecord(user.id)?.data?.[workspaceId];
+    // A valid cached file URL can still point to the previous version.
+    // Apply the same rule when the workspace is selected asynchronously.
+    const data =
+      workspaceId &&
+      canShowKeptCanvas(canvasRoute(window.location.hash)) &&
+      keptRecord(user.id)?.data?.[workspaceId];
     const show = (d) => {
       setAssets(withLinks(d.assets, linkMaps(), svgShown.current));
       setProjects(d.projects || []);
@@ -1647,6 +1659,16 @@ function Studio({ route }) {
     return c;
   }
   const newCanvas = () => task(() => createCanvas());
+  useEffect(() => {
+    if (!navigator.userAgent.includes('FilMac/')) return;
+    const create = (event) => {
+      if (memberEditable && workspaceId && !busy)
+        event.detail.started = task(() => createCanvas());
+    };
+    window.addEventListener('fil:new-canvas', create);
+    return () => window.removeEventListener('fil:new-canvas', create);
+  });
+
   /** Saves a canvas's snapshot for its card when what it shows changed (see
       canvasThumb.js), one at a time. A picture that can't be read leaves the
       card on its live miniature until the canvas changes. */
@@ -3826,11 +3848,11 @@ function Studio({ route }) {
   const canvasHome = canvas && projectOf(canvas);
   const crumbs =
     view === 'studio'
-      ? ['Home']
+      ? [VIEW_NAMES.studio[0]]
       : view === 'chat'
         ? ['Chat']
         : view === 'agents'
-          ? ['Agents']
+          ? [VIEW_NAMES.agents[0]]
           : view === 'canvas'
             ? canvas
               ? [
@@ -4026,7 +4048,7 @@ function Studio({ route }) {
         </a>
         {sideHead(
           'canvases',
-          'Canvases',
+          globalThis.filMacLanguage === 'de' ? 'Arbeitsflächen' : 'Canvases',
           memberEditable && (
             <button
               type="button"
@@ -4089,7 +4111,7 @@ function Studio({ route }) {
               {(projects.length > 0 || memberEditable) &&
                 sideHead(
                   'projects',
-                  'Projects',
+                  globalThis.filMacLanguage === 'de' ? 'Projekte' : 'Projects',
                   memberEditable && (
                     <button
                       type="button"
@@ -4200,7 +4222,14 @@ function Studio({ route }) {
               <kbd>⌘K</kbd>
             </button>
             {/* Until there's a key, the way to add one. */}
-            {capabilities?.providers &&
+            {window.webkit?.messageHandlers?.filChat && globalThis.filMacLanguage ? (
+              <button type="button" className="btn btn-primary lv-add-key"
+                onClick={() => window.webkit.messageHandlers.filChat.postMessage({ action: 'show' })}>
+                <Icon name="comment" />
+                Subscription chat
+                <kbd>⌘4</kbd>
+              </button>
+            ) : capabilities?.providers &&
               !Object.values(capabilities.providers).some(Boolean) && (
                 <button
                   type="button"

@@ -233,6 +233,12 @@ import { pastedFrom, PASTED_MAX } from '../src/backend/pastedPage.js';
 import { runCover, COVER_RETRY } from './covers.js';
 // The most a page or SVG saved from the Design tab may hold.
 export const DESIGN_MAX = 2 * 1024 * 1024;
+// Large editable Pen boards routinely exceed the document limit. Keep the
+// existing cap on ordinary documents, SVGs and other code types.
+const ARTBOARD_MAX = 8 * 1024 * 1024;
+const pageLimit = (text) =>
+  typeof text === 'string' && /<body\b[^>]*>\s*<div\b[^>]*\bdata-pen-frame="/i.test(text)
+    ? ARTBOARD_MAX : DESIGN_MAX;
 // A video edit's caption words as the editor saves them (captions.js).
 const CAPTIONS_BODY_MAX = TRACK_MAX + 4096;
 // A long video edit's clips as the editor saves them (videoEdits.js).
@@ -1567,7 +1573,7 @@ export async function handleStudio(
                                     : big === 'videoEdit'
                                       ? EDIT_BODY_MAX
                                       : big
-                                        ? DESIGN_MAX * 2 + 4096
+                                        ? (big === 'codeCreate' || big === 'designSave' ? ARTBOARD_MAX : DESIGN_MAX) * 2 + 4096
                                         : 12000;
     if (raw.length > most) return json({ error: 'Request too large.' }, 413);
     try {
@@ -3339,7 +3345,7 @@ export async function handleStudio(
             ? DATA_MAX
             : kind === 'plan'
               ? PLAN_MAX
-              : DESIGN_MAX)
+              : pageLimit(text))
       )
         return json(
           {
@@ -3350,7 +3356,7 @@ export async function handleStudio(
                   ? 'Site data can be up to 2 MB.'
                   : kind === 'plan'
                     ? planProblem(text, body.format)
-                    : 'A page can be up to 2 MB.',
+                    : pageLimit(text) === ARTBOARD_MAX ? 'A Pen artboard can be up to 8 MB.' : 'A page can be up to 2 MB.',
           },
           400,
         );
@@ -3441,7 +3447,7 @@ export async function handleStudio(
           ? !uuid(body.restore) || body.text != null
           : typeof body.text !== 'string' ||
             !body.text.trim() ||
-            Buffer.byteLength(body.text, 'utf8') > DESIGN_MAX)
+            Buffer.byteLength(body.text, 'utf8') > pageLimit(body.text))
       )
         return json({ error: 'Invalid design.' }, 400);
       const access = await accessIn(scoped, admin, user, body.workspaceId);
@@ -3484,7 +3490,7 @@ export async function handleStudio(
           old.kind !== from.kind ||
           isProseAsset(old) !== isProseAsset(from) ||
           old.mime_type !== from.mime_type ||
-          old.size_bytes > DESIGN_MAX
+          old.size_bytes > (from.mime_type === 'text/html' ? ARTBOARD_MAX : DESIGN_MAX)
         )
           return json({ error: 'That version can’t be restored here.' }, 400);
         text = await take(
@@ -3496,6 +3502,8 @@ export async function handleStudio(
         !/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text)
       )
         return json({ error: 'An SVG must start with <svg>.' }, 400);
+      if (Buffer.byteLength(text, 'utf8') > (from.mime_type === 'text/html' ? pageLimit(text) : DESIGN_MAX))
+        return json({ error: 'Invalid design size.' }, 400);
       // Site data stays readable as what it is.
       if (isDataAsset(from)) {
         const why = dataProblem(text, dataKind(from.mime_type));

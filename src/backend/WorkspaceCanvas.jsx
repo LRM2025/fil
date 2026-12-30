@@ -5223,11 +5223,74 @@ function Board({
     setDocEditing({ id });
     return id;
   }
+  // The same versioned page and component nodes as a native Fil design.
+  // Place the connected set only after every page has been prepared.
+  async function importPenSite({name,system,inputs},at){
+    if(!guard()||!createCode)throw Error('A writable canvas is required.');
+    if(system&&new Blob([system]).size>400*1024)throw Error('The design system exceeds 400 KB.');
+    if(inputs.some(f=>new Blob([f.text]).size>8*1024*1024))throw Error('A Pen page exceeds 8 MB. No pages were placed.');
+    const files=[...(system?[{kind:'system',name,text:system}]:[]),...inputs.map(f=>({...f,kind:'page'}))];
+    if(!files.length)return;
+    const made=[];
+    for(const f of files){
+       const out=await createCode({kind:f.kind,reason:'import',name:f.name,text:f.text,note:'Imported from Pen'});
+       if(!out?.job?.id||!out.asset?.id)throw Error('Not all Pen files could be saved. No partial layout was placed.');
+       keepText(out.asset.id,f.text);
+       made.push({...f,out});
+    }
+    if(!guard())throw Error('The canvas changed. Open the destination before importing.');
+    const [cx,cy]=at||center();
+    const [x,y]=freeSpot(cx-210,cy-170,Math.min(5,Math.max(1,inputs.length))*600+(system?550:0),Math.max(1,Math.ceil(inputs.length/5))*700);
+    let systemId,first;
+    record(()=>{
+      for(const [i,f] of made.entries()){
+        const sys=f.kind==='system', j=i-(system?1:0);
+        const pos=sys?[x,y]:[x+(system?550:0)+(j%5)*600,y+Math.floor(j/5)*700];
+        const node=placeNode('code',pos,[],{format:sys?'system':system?'site':'website',name:f.name,prompt:f.name,jobs:[f.out.job.id],jobId:f.out.job.id,w:420},{quiet:true});
+        if(!node)throw Error('Could not place the Pen page.');
+        if(sys){
+          systemId=node.id;
+          freshSystems.current.set(systemId,{asset:f.out.asset,text:f.text});
+        }else{
+          if(!first)first=node;
+          if(systemId)save(uid(),{type:'edge',from:systemId,to:node.id},{create:true});
+        }
+      }
+    });
+    if(first){
+      select([first.id]);
+      centerOn({x:first.content.x,y:first.content.y,w:420,h:EST_H.code});
+    }
+  }
   /** Files dropped or picked: documents become text references, media is
       uploaded, and a design system's file (an exported zip, design tokens
       as JSON, CSS variables) becomes a design system node. */
   async function addFiles(files, at, { shown = false, more = null } = {}) {
     if (!guard()) return;
+    if (files.some((f) => /\.pen$/i.test(f.name))) {
+      const { penFiles } = await import('./penImport.js');
+      const used = new Set(), expanded = [];
+      for (const file of files) {
+        if (!/\.pen$/i.test(file.name)) continue;
+        try {
+          expanded.push(
+            ...(await penFiles(file, toast, {
+              files,
+              used,
+              pictures: importPictures,
+              create: (spec) => importPenSite(spec, at),
+            })),
+          );
+        } catch (error) {
+          toast(error.message, { bad: true });
+        }
+      }
+      for(const file of files)
+        if (!/\.(?:pen|glsl)$/i.test(file.name) && !used.has(file))
+          expanded.push(file);
+      if (!expanded.length) return;
+      files = expanded;
+    }
     // A photo storage won't keep as it is (an iPhone's HEIC or ProRAW DNG)
     // is drawn again first, so it arrives as the picture it will be
     // (photoFile.js), on the server when this browser can't draw it (a
@@ -22843,7 +22906,7 @@ function Board({
                         >
                           <Icon name="upload" />
                           <span>
-                            <b>Upload files</b>
+                            <b>Upload files · .pen</b>
                             <small>
                               Images, video, GLB · PDF and text, up to{' '}
                               {sizeOf(FILE_MAX)} each
@@ -25579,15 +25642,20 @@ function Board({
             }}
           />
           <input
+            data-fil-upload="canvas"
             ref={fileInput}
             type="file"
             multiple
             hidden
-            accept={`image/png,image/jpeg,image/webp,image/gif,image/svg+xml,video/mp4,video/webm,${AUDIO_ACCEPT},.glb,.lottie,.riv,.pdf,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.yaml,.yml`}
+            accept={`image/png,image/jpeg,image/webp,image/gif,image/svg+xml,video/mp4,video/webm,${AUDIO_ACCEPT},.glb,.lottie,.riv,.pen,.pdf,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.yaml,.yml`}
             onChange={(e) => {
               const files = [...e.target.files];
               e.target.value = '';
-              if (files.length) addFiles(files, fileAt.current);
+              if (files.length) {
+                const addition = addFiles(files, fileAt.current);
+                if (e.nativeEvent.detail?.filOpen)
+                  e.nativeEvent.detail.ready = addition;
+              }
             }}
           />
           <input

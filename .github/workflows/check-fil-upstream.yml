@@ -1,8 +1,12 @@
 name: Check Fil upstream on Apple Silicon
+run-name: Fil upstream ${{ inputs.upstream_sha }}
 on:
-  schedule:
-    - cron: '27 4 * * *'
   workflow_dispatch:
+    inputs:
+      upstream_sha:
+        description: Full commit ID from MengTo/fil main
+        type: string
+        required: true
 concurrency: fil-upstream-check
 permissions:
   contents: read
@@ -18,10 +22,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test the combination in a disposable checkout
+        shell: bash
+        env:
+          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
         run: |
+          [[ "$UPSTREAM_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
           git fetch --no-tags https://github.com/MengTo/fil.git refs/heads/main
-          echo "Contribution $(git rev-parse HEAD), upstream $(git rev-parse FETCH_HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          git -c user.name=CI -c user.email=ci@example.invalid merge --no-ff --no-commit FETCH_HEAD
+          git merge-base --is-ancestor "$UPSTREAM_SHA" FETCH_HEAD
+          echo "Contribution $(git rev-parse HEAD), upstream $UPSTREAM_SHA" >> "$GITHUB_STEP_SUMMARY"
+          git -c user.name=CI -c user.email=ci@example.invalid merge --no-ff --no-commit "$UPSTREAM_SHA"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'

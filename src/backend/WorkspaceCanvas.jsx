@@ -390,7 +390,7 @@ import { readItems, mergeItems } from './canvasItems.js';
 import { allRows } from './allRows.js';
 import { libraryName } from './design/libraries.js';
 import { Hairline } from './Hairline.jsx';
-import { svgMarkup, isSvg, showUrl } from './svg.js';
+import { svgMarkup, isSvg, showUrl, readSvg, svgDataUrl } from './svg.js';
 import { audioMime, audioLength, AUDIO_ACCEPT } from './audioFiles.js';
 import { linkOf, fileFromLink } from './links.js';
 import { lottieFileOf, lottiePaste } from './lottieFile.js';
@@ -20409,6 +20409,31 @@ function Board({
   // ⌘K's commands for this canvas. Gone with the canvas.
   if (commands)
     commands.current = {
+      async markImage() {
+        if (full || !editable || !guard()) return {};
+        const node =
+          sels.length === 1
+            ? byId.get(sels[0])
+            : !sels.length && byId.size === 1
+              ? byId.values().next().value
+              : null;
+        const hash = location.hash;
+        let file = node?.c?.assetId && (await assetOf(node.c.assetId));
+        if (file?.url && isSvgAsset(file) && !file.url.startsWith('data:')) {
+          const svg = await readSvg(file.url);
+          if (!svg) return {};
+          file = { ...file, url: svgDataUrl(svg) };
+        }
+        if (
+          !file?.url ||
+          file.kind !== 'image' ||
+          location.hash !== hash ||
+          fullRef.current ||
+          contentOf(node.id)?.assetId !== file.id
+        ) return {};
+        openEditor(node.id, file, 'inpaint');
+        return { id: file.id };
+      },
       async saveCanvasColor(asset, page, text) {
         if (!guard() || !saveDesign || contentOf(page)?.assetId !== asset.id)
           throw Error('Reopen the SVG.');

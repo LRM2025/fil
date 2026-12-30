@@ -1746,6 +1746,10 @@ function Studio({ route }) {
           localStorage.getItem('fil.editRoute') === 'api'
         )
           return;
+        if (q.op === 'mark') {
+          detail.result = canvasCommands.current?.markImage();
+          return;
+        }
         const hash = location.hash;
         detail.result = (async () => {
           const rows = unwrap(await readItems(db, current.id, 'id,content'));

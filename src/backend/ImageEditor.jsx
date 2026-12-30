@@ -1231,6 +1231,25 @@ export function FullView({
   const editable = edit && shown?.kind === 'image';
   const toolList = editable ? editTools(edit, shown) : [];
   const cur = toolList.some((t) => t[0] === tool) ? tool : 'inpaint';
+  // The frontmost viewer owns Add selection. Never target a canvas behind it.
+  useEffect(() => {
+    const mark = ({ detail }) => {
+      if (detail?.op !== 'mark') return;
+      detail.result = {};
+      if (
+        !editable ||
+        mode === 'design' ||
+        localStorage.getItem('fil.editRoute') === 'api'
+      )
+        return;
+      openTool('inpaint');
+      setMode('edit');
+      window.dispatchEvent(new Event('fil:brush'));
+      detail.result = { id: shown.id };
+    };
+    window.addEventListener('fil:editor-job', mark);
+    return () => window.removeEventListener('fil:editor-job', mark);
+  });
   // A run that's finished: still on the picture it was made from, with a
   // tool that makes one, the view moves onto what it made.
   useEffect(() => {
@@ -1794,6 +1813,11 @@ export default function ImageEditor({
 
   useEffect(() => {
     if (!active || !subscription) return;
+    const brush = () => {
+      setTool('brush');
+      setSpace(false);
+    };
+    window.addEventListener('fil:brush', brush);
     const listen = ({ detail: q }) => {
       if (q.op === 'peek') {
         q.result = { id: asset.id, svg, marked };
@@ -1806,6 +1830,10 @@ export default function ImageEditor({
         !busy &&
         !waiting
       ) {
+        if (q.requireMark && !marked) {
+          q.result = { error: 'Mark an area first.' };
+          return;
+        }
         const job = { id: crypto.randomUUID(), asset: asset.id, ops };
         ticket.current = job;
         setBusy(true);
@@ -1874,7 +1902,10 @@ export default function ImageEditor({
       })();
     };
     window.addEventListener('fil:editor-job', listen);
-    return () => window.removeEventListener('fil:editor-job', listen);
+    return () => {
+      window.removeEventListener('fil:brush', brush);
+      window.removeEventListener('fil:editor-job', listen);
+    };
   });
   useEffect(() => {
     if ((!active || !subscription) && ticket.current) {

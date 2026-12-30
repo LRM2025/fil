@@ -81,3 +81,9 @@ For a canvas with one SVG file, try “Change all orange to another color” fro
 In Edit, the brush and eraser show a two-tone ring at the tool diameter with a center point. The system crosshair stays visible until the preview mounts. Use the size slider or the bracket keys for finer marks. Hold Space to pan a zoomed image.
 
 To check the first mark, fit a square image, hover off-center and click once. The image should stay anchored as the prompt row appears. Repeat at 100% and compare the mask center in screen coordinates to the pointer position. Test the smallest brush and confirm the preview disappears on pointer exit.
+
+### Add selection in image views
+
+In Subscription mode, choose **+ → Add selection** in the sidebar. In View this opens the brush on the displayed image. On a canvas select one image file first, or start with a single image node. In Edit the brush keeps existing marks. Draw a mark and send a short instruction from the Fil sidebar. For supported SVGs only the marked paths are eligible for color changes. Raster editing still has the limitations described above. In Design the same menu item attaches a selected layer.
+
+To check the empty-selection guard, enter a draft before drawing. Verify the draft survives and no edit starts. Mark a single path, use Add selection again and check that only that path is included. Repeat from the canvas and from View.

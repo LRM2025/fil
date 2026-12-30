@@ -197,7 +197,8 @@ struct FilChatLine: Identifiable {
     forgetSelection()
     error = ""
   }
-  func forgetSelection() { lastSelection=nil; appliedTo=nil; replacementLine=nil; selected="" }
+  @Published var markedImage:String?
+  func forgetSelection() { markedImage=nil; lastSelection=nil; appliedTo=nil; replacementLine=nil; selected="" }
   func clear() {
     stop()
     savedCanvas=nil;pending=nil;localResult="";generated=nil
@@ -220,7 +221,20 @@ struct FilChatLine: Identifiable {
     let route=selectionRoute
     forgetSelection()
     guard let record = await owner?.designText(), route==selectionRoute,let text=record["text"],!text.isEmpty else {
-      error=L("Wähle im Design eine einzelne Ebene.", "Select one layer in Design.")
+      guard route==selectionRoute else{return}
+      if let id=await editorJob(["op":"mark"])?["id"] as? String {
+        for _ in 0..<24 {
+          try? await Task.sleep(nanoseconds:100_000_000)
+          if let active=await editorJob(["op":"peek"]),active["id"] as? String==id,active["marked"] != nil {
+            context(owner?.web.url)
+            error=""
+            agent=true
+            markedImage=id
+            return
+          }
+        }
+      }
+      error=L("Wähle ein Bild im Abo-Modus oder eine Ebene im Design.","Select an image in Subscription mode or a layer in Design.")
       return
     }
     error=""
@@ -292,7 +306,9 @@ struct FilChatLine: Identifiable {
     defer{executing=false}
     if models.isEmpty || catalogs["codex"]==nil {await reloadModels()}
     let route=selectionRoute,client=provider,choice=choice,models=models
-    let ctx=await editorJob(["op":"begin","id":id])
+    var begin=["op":"begin","id":id]
+    if markedImage==id && chat != nil {begin["requireMark"]="yes"}
+    let ctx=await editorJob(begin)
     guard let token=ctx?["token"] as? String else{error=ctx?["error"] as? String ?? L("Editor nicht bereit.","Editor not ready.");return}
     let instruction=chat ?? ctx?["request"] as? String ?? ""
     let job=ClientRequest()
@@ -319,6 +335,7 @@ struct FilChatLine: Identifiable {
         guard let result=await bridge("run",proposal:action),result["ok"] as? Bool==true else{throw Issue("Check Library for the edited image.")}
         localResult=result["text"] as? String ?? "Saved"
       }
+      markedImage=nil
       if chat != nil {lines.append(FilChatLine(mine:false,text:localResult))}
     }catch{
       self.error=error.localizedDescription
@@ -338,7 +355,7 @@ struct FilChatLine: Identifiable {
     let selectedChoice=choice, options=models, useTools=agent
     let route=selectionRoute
     pending=nil;localResult=""
-    let source=lastSelection
+    let source=lastSelection, target=markedImage
     replacementLine=nil
     appliedTo=nil
     savedCanvas=nil
@@ -350,8 +367,14 @@ struct FilChatLine: Identifiable {
     lines.append(FilChatLine(mine:true,text:body))
     Task { [weak self] in
       guard let self else{return}
-      if useTools,Self.requestsColorEdit(text) {
+      if useTools,target != nil || Self.requestsColorEdit(text) {
         let active=await self.editorJob(["op":"peek"])
+        guard self.request===task else{return}
+        if let target,active?["id"] as? String != target || active?["marked"] as? Bool != true {
+          self.stop()
+          self.error=L("Markiere zuerst eine Stelle im geöffneten Bild.","Mark an area on the open image first.")
+          return
+        }
         guard let id=active?["id"] as? String else {
           guard self.request===task else{return}
           self.stop()
@@ -566,6 +589,13 @@ struct ChatSidebar: View {
         }.onChange(of:model.lines.count){_,_ in if let id=model.lines.last?.id {reader.scrollTo(id,anchor:.bottom)} }
       }
       if !model.error.isEmpty { Text(model.error).font(.callout).foregroundStyle(.orange).textSelection(.enabled) }
+      if model.markedImage != nil {
+        HStack {
+          Label(L("Im Bild markieren und Änderung beschreiben","Mark the image and describe your edit"),systemImage:"paintbrush").font(.callout)
+          Spacer()
+          Button {model.forgetSelection()} label:{Image(systemName:"xmark.circle")}.buttonStyle(.borderless).accessibilityLabel(L("Auswahl entfernen","Remove selection"))
+        }
+      }
       if !model.selected.isEmpty {
         HStack {
           Text(verbatim:model.selected).lineLimit(2).font(.callout).foregroundStyle(.secondary)

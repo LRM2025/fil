@@ -1,3 +1,4 @@
+import { vectorSource } from './vectorAction.js';
 import { controlAction } from './macControls.js';
 import { MOST_PAST_EDITS } from './imageTools.js';
 import {
@@ -1662,6 +1663,59 @@ function Studio({ route }) {
     );
     return c;
   }
+  async function insertProject(name) {
+    return unwrap(
+      await db
+        .from('projects')
+        .insert({
+          workspace_id: workspaceId,
+          name,
+          created_by: user.id,
+        })
+        .select()
+        .single(),
+    );
+  }
+
+  async function createArtwork(args, vector) {
+    const name = String(args.name || '')
+      .trim()
+      .slice(0, 100);
+    if (!name) throw Error('Missing name');
+    // Validate before creating a folder. A failed model response must not leave an empty project.
+    const svg = vector ? vectorSource(args.paths) : null;
+    const projectName = vector
+      ? String(args.new_project || '')
+          .trim()
+          .slice(0, 100)
+      : name;
+    const target = projectName
+      ? (await insertProject(projectName)).id
+      : (view === 'canvas' ? canvas?.project_id : project) || null;
+    if (!vector) {
+      await refresh();
+      return { ok: true, text: 'Created project ' + name };
+    }
+    const filename =
+      (name.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 70) || 'Vector') + '.svg';
+    const [file] = await uploadFiles(
+      [new File([svg], filename, { type: 'image/svg+xml' })],
+      target,
+    );
+    if (!file?.id || (target && file.project_id !== target))
+      throw Error('Check SVG in Library');
+    const c = await createCanvas(null, { file, name }, true);
+    const rows = unwrap(await readItems(db, c.id, 'id,content'));
+    if (!rows.length || (target && c.project_id !== target))
+      throw Error('Check saved canvas');
+    return {
+      ok: true,
+      text: 'Saved ' + filename + ' · ' + name,
+      canvas: c.id,
+      asset: file.id,
+    };
+  }
+
   const newCanvas = () => task(() => createCanvas());
   useEffect(() => {
     if (!navigator.userAgent.includes('FilMac/')) return;
@@ -1672,15 +1726,20 @@ function Studio({ route }) {
     const chat = ({ detail }) => {
       if (!detail || !workspaceId) return;
       const current = view === 'canvas' ? canvas : null;
-      const scope = [workspaceId, view, current?.id || '', location.hash].join(
-        '|',
-      );
+      const scope = [
+        workspaceId,
+        view,
+        current?.id || '',
+        project || '',
+        location.hash,
+      ].join('|');
       if (detail.op === 'context') {
         detail.result = {
           scope,
           view,
           count: canvases.length,
           projects: projects.length,
+          project: project || '',
           canvas: current?.id || '',
           name: current?.name || '',
         };
@@ -1718,6 +1777,14 @@ function Studio({ route }) {
             await refresh().catch(fail);
             return result;
           })();
+        } else if (
+          detail.name === 'create_vector' ||
+          detail.name === 'create_project'
+        ) {
+          detail.result = createArtwork(
+            detail.args,
+            detail.name === 'create_vector',
+          ).catch((e) => ({ ok: false, text: e.message }));
         } else if (detail.name === 'new_project') {
           setProjectSuggestion(String(detail.args?.name || '').slice(0, 100));
           setModal('project');
@@ -4717,17 +4784,7 @@ function Studio({ route }) {
           onSubmit={(form) => {
             const name = form.get('name').trim();
             task(async () => {
-              const p = unwrap(
-                await db
-                  .from('projects')
-                  .insert({
-                    workspace_id: workspaceId,
-                    name,
-                    created_by: user.id,
-                  })
-                  .select()
-                  .single(),
-              );
+              const p = await insertProject(name);
               await refresh();
               goLibrary('all', p.id);
               setProjectSuggestion('');

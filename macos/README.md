@@ -45,8 +45,17 @@ The default build has no release feed. To enable Sparkle set BUILD_NUMBER, UPDAT
 Open the sidebar with ⌘4. Use the model menu in the composer or Chat Settings (⌘⇧,) to choose a client, model and supported reasoning level. Available choices depend on the installed client and account. A client default can leave the reasoning level unspecified.
 
 - Chat sends messages and explicit attachments. Fil mode adds view metadata, counts, the active canvas ID when available and a list of supported actions. The model does not see a live screenshot.
-- Ask for a new canvas and review the proposed action. Creating a project opens the naming dialog. The bridge checks the active view and workspace before executing. Inspect the result locally before sharing it with a client.
+- Use Auto in the composer or Chat Settings to run supported design actions without another prompt. This preference persists locally and starts off on a fresh install. The bridge checks the active view, project and workspace. The + menu still offers a manual project dialog. Inspect the result locally before sharing it with a client.
 - Use + to request a Codex image. Confirm the prompt and destination. This uses a separately signed-in Codex client even when another client wrote the prompt. Availability and usage limits depend on that account. External generation APIs have separate costs.
-- The control bridge can inspect labeled controls, click buttons, select options and fill supported fields. It does not simulate arbitrary pointer gestures or operate other apps. Each proposal requires review.
+- The control bridge can inspect labeled controls, click buttons, select options and fill supported fields. It does not simulate arbitrary pointer gestures or operate other apps. Unlisted tools, raw UI clicks, deletion and paid generation still require review.
 
 For a regression check, change canvases before accepting a proposal and verify it cannot modify the new canvas. Repeat without switching, save, reopen and inspect the resulting item. The bundle smoke test checks authentication, workspace requirements and a create/read cycle using temporary data. It requires no personal provider login.
+
+### Regression check for project creation with artwork
+
+1. In a disposable workspace, enable Auto and ask for a new project with an original vector logo. A folder by itself is a failure.
+2. Open the design, reload and verify that the project contains the SVG and its canvas. Check that the canvas references that asset. Download the SVG and inspect the paths. The PNG is a preview.
+3. Repeat with Auto disabled. Check that a proposal stays pending and dismiss it. Switch projects before accepting a new proposal and verify the bridge rejects the stale request.
+4. Exercise empty, off-canvas and malformed geometry. Validation must fail before creating a project.
+
+The model provides filled paths with six-digit hex colors in a 512 × 512 viewBox. Fil constructs the SVG locally. The operation combines project creation, upload and canvas creation. It is not a general autonomous tool loop. If storage fails after project creation, inspect the library before retrying.

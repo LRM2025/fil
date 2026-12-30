@@ -18,6 +18,10 @@ struct FilChatLine: Identifiable {
   @Published var choices = [String:ChatChoice]()
   @Published var catalogs:[String:[ChatModel]] = ["claude":ChatModel.claude]
   @Published var showSettings=false
+  @Published var automatic=UserDefaults.standard.bool(forKey:"chat.autoDesign") {
+    didSet { UserDefaults.standard.set(automatic,forKey:"chat.autoDesign") }
+  }
+  @Published var savedCanvas:String?
   @Published var agent=true
   @Published var summary=""
   @Published var pending:FilProposal?
@@ -95,13 +99,14 @@ struct FilChatLine: Identifiable {
       let required=row["required"] as? [String] ?? []
       return name+"("+fields.map{ required.contains($0) ? $0+"*" : $0 }.joined(separator:",")+")"
     }
-    available=Set(tools.compactMap{$0["name"] as? String}+["new_project","inspect_controls","use_control","codex_image","import_pen","save_design","open_library","open_settings"])
+    available=Set(tools.compactMap{$0["name"] as? String}+["create_project","create_vector","new_project","inspect_controls","use_control","codex_image","import_pen","save_design","open_library","open_settings"])
     return """
     You are inside Fil. \(info) You have metadata, not a screenshot. Never claim to have seen pixels or completed an action.
-    For a Fil request propose ONE action for user review as a single raw JSON object {"tool":"name","arguments":{}}. No markdown.
-    For a project use new_project (opens a naming dialog), for a canvas use create_canvas. For questions about content request get_canvas or list_canvases. Never invent ids. Otherwise reply normally.
+    For a Fil request return the complete operation as a single raw JSON object {"tool":"name","arguments":{}}. No markdown.
+    For a logo, icon or vector request ALWAYS use create_vector, including when also asked for a project. Design actual original vector geometry now. Never return only a project for artwork. Format {"tool":"create_vector","arguments":{"name":"Artwork title","new_project":"New folder title","paths":[{"d":"M64 64 L448 64 L256 448 Z","fill":"#6545EC"}]}}. Replace the example with your own polished multi-path mark in a 512 by 512 viewBox. Use filled SVG paths starting with capital M, six digit hex fill, no strokes, markup, fonts or images. Omit new_project unless asked to create a project. This saves the artwork, creates its canvas and verifies both.
+    For an empty project use create_project(name*), for a canvas use create_canvas. For questions about content request get_canvas or list_canvases. Never invent ids. Otherwise reply normally.
     For image creation prefer codex_image(prompt*) using ChatGPT subscription, even if another chat client is selected. Never propose a paid generation unless explicitly requested. To interact with Fil UI inspect_controls() then use_control(id*,label*,action*,value) with an exact id and label from the inspection.
-    Available Fil tools (* required): new_project(name), import_pen() opens the native file chooser, save_design(), open_library(), open_settings() \(specs.joined(separator:" "))
+    Available Fil tools (* required): create_vector(name*,paths*,new_project), create_project(name*), import_pen() opens the native file chooser, save_design(), open_library(), open_settings() \(specs.joined(separator:" "))
     """
   }
   func run(_ proposal:FilProposal) async {
@@ -148,6 +153,7 @@ struct FilChatLine: Identifiable {
     }
     guard proposal.scope==lastScope else{return}
     localResult=text
+    if result["ok"] as? Bool == true,let id=result["canvas"] as? String,UUID(uuidString:id) != nil {savedCanvas=id}
     if result["ok"] as? Bool != true {error=L("Fil meldet einen Fehler.","Fil reported an error.")}
     _=await readContext()
   }
@@ -171,7 +177,7 @@ struct FilChatLine: Identifiable {
     let route = url?.fragment ?? ""
     if route != selectionRoute {
       generated=nil;stop()
-      forgetSelection(); selectionRoute = route;pending=nil;localResult="";summary=""
+      savedCanvas=nil;forgetSelection(); selectionRoute = route;pending=nil;localResult="";summary=""
       if owner != nil {Task{_=await readContext()}}
     }
     let parts = route.split(separator: "/")
@@ -180,7 +186,7 @@ struct FilChatLine: Identifiable {
     guard next != workspace || choice != provider else { return }
     stop()
     history[workspace + "/" + provider.id] = (lines,draft)
-    pending=nil;localResult="";generated=nil;provider = choice
+    savedCanvas=nil;pending=nil;localResult="";generated=nil;provider = choice
     workspace = next
     (lines,draft) = history[next + "/" + provider.id] ?? ([], "")
     forgetSelection()
@@ -189,7 +195,7 @@ struct FilChatLine: Identifiable {
   func forgetSelection() { lastSelection=nil; appliedTo=nil; replacementLine=nil; selected="" }
   func clear() {
     stop()
-    pending=nil;localResult="";generated=nil
+    savedCanvas=nil;pending=nil;localResult="";generated=nil
     lines = []
     error = ""
     draft = ""
@@ -272,6 +278,7 @@ struct FilChatLine: Identifiable {
     let source=lastSelection
     replacementLine=nil
     appliedTo=nil
+    savedCanvas=nil
     sendingText=text
     let task=ClientRequest()
     request=task
@@ -298,6 +305,14 @@ struct FilChatLine: Identifiable {
       switch result {
       case .success(let answer):
         if useTools,!instructions.isEmpty,route==self.selectionRoute,let proposal=FilProposal.parse(answer,scope:origin,names:self.available) {
+          if self.automatic && proposal.autoDesign {
+            self.pending=proposal
+            await self.run(proposal)
+            if self.error.isEmpty,self.selectionRoute==route {
+              self.lines.append(FilChatLine(mine:false,text:self.localResult.isEmpty ? L("Ausgeführt","Completed")+" · "+proposal.name : String(self.localResult.prefix(240))))
+            }
+            return
+          }
           self.pending=proposal
           self.lines.append(FilChatLine(mine:false,text:L("Bitte prüfe die Aktion.","Review this action.")+" "+proposal.name))
           return
@@ -322,6 +337,10 @@ struct FilProposal:Identifiable {
   let name:String
   let args:[String:Any]
   let scope:String
+  var autoDesign:Bool {
+    // Default to review for unknown tools, UI clicks, destructive operations, external services and paid generation.
+    ["create_project","create_vector","create_canvas","add_prompt","add_document","add_section","add_canvas_page","add_drawing","draw","connect","arrange","add_file","mesh_gradient","add_page","save_design"].contains(name)
+  }
   var preview:String {
     guard let data=try? JSONSerialization.data(withJSONObject:args,options:[.prettyPrinted,.sortedKeys]) else{return ""}
     return String(decoding:data,as:UTF8.self)
@@ -372,6 +391,8 @@ struct ChatPreferences:View {
   var body:some View {
     VStack(alignment:.leading,spacing:16){
       Text(L("Chat-Einstellungen","Chat settings")).font(.title2.bold())
+      Toggle(L("Designaktionen automatisch ausführen","Run design actions automatically"),isOn:$model.automatic)
+      Text(L("Neue Projekte, Vektoren und unterstützte Designaktionen laufen direkt. Löschen und kostenpflichtige Dienste erfordern eine Freigabe.","Create projects, vectors and supported designs directly. Deletion and paid services require approval.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
       Text(L("Standard für neue Fenster","Default for new windows")).foregroundStyle(.secondary)
       Picker(L("Anbieter","Provider"),selection:Binding(get:{model.provider},set:{model.context(model.owner?.web.url,change:$0)})){
         ForEach(PersonalClient.allCases){Text($0.name).tag($0)}
@@ -466,6 +487,9 @@ struct ChatSidebar: View {
           Button {model.forgetSelection()} label:{Image(systemName:"xmark.circle")}.buttonStyle(.borderless).accessibilityLabel(L("Auswahl entfernen","Remove selection"))
         }
       }
+      if let id=model.savedCanvas {
+        Button(L("Entwurf öffnen","Open design")){model.owner?.go("canvas/"+id)}
+      }
       if let image=model.generated {
         HStack {
           Image(nsImage:image).resizable().scaledToFit().frame(maxHeight:120)
@@ -527,6 +551,10 @@ struct ChatSidebar: View {
               .help(L("Ansicht, Anzahl und aktive Canvas-ID werden gesendet. Inhalte nur nach Freigabe.","Shares view, counts and active canvas ID. Contents require review."))
           }
           Spacer()
+          if model.agent {
+            Toggle("Auto",isOn:$model.automatic).toggleStyle(.button).controlSize(.small)
+              .help(L("Designaktionen automatisch ausführen","Run design actions automatically"))
+          }
           Picker("Mode",selection:$model.agent){
             Text("Chat").tag(false);Text("Fil").tag(true)
           }.labelsHidden().pickerStyle(.segmented).fixedSize()

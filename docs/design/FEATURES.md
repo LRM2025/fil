@@ -32,4 +32,4 @@ See the [macOS guide](../../macos/README.md) for build and update requirements a
 
 ### Mac chat and editor actions
 
-The [sidebar guide](../../macos/README.md#using-the-sidebar) covers client selection, effort settings, local review and Codex image insertion. The native sidebar discovers the server catalog at runtime and adds application actions such as project creation and Pen import. Test a new canvas separately from a new project. Project creation requires completion of the naming dialog. A successful text reply alone does not verify editor access.
+The [sidebar guide](../../macos/README.md#using-the-sidebar) covers client selection, effort settings, local review and Codex image insertion. The native sidebar discovers the server catalog at runtime and adds application actions such as project creation and Pen import. Test a new canvas separately from a new project. An optional Auto setting runs supported design actions directly. A vector brief can create the project, SVG asset and canvas in one operation. A successful text reply alone does not verify editor access.

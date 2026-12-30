@@ -101,9 +101,9 @@ final class ClientRequest: @unchecked Sendable {
   func googleModels() throws -> [ChatModel] {
     ChatModel.google(try run(.google,nil,choice:ChatChoice(),catalog:[]))
   }
-  func image(_ prompt:String, choice:ChatChoice, catalog:[ChatModel]) throws -> Data {
-    let instructions="Use the built-in image_generation tool once. No other tools or file access. Generate this image: "+prompt
-    let events=try run(.codex,instructions,choice:choice,catalog:catalog,image:true)
+  func image(_ prompt:String, choice:ChatChoice, catalog:[ChatModel], source:Data?=nil) throws -> Data {
+    let instructions="Use the built-in image_generation tool once. No other tools or file access. "+(source == nil ? "Generate this image: " : "Edit the attached original image. Preserve unrelated details and framing. ")+prompt
+    let events=try run(.codex,instructions,choice:choice,catalog:catalog,image:true,source:source)
     return try Self.generatedPNG(events,root:Local.home.appendingPathComponent(".codex/generated_images"))
   }
   static func generatedPNG(_ events:String,root:URL) throws -> Data {
@@ -122,7 +122,7 @@ final class ClientRequest: @unchecked Sendable {
     guard bytes.starts(with:[137,80,78,71,13,10,26,10]) else{throw failure}
     return bytes
   }
-  private func run(_ client: PersonalClient, _ message:String?, choice:ChatChoice, catalog:[ChatModel], image:Bool=false) throws -> String {
+  private func run(_ client: PersonalClient, _ message:String?, choice:ChatChoice, catalog:[ChatModel], image:Bool=false, source:Data?=nil) throws -> String {
     guard let url = client.executable else {
       throw Issue(L("Das Programm fehlt. Öffne KI-Programme mit ⌘3.", "Client missing. Open AI Apps with ⌘3."))
     }
@@ -178,6 +178,11 @@ final class ClientRequest: @unchecked Sendable {
     }
     var args=try choice.arguments(client,catalog:catalog)
     if client == .codex {
+      if let source {
+        let path=dir.appendingPathComponent("source.png")
+        try source.write(to:path)
+        args.insert(contentsOf:["--image",path.path],at:args.count-1)
+      }
       args.insert(contentsOf:image ? ["--json"] : ["-c","features.image_generation=false"],at:args.count-1)
     }
     let (out,exit) = try perform(args,client.input(message),image ? 240 : 105)

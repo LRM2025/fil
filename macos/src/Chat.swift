@@ -111,6 +111,11 @@ struct FilChatLine: Identifiable {
   }
   func run(_ proposal:FilProposal) async {
     guard !busy,!executing,agent,pending?.id==proposal.id else{return}
+    if proposal.name=="edit_current_image" {
+      pending=nil
+      await edit(proposal.scope,chat:proposal.args["instruction"] as? String)
+      return
+    }
     pending=nil; executing=true;localResult="";error=""
     if ["import_pen","save_design","open_library","open_settings"].contains(proposal.name) {
       defer{executing=false}
@@ -262,6 +267,59 @@ struct FilChatLine: Identifiable {
     error=""
     forgetSelection()
   }
+  static func requestsColorEdit(_ text:String) -> Bool {
+    let s=text.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
+    if ["irgendeine","irgendeine farbe","any color","any colour"].contains(s){return true}
+    guard s.range(of:#"\b(nicht|kein|keine|never|new|neues|neue[s]* projekt|don't|do not|without|ohne)\b"#,options:.regularExpression)==nil else{return false}
+    return s.range(of:#"^(?:(?:please|bitte|kannst du|can you|could you)\s+)*(?:recolou?r|repaint|umfärben|färbe?|mach(?:e)?|änder(?:e|n)?|change|make|set)\b"#,options:.regularExpression) != nil &&
+      s.range(of:#"(colou?r|repaint|umfärb|farb|färb|türkis|teal|#[0-9a-f]{6})"#,options:.regularExpression) != nil
+  }
+  func editorJob(_ detail:[String:String]) async -> [String:Any]? {
+    guard let w=owner,w.verified,Local.editor(w.web.url) else{return nil}
+    return try? await w.web.callAsyncJavaScript("""
+      window.dispatchEvent(new CustomEvent('fil:editor-job',{detail}));
+      return (await detail.result)||null;
+      """,arguments:["detail":detail],in:nil,contentWorld:.page) as? [String:Any]
+  }
+  func edit(_ id:String,chat:String?=nil) async {
+    guard !executing,!busy,pending==nil else{return}
+    executing=true;error="";localResult="";generated=nil
+    defer{executing=false}
+    if models.isEmpty || catalogs["codex"]==nil {await reloadModels()}
+    let route=selectionRoute,client=provider,choice=choice,models=models
+    let ctx=await editorJob(["op":"begin","id":id])
+    guard let token=ctx?["token"] as? String else{error=ctx?["error"] as? String ?? L("Editor nicht bereit.","Editor not ready.");return}
+    let instruction=chat ?? ctx?["request"] as? String ?? ""
+    let job=ClientRequest()
+    request=job
+    defer{if request===job{request=nil}}
+    do{
+      guard !instruction.isEmpty,instruction.count<=12000 else{throw Issue("Check the edit description.")}
+      if let palette=ctx?["palette"] as? String {
+        let prompt="Return only a JSON object mapping allowed path indices to replacement six-digit hex fill strings. No tools. Only change colors. If unspecified choose a fresh contrasting color yourself. Preserve shading where possible. If unrelated to colors return {}. Allowed path colors: "+palette+"\nEdit: "+instruction
+        let colors=try await Task.detached {try job.send(client,prompt,choice:choice,catalog:models)}.value
+        guard request===job,selectionRoute==route else{throw Issue("Edit cancelled.")}
+        let result=await editorJob(["op":"finish","token":token,"colors":colors])
+        guard result?["ok"] as? Bool==true else{throw Issue(result?["error"] as? String ?? "Edit target changed.")}
+        localResult=L("SVG-Farben geändert. Original im Verlauf.","SVG colors updated. Original in history.")
+      }else{
+        guard let data=ctx?["png"] as? String,data.count<26000000,let source=Data(base64Encoded:data) else{throw Issue("Image unavailable.")}
+        let options=catalogs["codex"] ?? [],pick=choices["codex"] ?? ChatChoice()
+        _=await readContext()
+        let scope=lastScope
+        let bytes=try await Task.detached{try job.image(instruction,choice:pick,catalog:options,source:source)}.value
+        guard request===job,selectionRoute==route,await editorJob(["op":"finish","token":token])?["ok"] as? Bool==true else{throw Issue("Edit target changed.")}
+        generated=NSImage(data:bytes)
+        let action=FilProposal(name:"save_generated_image",args:["png":bytes.base64EncodedString()],scope:scope)
+        guard let result=await bridge("run",proposal:action),result["ok"] as? Bool==true else{throw Issue("Check Library for the edited image.")}
+        localResult=result["text"] as? String ?? "Saved"
+      }
+      if chat != nil {lines.append(FilChatLine(mine:false,text:localResult))}
+    }catch{
+      self.error=error.localizedDescription
+      _=await editorJob(["op":"finish","token":token,"error":self.error])
+    }
+  }
   func send() {
     let text=draft.trimmingCharacters(in:.whitespacesAndNewlines)
     guard !text.isEmpty,!busy,!executing,pending==nil else {return}
@@ -287,6 +345,16 @@ struct FilChatLine: Identifiable {
     lines.append(FilChatLine(mine:true,text:body))
     Task { [weak self] in
       guard let self else{return}
+      if useTools,Self.requestsColorEdit(text),let active=await self.editorJob(["op":"peek"]),let id=active["id"] as? String {
+        guard self.request===task else{return}
+        self.busy=false;self.request=nil;self.sendingText=""
+        if self.automatic {
+          await self.edit(id,chat:text)
+        } else {
+          self.pending=FilProposal(name:"edit_current_image",args:["instruction":text],scope:id)
+        }
+        return
+      }
       let instructions = useTools ? await self.instructions() : ""
       guard self.request === task else{return}
       if useTools && instructions.isEmpty {
@@ -339,7 +407,7 @@ struct FilProposal:Identifiable {
   let scope:String
   var autoDesign:Bool {
     // Default to review for unknown tools, UI clicks, destructive operations, external services and paid generation.
-    ["create_project","create_vector","create_canvas","add_prompt","add_document","add_section","add_canvas_page","add_drawing","draw","connect","arrange","add_file","mesh_gradient","add_page","save_design"].contains(name)
+    ["codex_image","create_project","create_vector","create_canvas","add_prompt","add_document","add_section","add_canvas_page","add_drawing","draw","connect","arrange","add_file","mesh_gradient","add_page","save_design"].contains(name)
   }
   var preview:String {
     guard let data=try? JSONSerialization.data(withJSONObject:args,options:[.prettyPrinted,.sortedKeys]) else{return ""}
@@ -434,7 +502,7 @@ struct ChatSidebar: View {
           LazyVStack(alignment:.leading,spacing:14) {
             if model.lines.isEmpty {
               Text(L("Was möchtest du ändern?","What would you like to change?")).font(.title3.bold())
-              Text(L("Im Fil-Modus kannst du nach der Arbeitsfläche fragen oder ein Projekt anlegen. Nur Angaben zur Ansicht werden automatisch geteilt. Jede Aktion prüfst du vorab.", "In Fil mode, ask about your canvas or start a project. Only view metadata is shared automatically. Review each action before it runs.")).foregroundStyle(.secondary)
+              Text(L("Im Fil-Modus kannst du nach der Arbeitsfläche fragen oder ein Projekt anlegen. Nur Angaben zur Ansicht werden automatisch geteilt. Auto führt unterstützte Designaktionen direkt aus.", "In Fil mode, ask about your canvas or start a project. Only view metadata is shared automatically. Auto runs supported design actions directly.")).foregroundStyle(.secondary)
             }
             if model.lines.isEmpty && model.agent && model.draft.isEmpty {
               ForEach([( "square.stack.3d.up",L("Arbeitsfläche prüfen","Inspect canvas")),("folder.badge.plus",L("Projekt anlegen","Start a project")),("photo",L("Bild erstellen","Generate image"))],id:\.0) { item in
@@ -533,7 +601,9 @@ struct ChatSidebar: View {
               Button(L("Bild mit Codex erstellen","Generate with Codex")){Task{
                 let prompt=model.draft
                 _=await model.readContext()
-                model.pending=FilProposal(name:"codex_image",args:["prompt":prompt],scope:model.scope)
+                let p=FilProposal(name:"codex_image",args:["prompt":prompt],scope:model.scope)
+                model.pending=p
+                if model.automatic {await model.run(p)}
               }}.disabled(model.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
               Button(L("Ansicht prüfen","Inspect controls")){Task{
                 _=await model.readContext()
@@ -592,9 +662,12 @@ struct ChatSidebar: View {
   func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage) {
     guard message.frameInfo.isMainFrame, let w=window, w.verified,
           message.webView === w.web, Local.editor(message.frameInfo.request.url), Local.editor(w.web.url),
-          let value=message.body as? [String:String],let action=value["action"],["show","settings"].contains(action) else {return}
+          let value=message.body as? [String:String],let action=value["action"],["show","settings","edit"].contains(action) else {return}
     if action=="settings" {guard !w.chat.busy,!w.chat.executing else{return};w.showChat();w.chat.showSettings=true;return}
-    // JavaScript can open the panel but cannot send prompts or pick an account.
+    if action=="edit",let id=value["id"],UUID(uuidString:id) != nil {
+      Task {await w.chat.edit(id)}
+      return
+    }
     w.showChat()
     if w.chat.draft.isEmpty,let draft=value["draft"], draft.count<12000 {w.chat.draft=draft}
   }
@@ -622,7 +695,6 @@ extension FilWindow {
   }
   func showChat(){
     guard chatView == nil, let host=window.contentView else{return}
-    chat.owner=self
     chat.context(web.url)
     let view=NSHostingView(rootView:ChatSidebar(model:chat))
     let width:CGFloat=window.frame.width<1100 ? 328 : 370

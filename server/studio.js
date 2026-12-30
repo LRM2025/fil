@@ -1157,7 +1157,7 @@ export async function saveVersion(
     await admin.rpc('reserve_generation_credits', {
       job_id: id,
       w: workspaceId,
-      p: null,
+      p: from?.project_id ?? null,
       u: user.id,
       medium_name: medium,
       model_name: model,
@@ -3539,7 +3539,7 @@ export async function handleStudio(
         return json({ error: 'Editor access is required.' }, 403);
       // The caller's token reads the files, so RLS proves access.
       const fields =
-        'id,kind,name,prompt,model,mime_type,storage_path,workspace_id,archived,size_bytes';
+        'id,kind,name,prompt,model,mime_type,storage_path,workspace_id,archived,size_bytes,project_id';
       const from = take(
         await scoped
           .from('assets')

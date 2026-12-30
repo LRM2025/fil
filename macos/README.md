@@ -44,9 +44,9 @@ The default build has no release feed. To enable Sparkle set BUILD_NUMBER, UPDAT
 
 Open the sidebar with ⌘4. Use the model menu in the composer or Chat Settings (⌘⇧,) to choose a client, model and supported reasoning level. Available choices depend on the installed client and account. A client default can leave the reasoning level unspecified.
 
-- Chat sends messages and explicit attachments. Fil mode adds view metadata, counts, the active canvas ID when available and a list of supported actions. The model does not see a live screenshot.
+- Chat sends messages and explicit attachments. Fil mode adds view metadata, counts, the active canvas ID when available and a list of supported actions. The model does not see a live screenshot. In an active image editor, color requests can use the current selection as described below.
 - Use Auto in the composer or Chat Settings to run supported design actions without another prompt. This preference persists locally and starts off on a fresh install. The bridge checks the active view, project and workspace. The + menu still offers a manual project dialog. Inspect the result locally before sharing it with a client.
-- Use + to request a Codex image. Confirm the prompt and destination. This uses a separately signed-in Codex client even when another client wrote the prompt. Availability and usage limits depend on that account. External generation APIs have separate costs.
+- Use + to request a Codex image. With Auto enabled the image request starts directly. This uses a separately signed-in Codex client even when another client wrote the prompt. Availability and usage limits depend on that account. External generation APIs have separate costs.
 - The control bridge can inspect labeled controls, click buttons, select options and fill supported fields. It does not simulate arbitrary pointer gestures or operate other apps. Unlisted tools, raw UI clicks, deletion and paid generation still require review.
 
 For a regression check, change canvases before accepting a proposal and verify it cannot modify the new canvas. Repeat without switching, save, reopen and inspect the resulting item. The bundle smoke test checks authentication, workspace requirements and a create/read cycle using temporary data. It requires no personal provider login.
@@ -59,3 +59,13 @@ For a regression check, change canvases before accepting a proposal and verify i
 4. Exercise empty, off-canvas and malformed geometry. Validation must fail before creating a project.
 
 The model provides filled paths with six-digit hex colors in a 512 × 512 viewBox. Fil constructs the SVG locally. The operation combines project creation, upload and canvas creation. It is not a general autonomous tool loop. If storage fails after project creation, inspect the library before retrying.
+
+### Subscription image editing
+
+Under AI Apps → Subscriptions on this Mac, choose Subscription or API for the image editor. The Mac editor defaults to Subscription. API mode keeps the provider price and key checks. An unavailable subscription never triggers a paid retry.
+
+For an SVG consisting of untransformed paths with six-digit fill colors, mark a filled area, type a color request and press Apply. Alternatively use the Fil sidebar while Edit is active. The selected subscription client receives instructions and indexed fill colors. Only validated hex colors for the selected paths are accepted. Fil writes a version using its design history. A mark targets the entire filled path it touches. Unsupported SVG structures need the Design editor.
+
+For a raster image, Apply sends an image copy (up to 2048 pixels on its longest side) and edit instructions to the signed-in Codex client. It creates a separate PNG. Exact masking is not guaranteed. Reference attachments and other media generation workflows still need their own provider support.
+
+Regression check: use a disposable project, close the sidebar, edit a fill, then reopen the canvas. Check the asset version, project membership, unchanged path geometry and the original in history. Switch to API and back. The subscription route must never display a provider-key requirement or price.

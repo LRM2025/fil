@@ -263,6 +263,7 @@ final class FilWindow: NSObject, NSWindowDelegate, NSToolbarDelegate {
       styleMask: [.titled, .resizable, .closable, .miniaturizable, .fullSizeContentView],
       backing: .buffered, defer: false)
     super.init()
+    chat.owner=self
     web.configuration.userContentController.add(ChatOpener(self), name: "filChat")
     window.delegate = self
     window.isReleasedWhenClosed = false

@@ -1,3 +1,4 @@
+import { useEditRoute, vectorEdit } from './subscriptionEdit.js';
 import {
   Suspense,
   useEffect,
@@ -1431,6 +1432,22 @@ export function FullView({
           key={shown.id}
           asset={shown}
           {...editHere}
+          saveVector={async (text) => {
+            if (!design?.onSave)
+              throw Error('Open this SVG in the library to edit it.');
+            const out = await design.onSave({
+              asset: shown,
+              text,
+              guard: true,
+              note: 'Subscription · color edit',
+            });
+            if (!out?.asset || out.moved)
+              throw Error('Version changed. Reopen this design.');
+            const next = { ...out.asset, url: svgDataUrl(text), png: null };
+            setShown(next);
+            setDrawn(next);
+            return next.id;
+          }}
           run={runHere}
           before={before}
           zoomKept={zoomKept}
@@ -1575,6 +1592,7 @@ const OPTIONS = [
 ];
 
 export default function ImageEditor({
+  saveVector,
   asset,
   models: imageModels,
   initialModel,
@@ -1768,9 +1786,105 @@ export default function ImageEditor({
   const least = leastOf
     ? leastOf(model, { ...settings, refs: 1 + added.length })
     : cost;
-  const why = whyNot(model, cost);
+  const [subscription] = useEditRoute();
+  const de = window.filMacLanguage === 'de';
+  const why = subscription ? null : whyNot(model, cost);
+  const [status, setStatus] = useState('');
+  const ticket = useRef(null);
+
+  useEffect(() => {
+    if (!active || !subscription) return;
+    const listen = ({ detail: q }) => {
+      if (q.op === 'peek') {
+        q.result = { id: asset.id, svg, marked };
+        return;
+      }
+      if (
+        q.op === 'begin' &&
+        !ticket.current &&
+        q.id === asset.id &&
+        !busy &&
+        !waiting
+      ) {
+        const job = { id: crypto.randomUUID(), asset: asset.id, ops };
+        ticket.current = job;
+        setBusy(true);
+        setStatus('');
+        q.result = (async () => {
+          try {
+            if (added.length)
+              throw Error('Attached reference pictures require API mode.');
+            const request = zones
+              .map((z) => notes[z.id])
+              .filter(Boolean)
+              .concat(general)
+              .join(' ')
+              .trim();
+            if (svg) {
+              const source = await fetch(asset.url).then((r) => r.text());
+              job.vector = vectorEdit(source, shown.current, marked);
+              return {
+                token: job.id,
+                request,
+                palette: JSON.stringify(job.vector.palette),
+              };
+            }
+            const src = await fetch(asset.url).then((r) => r.blob());
+            const data = await createImageBitmap(src);
+            const el = document.createElement('canvas'),
+              s = Math.min(1, 2048 / Math.max(data.width, data.height));
+            el.width = data.width * s;
+            el.height = data.height * s;
+            el.getContext('2d').drawImage(data, 0, 0, el.width, el.height);
+            data.close();
+            return {
+              token: job.id,
+              request: prompt,
+              png: el.toDataURL('image/png').split(',')[1],
+            };
+          } catch (e) {
+            ticket.current = null;
+            setBusy(false);
+            setStatus(e.message);
+            return { error: e.message };
+          }
+        })();
+        return;
+      }
+      const job = ticket.current;
+      if (!job || q.token !== job.id) return;
+      q.result = (async () => {
+        try {
+          if (q.error) throw Error(q.error);
+          if (job.ops !== ops || job.asset !== asset.id)
+            throw Error('Selection changed.');
+          if (job.vector) {
+            const text = job.vector.apply(JSON.parse(q.colors));
+            const id = await saveVector(text);
+            return { ok: true, id };
+          }
+          return { ok: true };
+        } catch (e) {
+          setStatus(e.message);
+          return { error: e.message };
+        } finally {
+          ticket.current = null;
+          setBusy(false);
+        }
+      })();
+    };
+    window.addEventListener('fil:editor-job', listen);
+    return () => window.removeEventListener('fil:editor-job', listen);
+  });
+  useEffect(() => {
+    if ((!active || !subscription) && ticket.current) {
+      ticket.current = null;
+      setBusy(false);
+    }
+  }, [active, subscription]);
   const ask = zones.find((z) => z.id === asking) || null;
   const offerBackground =
+    !subscription &&
     !marked &&
     !svg &&
     !waiting &&
@@ -2390,6 +2504,14 @@ export default function ImageEditor({
   /* ---------- generating ---------- */
   async function generate() {
     if (!prompt || busy || waiting || why) return;
+    if (subscription) {
+      setStatus('');
+      window.webkit.messageHandlers.filChat.postMessage({
+        action: 'edit',
+        id: asset.id,
+      });
+      return;
+    }
     setBusy(true);
     try {
       // Erased back to nothing means no mask: the whole image is edited.
@@ -2882,7 +3004,9 @@ export default function ImageEditor({
                 onDone={() => setAsking(null)}
                 onRemove={() => removeIn(ask.id)}
                 removeCost={
-                  zones.length === 1 && !why ? fmtRange(least, cost) : null
+                  zones.length === 1 && !why && !subscription
+                    ? fmtRange(least, cost)
+                    : null
                 }
                 picture={pics[ask.id]}
                 onAddPicture={
@@ -3005,124 +3129,170 @@ export default function ImageEditor({
           }}
         />
         <div className="lv-ed-row">
-          <span className="lv-ed-hint">
-            {why ||
-              (run?.status === 'failed'
-                ? run.error
-                : svg
-                  ? `Made again as SVG code with ${model.name}${marked ? ', each change where it’s marked' : ''}.`
-                  : marked && !masked
-                    ? `${model.name} can’t use marked areas: the whole image is edited, as described.`
-                    : keep
-                      ? switched
-                        ? `Switched to ${model.name}: the marked areas stay as they are, and the rest changes.`
-                        : 'The marked areas stay as they are, and the rest changes.'
-                      : switched
-                        ? `Switched to ${model.name}, which changes only the marked areas.`
-                        : marked
-                          ? 'Only the marked areas change.'
-                          : `Nothing marked: the whole image is edited.${shrink ? ` ${shrink}` : ''}`)}
-          </span>
-          <button
-            type="button"
-            className="chip lv-ed-model"
-            aria-haspopup="menu"
-            data-tip="Model"
-            onClick={(e) =>
-              openMenu(
-                e.currentTarget,
-                [
-                  { h: 'Edit with' },
-                  ...modelItems(models, model.id, capabilities).map((x) => ({
-                    ...x,
-                    sub: svg
-                      ? x.sub
-                      : x.sub +
-                        (models.find((m) => m.id === x.v)?.masks
-                          ? ' · marked areas'
-                          : ' · whole image'),
-                  })),
-                ],
-                (id) => {
-                  // Kept for edits with areas marked, or for the whole image.
-                  (marked && !svg ? setMarkId : setWholeId)(id);
-                  // An image model picked here is the one runs start on next.
-                  if (!svg) saveLastModels({ image: id });
-                },
-              )
-            }
-          >
-            <MakerMark endpoint={model.endpoint} />
-            {model.name}
-            <Icon name="chev-d" className="i chev" />
-          </button>
-          {OPTIONS.filter(([k]) => model[k]?.length > 1).map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              className="chip"
-              aria-haspopup="menu"
-              data-tip={label}
-              onClick={(e) =>
-                openMenu(
-                  e.currentTarget,
-                  [
-                    { h: label },
-                    ...(k === 'ar'
-                      ? [
-                          {
-                            v: 'original',
-                            label: 'Original',
-                            sub: near
-                              ? `The image’s own shape · ${near}`
-                              : 'The image’s own shape',
-                            on: original,
-                          },
-                        ]
-                      : []),
-                    ...model[k].map((v) => ({
-                      v,
-                      label:
-                        k === 'n'
-                          ? `${v} ${v === 1 ? 'image' : 'images'}`
-                          : k === 'ar'
-                            ? v
-                            : k === 'effort'
-                              ? `${fmtRes(v)} effort`
-                              : fmtRes(v),
-                      on:
-                        k === 'ar'
-                          ? !original && settings.ar === v
-                          : settings[k] === v,
-                    })),
-                  ],
-                  (v) => setPicked((p) => ({ ...p, [k]: v })),
-                )
-              }
-            >
-              {k === 'ar'
-                ? original
-                  ? 'Original'
-                  : settings.ar
-                : k === 'n'
-                  ? `×${settings.n}`
-                  : k === 'effort'
-                    ? `${fmtRes(settings.effort)} effort`
-                    : fmtRes(settings[k])}
-            </button>
-          ))}
-          <button
-            type="submit"
-            className="btn btn-sm btn-primary"
-            disabled={!prompt || busy || waiting || !!why}
-          >
-            {waiting ? 'Making…' : busy ? 'Starting…' : 'Generate'}
-            {cost != null && (
-              <span className="node-cost lv-price">
-                {fmtRange(least, cost)}
+          {subscription ? (
+            <>
+              <span className="lv-ed-hint" role="status">
+                {status ||
+                  (svg
+                    ? de
+                      ? 'SVG · Farben ändern · Original im Verlauf'
+                      : 'SVG · Edit colors · original in history'
+                    : de
+                      ? 'Codex · Bild als Kopie'
+                      : 'Codex · edit a copy')}
               </span>
-            )}
-          </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() =>
+                  window.webkit.messageHandlers.filChat.postMessage({
+                    action: 'settings',
+                  })
+                }
+              >
+                {de ? 'Abo · Modell' : 'Subscription · model'}
+              </button>
+              <button
+                type="submit"
+                className="btn btn-sm btn-primary"
+                disabled={!prompt || busy || waiting}
+              >
+                {busy
+                  ? de
+                    ? 'Wird bearbeitet…'
+                    : 'Editing…'
+                  : de
+                    ? 'Anwenden'
+                    : 'Apply'}
+              </button>
+            </>
+          ) : (
+            <>
+              {' '}
+              <span className="lv-ed-hint">
+                {why ||
+                  (run?.status === 'failed'
+                    ? run.error
+                    : svg
+                      ? `Made again as SVG code with ${model.name}${marked ? ', each change where it’s marked' : ''}.`
+                      : marked && !masked
+                        ? `${model.name} can’t use marked areas: the whole image is edited, as described.`
+                        : keep
+                          ? switched
+                            ? `Switched to ${model.name}: the marked areas stay as they are, and the rest changes.`
+                            : 'The marked areas stay as they are, and the rest changes.'
+                          : switched
+                            ? `Switched to ${model.name}, which changes only the marked areas.`
+                            : marked
+                              ? 'Only the marked areas change.'
+                              : `Nothing marked: the whole image is edited.${shrink ? ` ${shrink}` : ''}`)}
+              </span>
+              <button
+                type="button"
+                className="chip lv-ed-model"
+                aria-haspopup="menu"
+                data-tip="Model"
+                onClick={(e) =>
+                  openMenu(
+                    e.currentTarget,
+                    [
+                      { h: 'Edit with' },
+                      ...modelItems(models, model.id, capabilities).map(
+                        (x) => ({
+                          ...x,
+                          sub: svg
+                            ? x.sub
+                            : x.sub +
+                              (models.find((m) => m.id === x.v)?.masks
+                                ? ' · marked areas'
+                                : ' · whole image'),
+                        }),
+                      ),
+                    ],
+                    (id) => {
+                      // Kept for edits with areas marked, or for the whole image.
+                      (marked && !svg ? setMarkId : setWholeId)(id);
+                      // An image model picked here is the one runs start on next.
+                      if (!svg) saveLastModels({ image: id });
+                    },
+                  )
+                }
+              >
+                <MakerMark endpoint={model.endpoint} />
+                {model.name}
+                <Icon name="chev-d" className="i chev" />
+              </button>
+              {OPTIONS.filter(([k]) => model[k]?.length > 1).map(
+                ([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className="chip"
+                    aria-haspopup="menu"
+                    data-tip={label}
+                    onClick={(e) =>
+                      openMenu(
+                        e.currentTarget,
+                        [
+                          { h: label },
+                          ...(k === 'ar'
+                            ? [
+                                {
+                                  v: 'original',
+                                  label: 'Original',
+                                  sub: near
+                                    ? `The image’s own shape · ${near}`
+                                    : 'The image’s own shape',
+                                  on: original,
+                                },
+                              ]
+                            : []),
+                          ...model[k].map((v) => ({
+                            v,
+                            label:
+                              k === 'n'
+                                ? `${v} ${v === 1 ? 'image' : 'images'}`
+                                : k === 'ar'
+                                  ? v
+                                  : k === 'effort'
+                                    ? `${fmtRes(v)} effort`
+                                    : fmtRes(v),
+                            on:
+                              k === 'ar'
+                                ? !original && settings.ar === v
+                                : settings[k] === v,
+                          })),
+                        ],
+                        (v) => setPicked((p) => ({ ...p, [k]: v })),
+                      )
+                    }
+                  >
+                    {k === 'ar'
+                      ? original
+                        ? 'Original'
+                        : settings.ar
+                      : k === 'n'
+                        ? `×${settings.n}`
+                        : k === 'effort'
+                          ? `${fmtRes(settings.effort)} effort`
+                          : fmtRes(settings[k])}
+                  </button>
+                ),
+              )}
+              <button
+                type="submit"
+                className="btn btn-sm btn-primary"
+                disabled={!prompt || busy || waiting || !!why}
+              >
+                {waiting ? 'Making…' : busy ? 'Starting…' : 'Generate'}
+                {cost != null && (
+                  <span className="node-cost lv-price">
+                    {fmtRange(least, cost)}
+                  </span>
+                )}
+              </button>
+            </>
+          )}
         </div>
       </form>
     </div>

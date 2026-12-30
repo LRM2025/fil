@@ -1,3 +1,4 @@
+import { useEditRoute } from './subscriptionEdit.js';
 import { useEffect, useRef, useState } from 'react';
 import { version } from '../../package.json';
 import { money } from '../data/money.js';
@@ -578,6 +579,8 @@ function NoteForm({ most, label, text = '', save, cancel }) {
 }
 
 function NativeAgents() {
+  const [sub, route] = useEditRoute();
+  const de = window.filMacLanguage === 'de';
   const [info, setInfo] = useState(null),
     [note, setNote] = useState('');
   async function call(op) {
@@ -604,6 +607,23 @@ function NativeAgents() {
   }, []);
   return (
     <Group title="Subscriptions on this Mac">
+      {window.webkit?.messageHandlers?.filChat && (
+        <Row label={de ? 'Bildeditor' : 'Image editor'}>
+          <select
+            className="btn"
+            aria-label="Image editor billing"
+            value={sub ? 'subscription' : 'api'}
+            onChange={(e) => route(e.target.value)}
+          >
+            <option value="subscription">
+              {de ? 'Abo · ohne API-Wechsel' : 'Subscription · no API fallback'}
+            </option>
+            <option value="api">
+              {de ? 'API · kostenpflichtig' : 'API · pay per use'}
+            </option>
+          </select>
+        </Row>
+      )}
       {window.webkit?.messageHandlers?.filChat && (
         <Row
           label={

@@ -533,9 +533,46 @@ export function vectorEdit(source, mask, marked) {
       }
       return rows;
     },
+    // A compact, paint-only map for language such as "just the upper
+    // circle". Use visible bounds after transforms and occlusion, never
+    // arbitrary SVG text. Manual marks always take precedence.
+    parts() {
+      if (marked || entries.length > 64 || source.length > 512000) return [];
+      try {
+        const { items, size } = regions();
+        return Array.from(
+          items.values(),
+          ({ code, color, x, y, endX, endY }) => ({
+            id: code,
+            shape: entries[code - 1].node.localName,
+            paint: entries[code - 1].attr,
+            color,
+            bounds: [x, y, endX + 1, endY + 1].map((n) =>
+              Math.round((n * 1000) / size),
+            ),
+          }),
+        ).sort((a, b) => a.id - b.id);
+      } catch {
+        return [];
+      }
+    },
     mirrorAxes: Object.keys(mirrors),
     finish(plan) {
       let changes;
+      if (Object.hasOwn(plan ?? {}, 'parts')) {
+        const allowed = new Set(this.parts().map((p) => p.id));
+        if (
+          !Array.isArray(plan.parts) ||
+          !plan.parts.length ||
+          plan.parts.some((id) => !allowed.has(id))
+        ) {
+          throw Error(
+            languages()
+              ? 'Die Stelle ist unklar. Wähle das Detail direkt aus.'
+              : 'Unclear location. Select the detail directly.',
+          );
+        }
+      }
       if (plan?.mirror !== undefined) {
         if (
           typeof plan.mirror !== 'string' ||

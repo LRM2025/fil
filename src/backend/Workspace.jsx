@@ -1965,7 +1965,11 @@ function Studio({ route }) {
             const vector = vectorEdit(original, null, false);
             const token = crypto.randomUUID();
             colorJob.current = { id, token, vector, original };
-            return { token, palette: JSON.stringify(vector.colors) };
+            return {
+              token,
+              palette: JSON.stringify(vector.colors),
+              parts: JSON.stringify(vector.parts()),
+            };
           }
           const job = colorJob.current;
           if (

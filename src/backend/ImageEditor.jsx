@@ -202,6 +202,7 @@ const VIEWS = { ...TOOL_VIEWS, layers: LayerEditor };
    replays them and the mask is drawn at the image's full size. */
 
 const DE_TOOLS = {
+  whole: 'Ganze Grafik',
   brush: 'Pinsel',
   pick: 'Auswählen',
   lasso: 'Lasso',
@@ -217,6 +218,7 @@ const TOOLS = [
   ['erase', 'Eraser', 'E', 'eraser'],
   ['hand', 'Hand', 'H', 'hand'],
 ];
+const SVG_TOOLS = [['whole', 'Whole graphic', 'V', 'pointer'], ...TOOLS];
 // The marks are shown on a canvas at most this long a side; the mask itself
 // is drawn at the image's size.
 const SHOWN = 2048;
@@ -279,12 +281,12 @@ function tinted(mask, color) {
     shapes and selected objects add to the marked area, erasing (or an
     object taken out) takes from it, and clear empties it. */
 function drawOp(ctx, op, color) {
-  if (op.t === 'clear') {
+  if (op.t === 'clear' || op.replace) {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.restore();
-    return;
+    if (!op.replace) return;
   }
   if (op.t === 'pick') {
     ctx.globalCompositeOperation = op.cut ? 'destination-out' : 'source-over';
@@ -489,7 +491,11 @@ function marks(state, a) {
   return state;
 }
 /** The marks since the last clear. */
-const live = (ops) => ops.slice(ops.findLastIndex((o) => o.t === 'clear') + 1);
+const live = (ops) => {
+  // A direct selection replaces the old mask in a single undoable step.
+  const i = ops.findLastIndex((o) => o.t === 'clear' || o.replace);
+  return ops.slice(ops[i]?.replace ? i : i + 1);
+};
 /** The box a mark covers, in image pixels. */
 function boxOf(op) {
   if (op.t === 'box') return { x: op.x, y: op.y, w: op.w, h: op.h };
@@ -1343,7 +1349,7 @@ export function FullView({
       }
       openTool('inpaint');
       setMode('edit');
-      window.dispatchEvent(new Event('fil:brush'));
+      if (!detail.id) window.dispatchEvent(new Event('fil:brush'));
       detail.result = { id: file.id };
     };
     window.addEventListener('fil:editor-job', mark);
@@ -1760,7 +1766,7 @@ export default function ImageEditor({
   const [nat, setNat] = useState(null);
   const [failed, setFailed] = useState(false);
   const [fitted, setFitted] = useState(null);
-  const [tool, setTool] = useState('brush');
+  const [modeTool, setTool] = useState(null);
   const [size, setSize] = useState(48);
   const [{ ops, undone }, dispatch] = useReducer(marks, {
     ops: [],
@@ -1870,6 +1876,17 @@ export default function ImageEditor({
   const [previewShape, setPreviewShape] = useState(null);
   const hoverOutline = useRef(null);
   const colorEdit = subscription && isSvgAsset(asset);
+  const tools = colorEdit ? SVG_TOOLS : TOOLS;
+  const tool = colorEdit
+    ? modeTool || 'whole'
+    : !modeTool || modeTool === 'whole'
+      ? 'brush'
+      : modeTool;
+  const whole = tool === 'whole';
+  const compact = whole && !general && !vectorError;
+  const toolbar = compact
+    ? tools.filter(([id]) => id === 'whole' || id === 'pick')
+    : tools;
   useEffect(() => {
     styleReference.current = null;
     setSwatches([]);
@@ -1894,7 +1911,6 @@ export default function ImageEditor({
             ) {
               try {
                 setRegions(edit.regions());
-                setTool((t) => (t === 'brush' ? 'pick' : t));
               } catch {
                 setRegions(null);
               }
@@ -1989,6 +2005,7 @@ export default function ImageEditor({
       colors: colorEdit && !marked ? swatches.join(',') : '',
       marked: marked ? 'yes' : 'no',
       shapes: marked && regions ? String(selection.count) : '',
+      whole: whole && !marked ? 'yes' : 'no',
     });
     return () =>
       chat?.postMessage({ action: 'imageState', id: asset.id, kind: 'closed' });
@@ -2001,6 +2018,7 @@ export default function ImageEditor({
     swatches,
     selection.count,
     regions,
+    whole,
   ]);
   const needsText = !(general.trim() || zones.some((z) => notes[z.id]?.trim()));
   async function restoreColors() {
@@ -2038,6 +2056,12 @@ export default function ImageEditor({
           q.direction === (canRedoColors ? 'redo' : 'undo')
             ? restoreColors()
             : null;
+        return;
+      }
+      if (q.op === 'details' && q.id === asset.id && !busy && !waiting) {
+        setTool(regions ? 'pick' : 'brush');
+        setSpace(false);
+        q.result = { ok: true };
         return;
       }
       if (q.op === 'notice' && q.id === asset.id) {
@@ -2122,6 +2146,7 @@ export default function ImageEditor({
                 token: job.id,
                 request,
                 palette: JSON.stringify(job.vector.colors),
+                parts: JSON.stringify(job.vector.parts()),
                 mirrors: job.vector.mirrorAxes.join(','),
                 marked,
               };
@@ -2356,11 +2381,21 @@ export default function ImageEditor({
       }
     }
     if (e.target.closest('button, input, form')) return;
-    if (e.button === 1 || (e.button === 0 && (space || tool === 'hand'))) {
+    const dragPicture =
+      whole && zoomed && !e.shiftKey && !e.metaKey && !e.ctrlKey;
+    if (
+      e.button === 1 ||
+      (e.button === 0 && (space || tool === 'hand' || dragPicture))
+    ) {
       e.preventDefault();
       e.stopPropagation();
       e.currentTarget.setPointerCapture(e.pointerId);
-      gesture.current = { kind: 'pan', from: [e.clientX, e.clientY], v0: view };
+      gesture.current = {
+        kind: 'pan',
+        from: [e.clientX, e.clientY],
+        v0: view,
+        plain: dragPicture && !space && e.button === 0,
+      };
       setPanning(true);
     }
   }
@@ -2411,6 +2446,15 @@ export default function ImageEditor({
     const g = gesture.current;
     if (!g) return;
     e.stopPropagation();
+    if (
+      g.plain &&
+      e.type === 'pointerup' &&
+      !busy &&
+      !waiting &&
+      marked &&
+      Math.hypot(e.clientX - g.from[0], e.clientY - g.from[1]) < 3
+    )
+      clear();
     if (g.kind === 'pan' || fingers.current.size < 2) {
       gesture.current = null;
       setPanning(false);
@@ -2477,6 +2521,7 @@ export default function ImageEditor({
         discard.current = true;
         setAsking(null);
       } else if (comparing) setComparing(false);
+      else if (colorEdit && (marked || !whole)) chooseTool('whole');
       else onClose();
     } else if (mod && k === 'z' && !typing) (e.shiftKey ? redo : undo)();
     else if (mod && k === 'y' && !typing) redo();
@@ -2489,8 +2534,8 @@ export default function ImageEditor({
       if (!e.repeat) setSpace(true);
     } else if (k === 'c' && before) compare(!comparing);
     else if (k === 'i' && marked && !svg) setInverted((v) => !v);
-    else if (TOOLS.some((t) => t[2].toLowerCase() === k))
-      chooseTool(TOOLS.find((t) => t[2].toLowerCase() === k)[0]);
+    else if (tools.some((t) => t[2].toLowerCase() === k))
+      chooseTool(tools.find((t) => t[2].toLowerCase() === k)[0]);
     else if (k === '[') tool === 'pick' ? sizeBy(-1) : resize(1 / 1.25);
     else if (k === ']') tool === 'pick' ? sizeBy(1) : resize(1.25);
     else return;
@@ -2525,7 +2570,7 @@ export default function ImageEditor({
   }
   /** Marks the object where pointer event `e` is, found by Select, or takes
       it out (`cut`). */
-  function pickShape(region, cut = false) {
+  function pickShape(region, cut = false, replace = false) {
     if (!region || !nat || !regions || busy || waiting) return;
     if (
       cut &&
@@ -2542,6 +2587,7 @@ export default function ImageEditor({
     const op = {
       t: 'pick',
       mask: regions.render(new Set([region.code])),
+      replace,
       w: nat[0],
       h: nat[1],
       box: {
@@ -2678,11 +2724,44 @@ export default function ImageEditor({
   }
   /** Picks tool `id`; Select starts on this picture the first time. */
   const chooseTool = (id) => {
+    if (busy || waiting) return;
+    if (id === 'whole') {
+      if (marked) clear();
+      setStatus('');
+      setSpace(false);
+    }
+    setPreviewShape(null);
+    setCursor(null);
     setTool(id);
     if (id === 'pick' && !regions) warmSelect(asset.png || asset.url);
   };
   function down(e) {
     if (e.button !== 0 || !nat || busy || waiting) return;
+    if (whole) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) {
+        if (!regions) {
+          setStatus(
+            de
+              ? 'Hier ist keine Direktwahl verfügbar.'
+              : 'Direct selection unavailable here.',
+          );
+          return;
+        }
+        const [x, y] = at(e);
+        const part = regions.at(x / nat[0], y / nat[1]);
+        if (part)
+          pickShape(
+            part,
+            e.shiftKey && marked && selection.ids.has(part.code),
+            !e.shiftKey,
+          );
+        else if (!e.shiftKey) clear();
+      } else {
+        setStatus('');
+        if (marked) clear();
+      }
+      return;
+    }
     if (tool === 'pick') {
       // A finger might be the first of two: it picks when it's lifted.
       if (e.pointerType === 'touch')
@@ -2729,9 +2808,9 @@ export default function ImageEditor({
   function add(op) {
     if (op.t === 'erase') return dispatch({ type: 'add', op });
     const box = boxOf(op);
-    const near = zones.find((z) =>
-      touches(z.box, box, NEAR * Math.max(...nat)),
-    );
+    const near =
+      !op.replace &&
+      zones.find((z) => touches(z.box, box, NEAR * Math.max(...nat)));
     const zone = near?.id || crypto.randomUUID();
     const made = { ...op, zone };
     dispatch({ type: 'add', op: made });
@@ -2944,33 +3023,37 @@ export default function ImageEditor({
         <span className="lv-lb-title">
           <b className="lv-ellipsis">{titleOf(asset)}</b>
           <small>
-            {regions && marked && !keep
-              ? selection.count +
-                ' ' +
-                (de
-                  ? selection.count === 1
-                    ? 'Form ausgewählt'
-                    : 'Formen ausgewählt'
-                  : selection.count === 1
-                    ? 'shape selected'
-                    : 'shapes selected')
-              : de
-                ? keep
-                  ? 'Nur außerhalb der Markierung'
-                  : marked
-                    ? zones.length === 1
-                      ? '1 Bereich markiert'
-                      : zones.length + ' Bereiche markiert'
-                    : 'Bereich markieren'
-                : keep
-                  ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} kept, the rest changes`
-                  : marked
-                    ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} marked`
-                    : 'Mark what to change'}
+            {colorEdit && !marked
+              ? de
+                ? 'Ganze Grafik'
+                : 'Whole graphic'
+              : regions && marked && !keep
+                ? selection.count +
+                  ' ' +
+                  (de
+                    ? selection.count === 1
+                      ? 'Form ausgewählt'
+                      : 'Formen ausgewählt'
+                    : selection.count === 1
+                      ? 'shape selected'
+                      : 'shapes selected')
+                : de
+                  ? keep
+                    ? 'Nur außerhalb der Markierung'
+                    : marked
+                      ? zones.length === 1
+                        ? '1 Bereich markiert'
+                        : zones.length + ' Bereiche markiert'
+                      : 'Bereich markieren'
+                  : keep
+                    ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} kept, the rest changes`
+                    : marked
+                      ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} marked`
+                      : 'Mark what to change'}
           </small>
         </span>
         <div className="seg" role="group" aria-label="Tool">
-          {TOOLS.map(([id, label, key, icon]) => (
+          {toolbar.map(([id, label, key, icon]) => (
             <button
               key={id}
               type="button"
@@ -2984,7 +3067,17 @@ export default function ImageEditor({
             </button>
           ))}
         </div>
-        {tool === 'pick' && regions ? (
+        {whole ? (
+          <span className="lv-ed-hint lv-whole-hint">
+            {regions
+              ? de
+                ? '⌘-Klick für Details · ⇧ zum Ergänzen'
+                : '⌘-click for details · ⇧ to add'
+              : de
+                ? 'Ganze Grafik'
+                : 'Whole graphic'}
+          </span>
+        ) : tool === 'pick' && regions ? (
           <span className="lv-ed-hint">
             {de ? 'An- oder abwählen' : 'Click to select or deselect'}
           </span>
@@ -3452,7 +3545,55 @@ export default function ImageEditor({
           )}
         </div>
       </div>
+      {compact && (
+        <div
+          className="lv-graphic-actions"
+          role="group"
+          aria-label={de ? 'Grafik bearbeiten' : 'Edit graphic'}
+        >
+          {(status || busy) && (
+            <span role="status">
+              {status || (de ? 'Bearbeitung läuft…' : 'Editing…')}
+            </span>
+          )}
+          {marked && (
+            <button
+              type="button"
+              className="btn btn-plain btn-sm"
+              disabled={busy || waiting}
+              onClick={clear}
+            >
+              {de ? 'Ganze Grafik' : 'Whole graphic'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-plain btn-sm"
+            disabled={busy || waiting}
+            onClick={() => chooseTool(regions ? 'pick' : 'brush')}
+          >
+            <Icon name="wand" />
+            {de ? 'Details auswählen' : 'Select details'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={busy || waiting}
+            onClick={() =>
+              window.webkit.messageHandlers.filChat.postMessage({
+                action: 'show',
+                id: asset.id,
+                focus: 'yes',
+              })
+            }
+          >
+            <Icon name="chat" />
+            {de ? 'Im Chat bearbeiten' : 'Edit in chat'}
+          </button>
+        </div>
+      )}
       <form
+        hidden={compact}
         className={'lv-ed-compose' + (colorEdit ? ' lv-svg-edit' : '')}
         onSubmit={(e) => {
           e.preventDefault();

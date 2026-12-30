@@ -77,8 +77,16 @@ test('muted, neutral and neighboring colors stay out of saturated families', () 
 
 test('a two-family edit includes crimson across the hue seam and preserves pink', () => {
   const palette = [
-    '#AE1330', '#FFDA36', '#006ED1', '#E82424', '#FFD400',
-    '#313131', '#DB2777', '#FF69B4', '#DC143C', '#EE3399',
+    '#AE1330',
+    '#FFDA36',
+    '#006ED1',
+    '#E82424',
+    '#FFD400',
+    '#313131',
+    '#DB2777',
+    '#FF69B4',
+    '#DC143C',
+    '#EE3399',
   ];
   const result = plan(
     palette,
@@ -126,4 +134,47 @@ test('a malformed, missing, overlapping or no-op replacement never applies a sub
   assert.throws(() => plan(palette, change('blue', palette[0])));
   assert.throws(() => planColors(palette, { edits: [] }));
   assert.deepEqual(palette, ['#0011EE', '#DD4433']);
+});
+
+test('A direct location affects only the named occurrence of a repeated color', () => {
+  const palette = { 0: '#2578DE', 1: '#67AD63', 2: '#2578DE', 3: '#2578DE' };
+  const edit = { edits: [change('#2578DE', '#994AC0', false)] };
+  assert.deepEqual(planColors(palette, { ...edit, parts: [3] }), {
+    2: '#994AC0',
+  });
+  assert.deepEqual(planColors(palette, edit), {
+    0: '#994AC0',
+    2: '#994AC0',
+    3: '#994AC0',
+  });
+  assert.deepEqual(
+    planColors(palette, {
+      edits: [change('all', '#D4A300', false)],
+      parts: [1, 4],
+    }),
+    { 0: '#D4A300', 3: '#D4A300' },
+  );
+});
+
+test('Invalid, stale and out-of-scope locations do not expand to the full palette', () => {
+  const palette = { 0: '#FE56AA', 2: '#007DC2' };
+  for (const parts of [
+    [],
+    [0],
+    [1, 1],
+    [1, 2],
+    ['1'],
+    [1.2],
+    null,
+    {},
+    [65],
+    [3],
+  ]) {
+    assert.throws(() =>
+      planColors(palette, {
+        edits: [change('#FE56AA', '#E3AB1F', false)],
+        parts,
+      }),
+    );
+  }
 });

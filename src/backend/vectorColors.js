@@ -73,6 +73,26 @@ export function planColors(palette, plan, de = false) {
         : 'Choose an existing color or mark a shape.',
     );
   };
+  // A location in a prompt narrows the allowed paint entries *before*
+  // resolving a color family, so identical colors elsewhere stay intact.
+  if (Object.hasOwn(plan ?? {}, 'parts')) {
+    const ids = plan.parts;
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > 64 ||
+      new Set(ids).size !== ids.length ||
+      ids.some(
+        (id) =>
+          !Number.isInteger(id) ||
+          id < 1 ||
+          id > 64 ||
+          !Object.hasOwn(palette, id - 1),
+      )
+    )
+      fail();
+    palette = Object.fromEntries(ids.map((id) => [id - 1, palette[id - 1]]));
+  }
   const groups = describePalette(palette);
   const all = Object.values(groups).flat();
   if (

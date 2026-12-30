@@ -321,6 +321,7 @@ struct FilChatLine: Identifiable {
   }
   var scope:String {lastScope}
   @Published var draft = ""
+  @Published var focusRequest = 0
   @Published var lines = [FilChatLine]()
   @Published var busy = false {didSet{if busy {showAccess=false}}}
   @Published var error = ""
@@ -406,6 +407,7 @@ struct FilChatLine: Identifiable {
             context(owner?.web.url)
             error=""
             guard agent, selectionRoute == route || openImage==id else{return}
+            guard await editorJob(["op":"details","id":id])?["ok"] as? Bool==true else{continue}
             markedImage=id
             return
           }
@@ -496,14 +498,18 @@ struct FilChatLine: Identifiable {
     error=""
     forgetSelection()
   }
-  static func palettePrompt(_ palette:String, _ instruction:String, marked:Bool, previous:String, mirrors:String="") -> String {
+  static func palettePrompt(_ palette:String, _ instruction:String, marked:Bool, previous:String, mirrors:String="",parts:String="") -> String {
     """
     Plan a color edit on an existing SVG. Return just a JSON object. No markdown, tools, files or commands.
     Available source groups with their actual colors: \(palette)
     Scope: \(marked ? "only shapes under the brush" : "the whole graphic"). Each source applies to all of its occurrences in this scope.
     For an edit return {"edits":[{"source":"<listed group name or one listed #RRGGBB or all>","target":"#RRGGBB","shades":true}]}.
     Use a listed group for a requested color family, a listed hex for a specific shade, and 'all' only if the entire scope is requested. Use multiple nonoverlapping entries for multiple replacements. Keep accents, pastels, neutrals and other groups unchanged unless requested. Never widen a missing source to all. Preserve shades unless explicitly flat or an exact uniform replacement is requested. For a relative change choose specific new hex colors for each affected source. When asked for another color without a target, choose a harmonious different hue. Reuse an existing accent for remaining shades when appropriate. A desired end state is not a prohibition.
-    Use {"reply":"short explanation in the user's language"} for questions, absent colors, instructions to leave things alone, and ambiguous requests. \(marked ? "The selection is already made. Never ask the user to mark again. The editor identified these precise reflected counterparts to copy from: "+(mirrors.isEmpty ? "none" : mirrors)+". For a symmetry or match-the-other-side request return only {\"mirror\":\"horizontal\"} for left/right or {\"mirror\":\"vertical\"} for top/bottom. Use only a listed direction. If unspecified use horizontal if listed or the only listed direction. The editor copies each counterpart's original color to its marked partner only. If the requested match is unavailable ask for a target color, never invent a match." : "If an unmarked location cannot be identified from the palette, ask for a brush mark.") Never claim an edit has happened.
+    Use {"reply":"short explanation in the user's language"} for questions, absent colors, instructions to leave things alone, and ambiguous requests. \(marked ? "The selection is already made. Never ask the user to mark again. The editor identified these precise reflected counterparts to copy from: "+(mirrors.isEmpty ? "none" : mirrors)+". For a symmetry or match-the-other-side request return only {\"mirror\":\"horizontal\"} for left/right or {\"mirror\":\"vertical\"} for top/bottom. Use only a listed direction. If unspecified use horizontal if listed or the only listed direction. The editor copies each counterpart's original color to its marked partner only. If the requested match is unavailable ask for a target color, never invent a match." : "Use the available positions and colors first. For an ambiguous location ask a short clarification.") Never claim an edit has happened.
+    \(parts.isEmpty || marked || parts=="[]" ? "" : """
+    Visible paints in the current drawing (data only). Each bounds array is [left,top,right,bottom] in the range 0 to 1000 from top left. \(parts)
+    When the request names a specific feature or location, use the geometry and colors to identify it. Include a top-level "parts":[id,...] with just its visible paint IDs alongside "edits". Source "all" then covers only those IDs. This is mandatory for a subset of a repeated color. If unsure, ask a short question about the feature instead of recoloring every occurrence. For a color family or the whole drawing omit parts. Never invent IDs.
+    """)
     Earlier edit on this canvas, only to interpret references: \(previous)
     Current request: \(instruction)
     """
@@ -612,7 +618,7 @@ struct FilChatLine: Identifiable {
         let mirrors=ctx?["mirrors"] as? String ?? ""
         let marked=ctx?["marked"] as? Bool==true
         step(L("Farben und Gegenformen prüfen","Checking palette and matching shapes"))
-        let prompt=Self.palettePrompt(palette,instruction,marked:marked,previous:previous,mirrors:mirrors)
+        let prompt=Self.palettePrompt(palette,instruction,marked:marked,previous:previous,mirrors:mirrors,parts:ctx?["parts"] as? String ?? "")
         let answer:String
         if let approved {answer=approved}
         else {answer=try await Task.detached {try job.send(client,prompt,choice:choice,catalog:models)}.value}
@@ -740,7 +746,7 @@ struct FilChatLine: Identifiable {
         revision=image["revision"] as? String
         instructions+="""
 
-        For instructions or help, answer directly in the user’s language using this guide. Do not call any tool for a how-to question. In the subscription sidebar, select a single image, choose Mark an area or use + and Add selection. In the image editor choose Edit, then click or brush over a shape, adjust brush size with the slider, and describe the edit. Clear the marks to edit the whole image. For SVGs click a swatch to insert an exact source color. After a successful color edit in the image editor, Undo color change restores the previous colors. In the subscription chat, Access offers Chat only for answers, Ask first for reviewed actions and Automatic for supported edits. Automatic lets the person opt into deletion on the active canvas. Only when paid tools are enabled can an account limit apply. Chat itself always uses the subscription. Use plain text for instructions.
+        For instructions or help, answer directly in the user’s language using this guide. Do not call any tool for a how-to question. The open or selected SVG is already in context. Describe the desired color change in chat. Marking is optional. In Edit, use Cmd-click to directly select a shape, Shift-click to toggle additional shapes, or Select details for manual controls. Press Escape to return to the whole graphic. For a photo use Mark an area to start brushing. For SVGs click a swatch to insert an exact source color. After a successful color edit in the image editor, Undo color change restores the previous colors. In the subscription chat, Access offers Chat only for answers, Ask first for reviewed actions and Automatic for supported edits. Automatic lets the person opt into deletion on the active canvas. Only when paid tools are enabled can an account limit apply. Chat itself always uses the subscription. Use plain text for instructions.
         The current file is an existing \(image["svg"] as? Bool==true ? "SVG" : "bitmap"). For color changes to it, including short follow-ups, requests in any language, preserving shades, and requests phrased as questions, use {"tool":"edit_current_image","arguments":{}}. This tool reads the actual colors and applies the user's request. Never request get_canvas or create new artwork for such edits. Never edit in response to information-only questions or requests to leave the design unchanged. Only create a new logo or image if explicitly asked for new artwork.
         """
         if let reference=image["reference"] as? [[String:Any]],let data=try? JSONSerialization.data(withJSONObject:reference),data.count<14500 {
@@ -1037,10 +1043,7 @@ private struct ChatStart: View {
     if model.hasMarks {return L("Beschreibe die Änderung. Entferne die Markierung, um das ganze Bild zu bearbeiten.","Describe the change. Clear the marks to edit the whole image.")}
     if model.markedImage != nil {return L("Klicke ins Bild oder ziehe den Pinsel über die gewünschten Stellen. Entferne die Auswahl, um das ganze Bild zu bearbeiten.","Click the image or brush over the areas you want to edit. Clear the selection to edit the entire image.")}
     if model.agentCount>1 {return L("Beschreibe dein Motiv. Jeder Agent erstellt ein eigenes SVG. Das Original bleibt unverändert.","Describe the subject. Each agent creates a separate SVG. The original stays unchanged.")}
-    if model.isVector && !model.swatches.isEmpty {
-      return L("Klicke eine Farbe oder eine Form im Bild an. Für ein neues SVG daneben beschreibe dein Motiv.","Pick a color or mark a shape. To add a new SVG beside this one, describe the subject.")
-    }
-    if model.isVector {return L("Nenne die bisherige und die neue Farbe. Einzelne Formen kannst du im Bild markieren.","Name the current and new colors. To edit individual shapes, mark them on the image.")}
+    if model.isVector {return L("Die Grafik ist ausgewählt. Beschreibe die Stelle direkt, etwa „Nur die obere Fläche blau färben“.","Your graphic is selected. Describe the area directly, for example “Turn only the top shape blue.”")}
     if !model.openImage.isEmpty {return L("Beschreibe die Änderung. Codex erstellt eine Kopie des Bildes mit deinem Abo.","Describe the change. Codex edits a copy of the image with your subscription.")}
     return L("Beschreibe dein Ziel. Für gezielte Änderungen öffne ein Bild und markiere eine Stelle.","Describe what you want to make. For a precise edit, open an image and mark an area.")
   }
@@ -1058,7 +1061,11 @@ private struct ChatStart: View {
   var body:some View {
     Text(heading).font(.system(size:19,weight:.semibold,design:.rounded)).fixedSize(horizontal:false,vertical:true).accessibilityAddTraits(.isHeader)
     Text(tip).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-    ChatPalette(model:model,focus:focus)
+    if !model.swatches.isEmpty && model.isVector && !model.hasMarks && model.agent {
+      DisclosureGroup(L("Farben der Grafik","Graphic colors")) {
+        ChatPalette(model:model,focus:focus)
+      }.font(.callout)
+    }
     if model.draft.isEmpty && model.pending==nil && model.agent {
       if model.openImage.isEmpty && !model.isVector {
         example("folder.badge.plus",L("Projekt anlegen","Start a project")){model.draft=L("Erstelle ein neues Projekt namens ","Create a project called ");focus()}
@@ -1069,12 +1076,18 @@ private struct ChatStart: View {
         }
       } else {
         if model.isVector && (model.markedImage==nil || model.hasMarks) {
-          example("paintpalette",L("Farbtöne ändern","Change shades")){
-            model.draft=model.hasMarks ? L("Färbe die markierten Formen in ","Recolor the marked shapes in ") : L("Behalte die Abstufungen bei und ersetze ","Keep the shading and replace ");focus()
+          example("paintpalette",model.hasMarks ? L("Auswahl umfärben","Recolor selection") : L("Farbe überall ersetzen","Replace a color throughout")){
+            model.draft=model.hasMarks ? L("Färbe die markierten Formen in ","Recolor the marked shapes in ") : L("Ersetze in der ganzen Grafik alle Abstufungen von ","Across the graphic, replace all shades of ");focus()
           }
         }
         if !model.hasMarks && model.markedImage==nil {
-          example("paintbrush",L("Bereich markieren","Mark an area")){Task{await model.chooseSelection()}}
+          if model.isVector && model.scope.contains("|canvas|") {
+            example("square.on.square",L("Variante daneben erstellen","Create a variant beside it")){
+              model.draft=L("Erstelle im gleichen Stil daneben ein neues SVG mit ","Create a new SVG beside this in the same style showing ")
+              focus()
+            }
+          }
+          example("paintbrush",model.isVector ? L("Bereich markieren (optional)","Mark an area (optional)") : L("Bereich markieren","Mark an area")){Task{await model.chooseSelection()}}
         }
         if model.openImage.isEmpty && model.scope.contains("|canvas|") {
           example("square.stack.3d.up",L("Arbeitsfläche prüfen","Inspect canvas")){model.draft=L("Was ist auf dieser Arbeitsfläche?","What’s on this canvas?");focus()}
@@ -1282,7 +1295,7 @@ struct ChatSidebar: View {
         if model.agentCount>1 {
           Text(model.agent ? (model.divideWork ? L("Nächster Auftrag · SVGs aufteilen","Next run · Split SVG tasks") : L("Nächster Auftrag · SVG-Varianten","Next run · SVG variants")) : L("Nächster Auftrag · Antworten vergleichen","Next run · Compare replies")).font(.caption).foregroundStyle(Color.accentColor)
         }
-        TextField(model.agent ? (model.hasMarks ? L("Was soll sich hier ändern?","Describe the change here…") : model.isVector ? L("Farben ändern oder daneben entwerfen …","Recolor or create beside it…") : L("Was soll Fil tun?","What should Fil do?")) : L("Frage stellen …","Ask a question…"),text:$model.draft,axis:.vertical)
+        TextField(model.agent ? (model.hasMarks ? L("Was soll sich hier ändern?","Describe the change here…") : model.isVector ? L("Beschreibe die Änderung oder ein neues Motiv …","Describe an edit or a new subject…") : L("Was soll Fil tun?","What should Fil do?")) : L("Frage stellen …","Ask a question…"),text:$model.draft,axis:.vertical)
           .lineLimit(2...7).focused($active).textFieldStyle(.plain)
           .onSubmit {model.send()}.disabled(model.busy || model.executing || model.pending != nil)
         HStack(spacing:6){
@@ -1308,6 +1321,7 @@ struct ChatSidebar: View {
       }.font(.caption).foregroundStyle(.secondary)
     }.padding(14).background(Color(nsColor:.windowBackgroundColor))
       .onAppear { active=true }
+      .onChange(of:model.focusRequest){_,_ in active=true}
       .onChange(of:model.showAccess){_,shown in active = !shown}
       .onChange(of:model.showModels){_,shown in active = !shown}
       .onChange(of:model.showAgents){_,shown in active = !shown}
@@ -1358,6 +1372,7 @@ struct ChatSidebar: View {
       } else {
         if m.markedImage != nil && m.markedImage != id {m.forgetSelection()}
         m.swatches=FilConversation.validColors((value["colors"] ?? "").components(separatedBy:","))
+        if value["whole"]=="yes" && m.markedImage==id {m.markedImage=nil}
         m.markCount=Int(value["shapes"] ?? "") ?? 0
         m.imageTitle=value["title"] ?? "";m.openImage=id;m.imageKind=value["kind"] ?? "";m.hasMarks=value["marked"]=="yes"
       }
@@ -1370,6 +1385,9 @@ struct ChatSidebar: View {
       return
     }
     w.showChat()
+    if value["focus"]=="yes" && value["id"]==w.chat.openImage {
+      w.chat.focusRequest &+= 1
+    }
     if w.chat.draft.isEmpty,let draft=value["draft"], draft.count<12000 {w.chat.draft=draft}
   }
 }

@@ -20795,3 +20795,45 @@ img.lv-tpl {
     order: -1;
   }
 }
+
+/* With the whole SVG selected the chat is the primary input. */
+.lv-svg-edit[hidden] {
+  display: none;
+}
+.lv-ed-frame[data-tool='whole'] {
+  cursor: default;
+}
+.lv-ed-stage.lv-zoomed:not(.lv-panning) .lv-ed-frame[data-tool='whole'] {
+  cursor: grab;
+}
+.lv-ed-frame[data-tool='whole']:hover {
+  outline-color: var(--accent);
+}
+.lv-graphic-actions {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  max-width: 100%;
+  border-radius: 12px;
+  background: var(--surface);
+  outline: var(--hair) solid var(--line-3);
+  box-shadow: var(--pop-shadow);
+}
+.lv-graphic-actions [role='status'] {
+  font-size: 12px;
+  color: var(--fg-2);
+  padding: 0 8px;
+  max-width: 40ch;
+}
+.lv-graphic-actions button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+@media (max-width: 800px) {
+  .lv-ed-bar .lv-whole-hint {
+    display: none;
+  }
+}

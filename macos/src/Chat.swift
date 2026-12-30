@@ -14,7 +14,144 @@ struct FilChatLine: Identifiable {
 }
 
 @MainActor final class FilConversation: ObservableObject {
-  @Published var provider = PersonalClient.codex
+  @Published var provider = PersonalClient(rawValue:UserDefaults.standard.string(forKey:"chat.provider") ?? "") ?? .codex
+  @Published var choices = [String:ChatChoice]()
+  @Published var catalogs:[String:[ChatModel]] = ["claude":ChatModel.claude]
+  @Published var showSettings=false
+  @Published var agent=true
+  @Published var summary=""
+  @Published var pending:FilProposal?
+  var canCancel:Bool {request != nil}
+  @Published var executing=false
+  @Published var loadingModels=false
+  @Published var localResult=""
+  @Published var generated:NSImage?
+  @Published var toolCount=0
+  private var lastScope=""
+  private var available=Set<String>()
+  var choice:ChatChoice { choices[provider.id] ?? ChatChoice() }
+  var models:[ChatModel] { catalogs[provider.id] ?? [] }
+  var current:ChatModel? { models.first{$0.id==choice.model} }
+  init(){
+    for p in PersonalClient.allCases {
+      if let data=UserDefaults.standard.data(forKey:"chat.defaults."+p.id) {
+        choices[p.id]=try? JSONDecoder().decode(ChatChoice.self,from:data)
+      }
+    }
+  }
+  func saveDefaults(){
+    let store=UserDefaults.standard
+    store.set(provider.id,forKey:"chat.provider")
+    for (id,value) in choices {store.set(try? JSONEncoder().encode(value),forKey:"chat.defaults."+id)}
+  }
+  func pick(_ model:ChatModel?){
+    choices[provider.id]=ChatChoice(model:model?.id ?? "",effort:model?.variants.isEmpty==false ? (model?.efforts.contains("medium")==true ? "medium" : model?.efforts.first ?? "") : "")
+  }
+  func reloadModels() async {
+    if loadingModels {
+      while loadingModels && !Task.isCancelled {try? await Task.sleep(nanoseconds:50_000_000)}
+      if Task.isCancelled{return}
+    }
+    loadingModels=true
+    defer{loadingModels=false}
+    let lists=await Task.detached(priority:.utility) {
+      let url=Local.home.appendingPathComponent(".codex/models_cache.json")
+      let codex=(try? Data(contentsOf:url)).map(ChatModel.codex) ?? []
+      return codex
+    }.value
+    catalogs["codex"]=lists
+    if choices["codex"]==nil,let first=lists.first {choices["codex"]=ChatChoice(model:first.id)}
+    if provider == .google {
+      let google=await Task.detached(priority:.utility) { (try? ClientRequest().googleModels()) ?? [] }.value
+      catalogs["google"]=google
+    }
+  }
+  func bridge(_ op:String, proposal:FilProposal?=nil) async -> [String:Any]? {
+    guard let w=owner,w.verified,Local.editor(w.web.url) else{return nil}
+    var detail:[String:Any]=["op":op]
+    if let p=proposal {detail["scope"]=p.scope;detail["name"]=p.name;detail["args"]=p.args}
+    return try? await w.web.callAsyncJavaScript("""
+      window.dispatchEvent(new CustomEvent('fil:mac-chat',{detail}));
+      return (await detail.result) || null;
+      """,arguments:["detail":detail],in:nil,contentWorld:.page) as? [String:Any]
+  }
+  func readContext() async -> String {
+    guard let data=await bridge("context"),let scope=data["scope"] as? String else {
+      summary="";lastScope="";return ""
+    }
+    lastScope=scope
+    let name=data["name"] as? String ?? ""
+    let id=data["canvas"] as? String ?? ""
+    let count=data["count"] as? Int ?? 0
+    summary=id.isEmpty ? "\(count) "+L("Arbeitsflächen","canvases") : name
+    return "View \(data["view"] ?? ""), \(count) canvases, \(data["projects"] ?? 0) projects." + (id.isEmpty ? " No canvas open." : " Active canvas_id \(id).")
+  }
+  func instructions() async -> String {
+    let info=await readContext()
+    guard !info.isEmpty,let tools=await bridge("tools")?["tools"] as? [[String:Any]] else{return ""}
+    toolCount=tools.count
+    let specs=tools.compactMap { row -> String? in
+      guard let name=row["name"] as? String,let fields=row["fields"] as? [String] else{return nil}
+      let required=row["required"] as? [String] ?? []
+      return name+"("+fields.map{ required.contains($0) ? $0+"*" : $0 }.joined(separator:",")+")"
+    }
+    available=Set(tools.compactMap{$0["name"] as? String}+["new_project","inspect_controls","use_control","codex_image","import_pen","save_design","open_library","open_settings"])
+    return """
+    You are inside Fil. \(info) You have metadata, not a screenshot. Never claim to have seen pixels or completed an action.
+    For a Fil request propose ONE action for user review as a single raw JSON object {"tool":"name","arguments":{}}. No markdown.
+    For a project use new_project (opens a naming dialog), for a canvas use create_canvas. For questions about content request get_canvas or list_canvases. Never invent ids. Otherwise reply normally.
+    For image creation prefer codex_image(prompt*) using ChatGPT subscription, even if another chat client is selected. Never propose a paid generation unless explicitly requested. To interact with Fil UI inspect_controls() then use_control(id*,label*,action*,value) with an exact id and label from the inspection.
+    Available Fil tools (* required): new_project(name), import_pen() opens the native file chooser, save_design(), open_library(), open_settings() \(specs.joined(separator:" "))
+    """
+  }
+  func run(_ proposal:FilProposal) async {
+    guard !busy,!executing,agent,pending?.id==proposal.id else{return}
+    pending=nil; executing=true;localResult="";error=""
+    if ["import_pen","save_design","open_library","open_settings"].contains(proposal.name) {
+      defer{executing=false}
+      guard let w=owner,await bridge("context")?["scope"] as? String==proposal.scope else{error=L("Ansicht geändert.","View changed.");return}
+      switch proposal.name {
+      case "save_design":
+        if await w.canLeave(manual:true){localResult=L("Speichern angefordert.","Save requested.")}
+      case "import_pen":
+        let item=NSMenuItem()
+        item.representedObject="open"
+        FilApp.shared.handleMenu(item)
+      default:
+        if await w.canLeave(){w.go(proposal.name=="open_library" ? "library":"settings")}
+      }
+      return
+    }
+    if proposal.name=="codex_image" {
+      defer{executing=false}
+      guard let text=proposal.args["prompt"] as? String,!text.isEmpty, text.count<=4000,
+            await bridge("context")?["scope"] as? String==proposal.scope else{error=L("Ansicht oder Bildauftrag prüfen.","Check view or prompt.");return}
+      let options=catalogs["codex"] ?? [], selection=choices["codex"] ?? ChatChoice()
+      let job=ClientRequest()
+      request=job
+      defer{if request===job{request=nil}}
+      do{
+        let bytes=try await Task.detached {try job.image(text,choice:selection,catalog:options)}.value
+        guard request===job,let preview=NSImage(data:bytes) else{return}
+        generated=preview
+        let image=FilProposal(name:"save_generated_image",args:["png":bytes.base64EncodedString()],scope:proposal.scope)
+        guard let r=await bridge("run",proposal:image) else {error=L("Bild lokal erstellt. Ansicht geändert.","Image generated locally. View changed.");return}
+        localResult=r["text"] as? String ?? ""
+        if r["ok"] as? Bool != true{error=L("Einfügen fehlgeschlagen.","Could not insert image.")}
+      }catch{self.error=error.localizedDescription}
+      return
+    }
+    defer{executing=false}
+    guard let result=await bridge("run",proposal:proposal),let text=result["text"] as? String else{
+      error=L("Aktion nicht bestätigt. Ansicht und Rechte prüfen.","Action unconfirmed. Check the current view and permissions.")
+      return
+    }
+    guard proposal.scope==lastScope else{return}
+    localResult=text
+    if result["ok"] as? Bool != true {error=L("Fil meldet einen Fehler.","Fil reported an error.")}
+    _=await readContext()
+  }
+  var scope:String {lastScope}
   @Published var draft = ""
   @Published var lines = [FilChatLine]()
   @Published var busy = false
@@ -32,14 +169,18 @@ struct FilChatLine: Identifiable {
 
   func context(_ url: URL?, change:PersonalClient? = nil) {
     let route = url?.fragment ?? ""
-    if route != selectionRoute { forgetSelection(); selectionRoute = route }
+    if route != selectionRoute {
+      generated=nil;stop()
+      forgetSelection(); selectionRoute = route;pending=nil;localResult="";summary=""
+      if owner != nil {Task{_=await readContext()}}
+    }
     let parts = route.split(separator: "/")
     let next = parts.first == "canvas" && parts.count > 1 ? String(parts[1]) : "home"
     let choice = change ?? provider
     guard next != workspace || choice != provider else { return }
     stop()
     history[workspace + "/" + provider.id] = (lines,draft)
-    provider = choice
+    pending=nil;localResult="";generated=nil;provider = choice
     workspace = next
     (lines,draft) = history[next + "/" + provider.id] ?? ([], "")
     forgetSelection()
@@ -48,6 +189,7 @@ struct FilChatLine: Identifiable {
   func forgetSelection() { lastSelection=nil; appliedTo=nil; replacementLine=nil; selected="" }
   func clear() {
     stop()
+    pending=nil;localResult="";generated=nil
     lines = []
     error = ""
     draft = ""
@@ -59,7 +201,7 @@ struct FilChatLine: Identifiable {
     pending.cancel()
     request=nil
     busy=false
-    if lines.last?.mine == true { lines.removeLast() }
+    if lines.last?.mine == true && !executing { lines.removeLast() }
     if draft.isEmpty { draft=sendingText }
     sendingText=""
   }
@@ -116,14 +258,17 @@ struct FilChatLine: Identifiable {
   }
   func send() {
     let text=draft.trimmingCharacters(in:.whitespacesAndNewlines)
-    guard !text.isEmpty,!busy else {return}
+    guard !text.isEmpty,!busy,!executing,pending==nil else {return}
     error=""
     let label=lastSelection?["kind"]=="object" ? L("Ebenenname","Layer name"):L("Ausgewählter Text", "Selected text")
     let attached=selected.isEmpty ? "" : "\n"+label+": "+selected
     let body=text+attached
     let client=provider
     let previous=lines.lazy.filter{!$0.isNote}.suffix(8).map { ($0.mine ? "User: " : "Assistant: ") + $0.text }.joined(separator:"\n")
-    let prompt="Text chat only. Do not run tools or access files. Answer in the user's language. Return only the replacement if asked to rewrite a selected text.\n"+String(previous.suffix(12000))+"\nUser: "+body
+    let prompt="Do not run shell commands or access local files. Answer in the user's language. Return only the replacement if asked to rewrite a selected text.\n"+String(previous.suffix(12000))+"\nUser: "+body
+    let selectedChoice=choice, options=models, useTools=agent
+    let route=selectionRoute
+    pending=nil;localResult=""
     let source=lastSelection
     replacementLine=nil
     appliedTo=nil
@@ -134,15 +279,29 @@ struct FilChatLine: Identifiable {
     draft=""
     lines.append(FilChatLine(mine:true,text:body))
     Task { [weak self] in
+      guard let self else{return}
+      let instructions = useTools ? await self.instructions() : ""
+      guard self.request === task else{return}
+      if useTools && instructions.isEmpty {
+        self.stop()
+        self.error=L("Fil-Werkzeuge nicht verbunden. Ansicht neu laden oder Chat wählen.","Fil tools disconnected. Reload the view or select Chat.")
+        return
+      }
+      let origin=self.lastScope
       let result = await Task.detached(priority:.userInitiated) { () -> Result<String,Error> in
-        Result { try task.send(client,prompt) }
+        Result { try task.send(client,instructions+"\n"+prompt,choice:selectedChoice,catalog:options) }
       }.value
-      guard let self, self.request === task else { return }
+      guard self.request === task else { return }
       self.request=nil
       self.sendingText=""
       self.busy=false
       switch result {
       case .success(let answer):
+        if useTools,!instructions.isEmpty,route==self.selectionRoute,let proposal=FilProposal.parse(answer,scope:origin,names:self.available) {
+          self.pending=proposal
+          self.lines.append(FilChatLine(mine:false,text:L("Bitte prüfe die Aktion.","Review this action.")+" "+proposal.name))
+          return
+        }
         let reply = FilChatLine(mine:false,text:answer,layer:source)
         self.lines.append(reply)
         if let source, source["kind"] == "text", source == self.lastSelection {
@@ -158,6 +317,80 @@ struct FilChatLine: Identifiable {
   }
 }
 
+struct FilProposal:Identifiable {
+  let id=UUID()
+  let name:String
+  let args:[String:Any]
+  let scope:String
+  var preview:String {
+    guard let data=try? JSONSerialization.data(withJSONObject:args,options:[.prettyPrinted,.sortedKeys]) else{return ""}
+    return String(decoding:data,as:UTF8.self)
+  }
+  static func parse(_ reply:String,scope:String,names:Set<String>)->FilProposal? {
+    guard !scope.isEmpty,let obj=try? JSONSerialization.jsonObject(with:Data(reply.utf8)) as? [String:Any],
+      let name=obj["tool"] as? String,names.contains(name),let args=obj["arguments"] as? [String:Any] else{return nil}
+    return FilProposal(name:name,args:args,scope:scope)
+  }
+}
+
+struct ChatControls:View {
+  @ObservedObject var model:FilConversation
+  var body:some View {
+    Menu {
+      ForEach(PersonalClient.allCases) { p in
+        Button { model.context(model.owner?.web.url,change:p) } label:{
+          if model.provider==p {Label(p.name,systemImage:"checkmark")} else {Text(p.name)}
+        }
+      }
+      Divider()
+      Button(L("Client-Standard","Client default")){model.pick(nil)}
+      ForEach(model.models) { m in
+        Button {model.pick(m)} label:{
+          if m.id==model.choice.model {Label(m.label,systemImage:"checkmark")} else{Text(m.label)}
+        }
+      }
+      Divider()
+      Button(L("Modelle aktualisieren","Refresh models")){Task{await model.reloadModels()}}
+    } label:{
+      Text(model.current?.label ?? (model.choice.model.isEmpty ? model.provider.name.components(separatedBy:" · ")[0] : "⚠ "+model.choice.model)).lineLimit(1)
+    }.help(L("Anbieter und Modell","Provider and model"))
+    if let current=model.current,!current.efforts.isEmpty {
+      Menu{
+        if current.variants.isEmpty {Button("Auto"){model.choices[model.provider.id]?.effort=""}}
+        ForEach(current.efforts,id:\.self){ e in
+          Button(e.capitalized){model.choices[model.provider.id]?.effort=e}
+        }
+      } label:{Text(model.choice.effort.isEmpty ? "Auto" : model.choice.effort.capitalized)}
+      .help(L("Denkstufe","Reasoning effort")).fixedSize()
+    }
+  }
+}
+
+struct ChatPreferences:View {
+  @ObservedObject var model:FilConversation
+  @Environment(\.dismiss) var dismiss
+  var body:some View {
+    VStack(alignment:.leading,spacing:16){
+      Text(L("Chat-Einstellungen","Chat settings")).font(.title2.bold())
+      Text(L("Standard für neue Fenster","Default for new windows")).foregroundStyle(.secondary)
+      Picker(L("Anbieter","Provider"),selection:Binding(get:{model.provider},set:{model.context(model.owner?.web.url,change:$0)})){
+        ForEach(PersonalClient.allCases){Text($0.name).tag($0)}
+      }
+      HStack{Text(L("Modell und Denkstufe","Model and effort"));ChatControls(model:model)}
+      if model.loadingModels { ProgressView().controlSize(.small) }
+      if model.models.isEmpty && !model.loadingModels {
+        Text(L("Keine Modellliste. Prüfe die Anmeldung unter ⌘3.","No models listed. Check sign-in under ⌘3.")).foregroundStyle(.secondary)
+      }
+      Text(L("Auto übernimmt den Standard des Clients. Die Auswahl gilt sofort für diesen Chat. Speichern übernimmt sie für neue Fenster.","Auto uses the client default. Changes apply to this chat immediately. Save to use them in new windows.")).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+      HStack{
+        Button(L("Schließen","Close")){dismiss()}.keyboardShortcut(.cancelAction)
+        Spacer()
+        Button(L("Als Standard sichern","Save defaults")){model.saveDefaults();dismiss()}.keyboardShortcut(.defaultAction)
+      }
+    }.padding(24).frame(width:460)
+  }
+}
+
 struct ChatSidebar: View {
   @ObservedObject var model: FilConversation
   @FocusState private var active: Bool
@@ -167,21 +400,31 @@ struct ChatSidebar: View {
         Image(systemName:"bubble.left.and.bubble.right")
         Text(L("Abo-Chat","Subscription chat")).font(.headline)
         Spacer()
+        Button { model.showSettings=true } label:{Image(systemName:"slider.horizontal.3")}
+          .accessibilityLabel(L("Chat-Einstellungen","Chat settings")).disabled(model.busy || model.executing)
         Button { model.clear() } label:{Image(systemName:"square.and.pencil")}
-          .accessibilityLabel(L("Neuer Chat","New chat")).help(L("Neuer Chat","New chat")).disabled(model.busy)
+          .accessibilityLabel(L("Neuer Chat","New chat")).help(L("Neuer Chat","New chat")).disabled(model.busy || model.executing)
         Button { model.owner?.toggleChat() } label:{Image(systemName:"sidebar.right")}
           .accessibilityLabel(L("Chat ausblenden","Hide chat")).help(L("Chat ausblenden","Hide chat"))
       }.buttonStyle(.borderless)
-      Picker("Client",selection:Binding(get:{model.provider},set:{model.context(model.owner?.web.url,change:$0)})) {
-        ForEach(PersonalClient.allCases){ p in Text(p.name).tag(p) }
-      }.labelsHidden().disabled(model.busy).frame(maxWidth:.infinity)
       Divider()
       ScrollViewReader { reader in
         ScrollView {
           LazyVStack(alignment:.leading,spacing:14) {
             if model.lines.isEmpty {
               Text(L("Was möchtest du ändern?","What would you like to change?")).font(.title3.bold())
-              Text(L("Schreibe eine Nachricht oder füge eine Ebene hinzu. Der Verlauf bleibt in diesem Fenster. Deine Nachrichten gehen an den gewählten Anbieter.", "Type a message or attach a layer. History stays in this window. Messages go to the selected provider.")).foregroundStyle(.secondary)
+              Text(L("Im Fil-Modus kannst du nach der Arbeitsfläche fragen oder ein Projekt anlegen. Nur Angaben zur Ansicht werden automatisch geteilt. Jede Aktion prüfst du vorab.", "In Fil mode, ask about your canvas or start a project. Only view metadata is shared automatically. Review each action before it runs.")).foregroundStyle(.secondary)
+            }
+            if model.lines.isEmpty && model.agent && model.draft.isEmpty {
+              ForEach([( "square.stack.3d.up",L("Arbeitsfläche prüfen","Inspect canvas")),("folder.badge.plus",L("Projekt anlegen","Start a project")),("photo",L("Bild erstellen","Generate image"))],id:\.0) { item in
+                Button{
+                  let examples=["square.stack.3d.up":L("Was ist auf dieser Arbeitsfläche?","What’s on this canvas?"),"folder.badge.plus":L("Erstelle ein neues Projekt namens ","Create a project called "),"photo":L("Erstelle mit Codex ein Bild von ","Generate an image with Codex of ")]
+                  model.draft=examples[item.0] ?? "";active=true
+                } label:{
+                  HStack{Image(systemName:item.0).frame(width:18);Text(item.1);Spacer();Image(systemName:"arrow.up.left").font(.caption)}
+                    .padding(10).background(Color.primary.opacity(0.05),in:RoundedRectangle(cornerRadius:10))
+                }.buttonStyle(.plain).disabled(!model.draft.isEmpty)
+              }
             }
             ForEach(model.lines){ line in
               VStack(alignment:.leading,spacing:5){
@@ -223,23 +466,95 @@ struct ChatSidebar: View {
           Button {model.forgetSelection()} label:{Image(systemName:"xmark.circle")}.buttonStyle(.borderless).accessibilityLabel(L("Auswahl entfernen","Remove selection"))
         }
       }
-      TextField(L("Nachricht","Message"),text:$model.draft,axis:.vertical)
-        .lineLimit(2...7).focused($active).textFieldStyle(.roundedBorder)
-        .onSubmit {model.send()}.disabled(model.busy)
-      HStack {
-        Button(L("Auswahl hinzufügen","Add selection"),systemImage:"text.cursor"){Task{ await model.chooseSelection() }}.disabled(model.busy)
-        Spacer()
-        if model.busy {Button(L("Stopp","Stop")){model.stop()}}
-        else { Button(L("Senden","Send")){model.send()}.buttonStyle(.borderedProminent)
-          .keyboardShortcut(.return,modifiers:.command).disabled(model.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty) }
+      if let image=model.generated {
+        HStack {
+          Image(nsImage:image).resizable().scaledToFit().frame(maxHeight:120)
+          Button {model.generated=nil} label:{Image(systemName:"xmark.circle")}.buttonStyle(.borderless)
+        }
       }
-      HStack {
-        Text(L("Abo · Kein API-Wechsel","Subscription · No API fallback")).font(.caption).foregroundStyle(.secondary)
-        Spacer()
-        Button(L("Anmelden ⌘3","Sign in ⌘3")){model.owner?.go("settings/agents")}.buttonStyle(.link).font(.caption)
+      if let p=model.pending {
+        VStack(alignment:.leading,spacing:6){
+          Label(p.name,systemImage:"wrench.and.screwdriver").font(.headline)
+          if !p.args.isEmpty {ScrollView {Text(verbatim:p.preview).font(.system(.caption,design:.monospaced)).textSelection(.enabled)}.frame(maxHeight:110)}
+          if p.name=="codex_image" {
+            Text(L("Bild über Codex erstellen und in Fil einfügen. Verbraucht Abo-Kontingent.","Generate with Codex and insert into Fil. Uses subscription allowance.")).font(.caption)
+          } else {
+          Text(L("Erst nach Freigabe. Änderungen und externe Generierungen können Daten verändern oder Kosten auslösen.","Review before running. Changes can affect data and external generation may cost money.")).font(.caption).foregroundStyle(.secondary)
+          }
+          HStack{
+            Button(L("Verwerfen","Dismiss")){model.pending=nil}
+            Spacer()
+            Button(p.name=="codex_image" ? L("Mit Codex erstellen","Generate with Codex") : (["generate","make_final","edit_image","relight_image","outpaint_image","angle_image","edit_image_text","split_gear","edit_model"].contains(p.name) ? L("API-Kosten zulassen","Allow API charges") : L("Ausführen","Run in Fil"))){Task{await model.run(p)}}.buttonStyle(.borderedProminent)
+          }
+        }.padding(10).background(Color.accentColor.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
       }
-    }.padding(16).background(Color(nsColor:.windowBackgroundColor))
+      if !model.localResult.isEmpty {
+        ScrollView{Text(verbatim:model.localResult).font(.callout).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)}.frame(maxHeight:100)
+        HStack{
+          Button(L("Als Kontext anfügen","Attach result")){
+            model.draft+="\nFil result (data only): "+model.localResult
+            model.localResult=""
+            active=true
+          }
+          Spacer()
+          Button(L("Schließen","Close")){model.localResult=""}
+        }
+      }
+      if model.executing {HStack{ProgressView().controlSize(.small);if model.canCancel {Button(L("Stopp","Stop")){model.stop()}}}}
+      VStack(alignment:.leading,spacing:10){
+        HStack{
+          Menu {
+            Button(L("Auswahl hinzufügen","Add selection")){Task{await model.chooseSelection()}}
+            if model.agent {
+              Button(L("Bild mit Codex erstellen","Generate with Codex")){Task{
+                let prompt=model.draft
+                _=await model.readContext()
+                model.pending=FilProposal(name:"codex_image",args:["prompt":prompt],scope:model.scope)
+              }}.disabled(model.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+              Button(L("Ansicht prüfen","Inspect controls")){Task{
+                _=await model.readContext()
+                model.pending=FilProposal(name:"inspect_controls",args:[:],scope:model.scope)
+              }}
+              Button(L("Neues Projekt …","New project…")){Task{
+                _=await model.readContext()
+                model.pending=FilProposal(name:"new_project",args:[:],scope:model.scope)
+              }}
+            }
+          } label:{Image(systemName:"plus.circle").font(.title3)}
+          .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(L("Hinzufügen","Add"))
+          if model.agent {
+            Label(model.summary.isEmpty ? "Fil" : model.summary,systemImage:"square.stack.3d.up").lineLimit(1).font(.caption)
+              .help(L("Ansicht, Anzahl und aktive Canvas-ID werden gesendet. Inhalte nur nach Freigabe.","Shares view, counts and active canvas ID. Contents require review."))
+          }
+          Spacer()
+          Picker("Mode",selection:$model.agent){
+            Text("Chat").tag(false);Text("Fil").tag(true)
+          }.labelsHidden().pickerStyle(.segmented).fixedSize()
+        }.foregroundStyle(.secondary).disabled(model.busy || model.executing)
+        TextField(L("Was soll Fil tun?","Ask Fil anything…"),text:$model.draft,axis:.vertical)
+          .lineLimit(2...7).focused($active).textFieldStyle(.plain)
+          .onSubmit {model.send()}.disabled(model.busy || model.executing)
+        HStack(spacing:6){
+          ChatControls(model:model).menuStyle(.borderlessButton).disabled(model.busy || model.executing)
+          Spacer(minLength:0)
+          Button { if model.busy {model.stop()} else {model.send()} } label:{
+            Image(systemName:model.busy ? "stop.fill":"arrow.up").font(.system(size:14,weight:.bold)).foregroundStyle(Color(nsColor:.textBackgroundColor)).frame(width:28,height:28).background(Color.primary,in:Circle())
+          }.buttonStyle(.plain).keyboardShortcut(.return,modifiers:.command)
+            .accessibilityLabel(model.busy ? L("Stopp","Stop"):L("Senden","Send"))
+            .disabled(model.pending != nil || model.executing || (!model.busy && model.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty))
+        }
+      }.padding(12).background(Color(nsColor:.textBackgroundColor).opacity(0.55),in:RoundedRectangle(cornerRadius:16))
+        .overlay(RoundedRectangle(cornerRadius:16).stroke(active ? Color.accentColor.opacity(0.55) : Color.secondary.opacity(0.3)))
+      HStack{
+        Text(model.loadingModels ? L("Modelle laden …","Loading models…") : model.provider.name+" · "+L("Abo","Subscription")).lineLimit(1)
+        Spacer()
+        Button(L("Konten ⌘3","Accounts ⌘3")){model.owner?.go("settings/agents")}.buttonStyle(.link)
+      }.font(.caption).foregroundStyle(.secondary)
+    }.padding(14).background(Color(nsColor:.windowBackgroundColor))
       .onAppear { active=true }
+      .task(id:model.provider){await model.reloadModels();_=await model.readContext()}
+      .onChange(of:model.agent){_,_ in model.pending=nil;model.localResult="";Task{_=await model.readContext()}}
+      .sheet(isPresented:$model.showSettings){ChatPreferences(model:model)}
   }
 }
 
@@ -249,7 +564,8 @@ struct ChatSidebar: View {
   func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage) {
     guard message.frameInfo.isMainFrame, let w=window, w.verified,
           message.webView === w.web, Local.editor(message.frameInfo.request.url), Local.editor(w.web.url),
-          let value=message.body as? [String:String],value["action"]=="show" else {return}
+          let value=message.body as? [String:String],let action=value["action"],["show","settings"].contains(action) else {return}
+    if action=="settings" {guard !w.chat.busy,!w.chat.executing else{return};w.showChat();w.chat.showSettings=true;return}
     // JavaScript can open the panel but cannot send prompts or pick an account.
     w.showChat()
     if w.chat.draft.isEmpty,let draft=value["draft"], draft.count<12000 {w.chat.draft=draft}

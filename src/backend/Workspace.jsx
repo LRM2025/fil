@@ -1,3 +1,4 @@
+import { controlAction } from './macControls.js';
 import { MOST_PAST_EDITS } from './imageTools.js';
 import {
   Suspense,
@@ -465,6 +466,7 @@ function Studio({ route }) {
     setHomeTabState(t);
     remember.set('home.tab', t);
   };
+  const [projectSuggestion, setProjectSuggestion] = useState('');
   const [modal, setModal] = useState(null),
     [selected, setSelected] = useState(null),
     [busy, setBusy] = useState(false),
@@ -610,7 +612,9 @@ function Studio({ route }) {
         photo: myProfile.photo || null,
       });
   }, [myProfile, user.id]);
-  const displayName = (myProfile || keptMe)?.name || (globalThis.filMacLanguage === 'de' ? 'Du' : 'You');
+  const displayName =
+    (myProfile || keptMe)?.name ||
+    (globalThis.filMacLanguage === 'de' ? 'Du' : 'You');
   const myAvatar = (myProfile || keptMe)?.photo || null;
   // Everything here was made by the one person whose Fil this is, or by an
   // agent working for them.
@@ -1665,8 +1669,80 @@ function Studio({ route }) {
       if (memberEditable && workspaceId && !busy)
         event.detail.started = task(() => createCanvas());
     };
+    const chat = ({ detail }) => {
+      if (!detail || !workspaceId) return;
+      const current = view === 'canvas' ? canvas : null;
+      const scope = [workspaceId, view, current?.id || '', location.hash].join(
+        '|',
+      );
+      if (detail.op === 'context') {
+        detail.result = {
+          scope,
+          view,
+          count: canvases.length,
+          projects: projects.length,
+          canvas: current?.id || '',
+          name: current?.name || '',
+        };
+      } else if (detail.op === 'tools') {
+        detail.result = api('filChatTools');
+      } else if (
+        detail.op === 'run' &&
+        detail.scope === scope &&
+        !busy &&
+        (!modal || ['inspect_controls', 'use_control'].includes(detail.name)) &&
+        memberEditable
+      ) {
+        if (['inspect_controls', 'use_control'].includes(detail.name)) {
+          detail.result = controlAction(scope, detail.name, detail.args);
+        } else if (detail.name === 'save_generated_image') {
+          detail.result = (async () => {
+            const bytes = Uint8Array.from(atob(detail.args.png), (c) =>
+              c.charCodeAt(0),
+            );
+            const [file] = await uploadFiles(
+              [
+                new File([bytes], 'Fil-' + crypto.randomUUID() + '.png', {
+                  type: 'image/png',
+                }),
+              ],
+              current?.project_id || null,
+            );
+            if (!file?.id) throw Error('Upload failed');
+            if (!current) return { ok: true, text: 'Saved PNG in Library.' };
+            const result = await api('filChatTools', {
+              workspaceId,
+              name: 'add_file',
+              arguments: { canvas_id: current.id, asset_id: file.id },
+            });
+            await refresh().catch(fail);
+            return result;
+          })();
+        } else if (detail.name === 'new_project') {
+          setProjectSuggestion(String(detail.args?.name || '').slice(0, 100));
+          setModal('project');
+          detail.result = {
+            ok: true,
+            text: 'Enter the name in Fil and confirm to create the project.',
+          };
+        } else if (typeof detail.name === 'string' && detail.name) {
+          detail.result = api('filChatTools', {
+            workspaceId,
+            name: detail.name,
+            arguments: detail.args,
+          }).then(async (result) => {
+            if (result.ok) await refresh().catch(fail);
+            return result;
+          });
+        }
+      }
+    };
+    window.addEventListener('fil:mac-chat', chat);
     window.addEventListener('fil:new-canvas', create);
-    return () => window.removeEventListener('fil:new-canvas', create);
+    return () => {
+      window.removeEventListener('fil:new-canvas', create);
+      window.removeEventListener('fil:mac-chat', chat);
+    };
   });
 
   /** Saves a canvas's snapshot for its card when what it shows changed (see
@@ -4222,14 +4298,23 @@ function Studio({ route }) {
               <kbd>⌘K</kbd>
             </button>
             {/* Until there's a key, the way to add one. */}
-            {window.webkit?.messageHandlers?.filChat && globalThis.filMacLanguage ? (
-              <button type="button" className="btn btn-primary lv-add-key"
-                onClick={() => window.webkit.messageHandlers.filChat.postMessage({ action: 'show' })}>
+            {window.webkit?.messageHandlers?.filChat &&
+            globalThis.filMacLanguage ? (
+              <button
+                type="button"
+                className="btn btn-primary lv-add-key"
+                onClick={() =>
+                  window.webkit.messageHandlers.filChat.postMessage({
+                    action: 'show',
+                  })
+                }
+              >
                 <Icon name="comment" />
                 Subscription chat
                 <kbd>⌘4</kbd>
               </button>
-            ) : capabilities?.providers &&
+            ) : (
+              capabilities?.providers &&
               !Object.values(capabilities.providers).some(Boolean) && (
                 <button
                   type="button"
@@ -4239,7 +4324,8 @@ function Studio({ route }) {
                   <Icon name="key" />
                   Add an API key
                 </button>
-              )}
+              )
+            )}
             <div
               ref={setCanvasActionsHost}
               className="lv-canvas-actions-host"
@@ -4624,7 +4710,10 @@ function Studio({ route }) {
       {modal === 'project' && (
         <Modal
           title={'New project'}
-          onClose={() => setModal(null)}
+          onClose={() => {
+            setProjectSuggestion('');
+            setModal(null);
+          }}
           onSubmit={(form) => {
             const name = form.get('name').trim();
             task(async () => {
@@ -4641,6 +4730,7 @@ function Studio({ route }) {
               );
               await refresh();
               goLibrary('all', p.id);
+              setProjectSuggestion('');
               setModal(null);
             });
           }}
@@ -4649,7 +4739,10 @@ function Studio({ route }) {
               <button
                 type="button"
                 className="btn"
-                onClick={() => setModal(null)}
+                onClick={() => {
+                  setProjectSuggestion('');
+                  setModal(null);
+                }}
               >
                 Cancel
               </button>
@@ -4664,6 +4757,7 @@ function Studio({ route }) {
             <input
               className="input"
               id="newName"
+              defaultValue={projectSuggestion}
               name="name"
               required
               maxLength={100}

@@ -43,6 +43,21 @@ esac
   for client in PersonalClient.allCases {
     guard client.executable?.deletingLastPathComponent().standardizedFileURL.path == bin.standardizedFileURL.path else {fatalError("Mock missing")}
   }
+  let google=ChatModel.google("gemini-demo-high\tGemini Demo (High)\ngemini-demo-low\tGemini Demo (Low)\ngemini-demo-low\tGemini Demo (Low)")
+  precondition(google.count==1 && google[0].efforts==["low","high"])
+  let g=try ChatChoice(model:"gemini-demo",effort:"high").arguments(.google,catalog:google)
+  precondition(g.suffix(2)==["--model","gemini-demo-high"])
+  let catalog=ChatModel.codex(Data(#"{"models":[{"slug":"demo","visibility":"list","supported_reasoning_levels":[{"effort":"medium"}]},{"slug":"hidden","visibility":"hide"}]}"#.utf8))
+  precondition(catalog.count==1)
+  let c=try ChatChoice(model:"demo",effort:"medium").arguments(.codex,catalog:catalog)
+  precondition(c.suffix(5)==["--model","demo","--effort","medium","-"])
+  let a=try ChatChoice(model:"opus",effort:"low").arguments(.claude,catalog:ChatModel.claude)
+  precondition(a.suffix(4)==["--model","opus","--effort","low"])
+  for bad in [ChatChoice(model:"demo",effort:"max"),ChatChoice(model:"--override"),ChatChoice(model:"hidden")] {
+    do { _=try bad.arguments(.codex,catalog:catalog);fatalError("Invalid choice accepted") } catch is Issue {}
+  }
+  do { _=try ClientRequest.generatedPNG(#"{"type":"thread.started","thread_id":"../outside"}"#,root:root);fatalError("Bad image source") } catch is Issue {}
+  print("PASS per-model effort, hidden models, invalid arguments and image origin")
   let noLogin=root.appendingPathComponent("offline"), started=root.appendingPathComponent("start")
   try Data().write(to:noLogin)
   for client in PersonalClient.allCases {

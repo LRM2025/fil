@@ -107,6 +107,7 @@ final class FilApp: NSObject, NSApplicationDelegate {
     case "reload": front?.reload()
     case "home", "library", "settings/agents", "settings":
       (front ?? makeWindow()).go(command == "home" ? "studio" : command)
+    case "chatSettings": let w=front ?? makeWindow();w.showChat();w.chat.showSettings=true
     case "chat": (front ?? makeWindow()).toggleChat()
     case "back": front?.history(back: true)
     case "forward": front?.history(back: false)
@@ -148,6 +149,7 @@ final class FilApp: NSObject, NSApplicationDelegate {
       }
     #endif
     add(app, L("Einstellungen …", "Settings…"), "settings", ",")
+    add(app, L("Chat-Einstellungen …", "Chat Settings…"), "chatSettings", ",", [.command,.shift])
     app.addItem(.separator())
     add(app, L("Fil ausblenden", "Hide Fil"), "hide:", "h")
     add(app, L("Andere ausblenden", "Hide Others"), "hideOtherApplications:", "h", [.option, .command])

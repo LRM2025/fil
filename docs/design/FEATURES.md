@@ -29,3 +29,7 @@ The new menu item reads a local ZIP or raw design stream in a worker. It offers 
 ## Mac and performance checks
 
 See the [macOS guide](../../macos/README.md) for build and update requirements and the [benchmark notes](README.md) for input timing and synthetic examples. The native sidebar supports local notes, jumping to attached layers and reviewing a single-line text edit before applying it. A changed selection or page invalidates the edit. Review sensitive context before sending it to a provider.
+
+### Mac chat and editor actions
+
+The [sidebar guide](../../macos/README.md#using-the-sidebar) covers client selection, effort settings, local review and Codex image insertion. The native sidebar discovers the server catalog at runtime and adds application actions such as project creation and Pen import. Test a new canvas separately from a new project. Project creation requires completion of the naming dialog. A successful text reply alone does not verify editor access.

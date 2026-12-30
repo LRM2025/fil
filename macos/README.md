@@ -39,3 +39,14 @@ The shell selects German or English from macOS preferences. Check keyboard focus
 ## Updates
 
 The default build has no release feed. To enable Sparkle set BUILD_NUMBER, UPDATE_FEED (HTTPS) and UPDATE_PUBLIC_KEY (the publisher's base64 EdDSA public key) before building. Use the same bundle identifier and a strictly increasing version. Sign each archive and appcast separately with the matching private key in a trusted release job. Verify the signature and test an upgrade on a separate library before publishing. No contributor key, private feed or account is shared. Never run pull request code with release secrets. This CI job checks the candidate and has read-only permissions. It cannot publish a release or install an update on someone's computer.
+
+## Using the sidebar
+
+Open the sidebar with ⌘4. Use the model menu in the composer or Chat Settings (⌘⇧,) to choose a client, model and supported reasoning level. Available choices depend on the installed client and account. A client default can leave the reasoning level unspecified.
+
+- Chat sends messages and explicit attachments. Fil mode adds view metadata, counts, the active canvas ID when available and a list of supported actions. The model does not see a live screenshot.
+- Ask for a new canvas and review the proposed action. Creating a project opens the naming dialog. The bridge checks the active view and workspace before executing. Inspect the result locally before sharing it with a client.
+- Use + to request a Codex image. Confirm the prompt and destination. This uses a separately signed-in Codex client even when another client wrote the prompt. Availability and usage limits depend on that account. External generation APIs have separate costs.
+- The control bridge can inspect labeled controls, click buttons, select options and fill supported fields. It does not simulate arbitrary pointer gestures or operate other apps. Each proposal requires review.
+
+For a regression check, change canvases before accepting a proposal and verify it cannot modify the new canvas. Repeat without switching, save, reopen and inspect the resulting item. The bundle smoke test checks authentication, workspace requirements and a create/read cycle using temporary data. It requires no personal provider login.

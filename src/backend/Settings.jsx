@@ -604,6 +604,27 @@ function NativeAgents() {
   }, []);
   return (
     <Group title="Subscriptions on this Mac">
+      {window.webkit?.messageHandlers?.filChat && (
+        <Row
+          label={
+            window.filMacLanguage === 'de' ? 'Abo-Chat' : 'Subscription chat'
+          }
+        >
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              window.webkit.messageHandlers.filChat.postMessage({
+                action: 'settings',
+              })
+            }
+          >
+            {window.filMacLanguage === 'de'
+              ? 'Modell und Denkstufe …'
+              : 'Model and effort…'}
+          </button>
+        </Row>
+      )}
       {Object.entries({
         codex: 'ChatGPT · Codex',
         claude: 'Claude Max · Claude Code',

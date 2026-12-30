@@ -199,6 +199,14 @@ const VIEWS = { ...TOOL_VIEWS, layers: LayerEditor };
    Marks are kept as strokes and shapes in the image's own pixels, so undo
    replays them and the mask is drawn at the image's full size. */
 
+const DE_TOOLS = {
+  brush: 'Pinsel',
+  pick: 'Auswählen',
+  lasso: 'Lasso',
+  box: 'Rechteck',
+  erase: 'Radierer',
+  hand: 'Hand',
+};
 const TOOLS = [
   ['brush', 'Brush', 'B', 'brush'],
   ['pick', 'Select', 'W', 'wand'],
@@ -912,6 +920,7 @@ export function FullView({
   use = null,
 }) {
   const [shown, setShown] = useState(asset);
+  const [lastRecolor, setLastRecolor] = useState(null);
   // Ready by the time they're picked.
   useEffect(() => {
     if (design) loadDesign();
@@ -1451,18 +1460,26 @@ export function FullView({
           key={shown.id}
           asset={shown}
           {...editHere}
-          saveVector={async (text) => {
+          canRestore={lastRecolor?.id === shown.id}
+          saveVector={async (text, previous) => {
+            if (!text && lastRecolor?.id !== shown.id)
+              throw Error('Version changed.');
+            const restoring = !text;
+            if (restoring) text = lastRecolor.text;
             if (!design?.onSave)
               throw Error('Open this SVG in the library to edit it.');
             const out = await design.onSave({
               asset: shown,
               text,
               guard: true,
-              note: 'Subscription · color edit',
+              note: restoring
+                ? 'Restore previous colors'
+                : 'Subscription · color edit',
             });
             if (!out?.asset || out.moved)
               throw Error('Version changed. Reopen this design.');
             const next = { ...out.asset, url: svgDataUrl(text), png: null };
+            setLastRecolor(restoring ? null : { id: next.id, text: previous });
             setShown(next);
             setDrawn(next);
             return next.id;
@@ -1612,6 +1629,7 @@ const OPTIONS = [
 
 export default function ImageEditor({
   saveVector,
+  canRestore = false,
   asset,
   models: imageModels,
   initialModel,
@@ -1713,6 +1731,8 @@ export default function ImageEditor({
   const [markId, setMarkId] = useState(null);
   const zones = useMemo(() => zonesOf(ops), [ops]);
   const marked = zones.length > 0;
+  // Bind approval to the mark set, even when it changes on the same asset.
+  const revision = useMemo(() => crypto.randomUUID(), [asset.id, ops]);
   const sizes = found && ops.at(-1) === found.op ? found : null;
   // Inverted, with something marked (an SVG's edited in code, as marked).
   const keep = inverted && marked && !svg;
@@ -1732,17 +1752,35 @@ export default function ImageEditor({
   // An SVG's coordinates, read from its markup, so each change is placed in
   // them.
   const [viewBox, setViewBox] = useState(null);
+  const [swatches, setSwatches] = useState([]);
+  const [vectorError, setVectorError] = useState('');
+  const [subscription] = useEditRoute();
+  const de = window.filMacLanguage === 'de';
+  const colorEdit = subscription && isSvgAsset(asset);
   useEffect(() => {
-    if (!svg || !asset.url) return;
+    setSwatches([]);
+    setVectorError('');
+    if ((!svg && !colorEdit) || !asset.url) return;
     let on = true;
     fetch(asset.url)
       .then((r) => r.text())
-      .then((t) => on && setViewBox(svgViewBox(t)))
+      .then((t) => {
+        if (!on) return;
+        setViewBox(svgViewBox(t));
+        if (colorEdit)
+          try {
+            setSwatches(
+              Object.values(vectorEdit(t, null, false).colors).flat(),
+            );
+          } catch (e) {
+            setVectorError(e.message);
+          }
+      })
       .catch(() => {});
     return () => {
       on = false;
     };
-  }, [svg, asset.url]);
+  }, [svg, asset.url, colorEdit]);
   const [busy, setBusy] = useState(false);
   const stage = useRef(),
     frame = useRef(),
@@ -1805,11 +1843,35 @@ export default function ImageEditor({
   const least = leastOf
     ? leastOf(model, { ...settings, refs: 1 + added.length })
     : cost;
-  const [subscription] = useEditRoute();
-  const de = window.filMacLanguage === 'de';
   const why = subscription ? null : whyNot(model, cost);
   const [status, setStatus] = useState('');
   const ticket = useRef(null);
+  useEffect(() => {
+    if (!active || !subscription) return;
+    const chat = window.webkit?.messageHandlers?.filChat;
+    chat?.postMessage({
+      action: 'imageState',
+      id: asset.id,
+      kind: colorEdit ? 'svg' : 'image',
+      title: String(titleOf(asset) || '').slice(0, 120),
+      colors: colorEdit && !marked ? swatches.join(',') : '',
+      marked: marked ? 'yes' : 'no',
+    });
+    return () =>
+      chat?.postMessage({ action: 'imageState', id: asset.id, kind: 'closed' });
+  }, [active, subscription, asset.id, colorEdit, marked, swatches]);
+  const needsText = !(general.trim() || zones.some((z) => notes[z.id]?.trim()));
+  async function restoreColors() {
+    if (!canRestore || busy || waiting) return;
+    setBusy(true);
+    try {
+      await saveVector(null);
+    } catch (e) {
+      setStatus(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!active || !subscription) return;
@@ -1819,8 +1881,18 @@ export default function ImageEditor({
     };
     window.addEventListener('fil:brush', brush);
     const listen = ({ detail: q }) => {
+      if (q.op === 'notice' && q.id === asset.id) {
+        setStatus(q.error);
+        q.result = { ok: true };
+        return;
+      }
       if (q.op === 'peek') {
-        q.result = { id: asset.id, svg, marked };
+        q.result = { id: asset.id, svg: colorEdit, marked, revision };
+        return;
+      }
+      if (q.op === 'clearMarks' && q.id === asset.id && !busy && !waiting) {
+        clear();
+        q.result = { ok: true };
         return;
       }
       if (
@@ -1830,8 +1902,18 @@ export default function ImageEditor({
         !busy &&
         !waiting
       ) {
+        if (q.revision && q.revision !== revision) {
+          q.result = {
+            error: de
+              ? 'Die Markierung wurde geändert. Prüfe sie und sende erneut.'
+              : 'The selection changed. Check it and send again.',
+          };
+          return;
+        }
         if (q.requireMark && !marked) {
-          q.result = { error: 'Mark an area first.' };
+          q.result = {
+            error: de ? 'Markiere zuerst eine Stelle.' : 'Mark an area first.',
+          };
           return;
         }
         const job = { id: crypto.randomUUID(), asset: asset.id, ops };
@@ -1841,20 +1923,37 @@ export default function ImageEditor({
         q.result = (async () => {
           try {
             if (added.length)
-              throw Error('Attached reference pictures require API mode.');
+              throw Error(
+                de
+                  ? 'Für Referenzbilder ist der API-Modus nötig.'
+                  : 'Attached reference pictures require API mode.',
+              );
             const request = zones
               .map((z) => notes[z.id])
               .filter(Boolean)
               .concat(general)
               .join(' ')
               .trim();
-            if (svg) {
+            if (colorEdit) {
+              if (
+                !q.chat &&
+                zones.length > 1 &&
+                zones.some((z) => notes[z.id]?.trim()) &&
+                new Set(zones.map((z) => notes[z.id]?.trim() || '')).size > 1
+              )
+                throw Error(
+                  de
+                    ? 'Verwende einen gemeinsamen Farbauftrag oder bearbeite die Bereiche nacheinander.'
+                    : 'Use one instruction for all marks or edit the areas one at a time.',
+                );
               const source = await fetch(asset.url).then((r) => r.text());
+              job.original = source;
               job.vector = vectorEdit(source, shown.current, marked);
               return {
                 token: job.id,
                 request,
-                palette: JSON.stringify(job.vector.palette),
+                palette: JSON.stringify(job.vector.colors),
+                marked,
               };
             }
             const src = await fetch(asset.url).then((r) => r.blob());
@@ -1887,9 +1986,9 @@ export default function ImageEditor({
           if (job.ops !== ops || job.asset !== asset.id)
             throw Error('Selection changed.');
           if (job.vector) {
-            const text = job.vector.apply(JSON.parse(q.colors));
-            const id = await saveVector(text);
-            return { ok: true, id };
+            const { text, count } = job.vector.finish(JSON.parse(q.colors));
+            const id = await saveVector(text, job.original);
+            return { ok: true, id, count };
           }
           return { ok: true };
         } catch (e) {
@@ -2537,12 +2636,20 @@ export default function ImageEditor({
 
   /* ---------- generating ---------- */
   async function generate() {
-    if (!prompt || busy || waiting || why) return;
+    if (
+      !prompt ||
+      busy ||
+      waiting ||
+      why ||
+      (subscription && (needsText || vectorError))
+    )
+      return;
     if (subscription) {
-      setStatus('');
+      setStatus(de ? 'Anfrage wird vorbereitet …' : 'Preparing request…');
       window.webkit.messageHandlers.filChat.postMessage({
         action: 'edit',
         id: asset.id,
+        revision,
       });
       return;
     }
@@ -2612,11 +2719,19 @@ export default function ImageEditor({
         <span className="lv-lb-title">
           <b className="lv-ellipsis">{titleOf(asset)}</b>
           <small>
-            {keep
-              ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} kept, the rest changes`
-              : marked
-                ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} marked`
-                : 'Mark what to change'}
+            {de
+              ? keep
+                ? 'Nur außerhalb der Markierung'
+                : marked
+                  ? zones.length === 1
+                    ? '1 Bereich markiert'
+                    : zones.length + ' Bereiche markiert'
+                  : 'Bereich markieren'
+              : keep
+                ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} kept, the rest changes`
+                : marked
+                  ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} marked`
+                  : 'Mark what to change'}
           </small>
         </span>
         <div className="seg" role="group" aria-label="Tool">
@@ -2625,8 +2740,8 @@ export default function ImageEditor({
               key={id}
               type="button"
               aria-pressed={tool === id}
-              aria-label={label}
-              data-tip={label}
+              aria-label={de ? DE_TOOLS[id] : label}
+              data-tip={de ? DE_TOOLS[id] : label}
               data-key={key}
               onClick={() => chooseTool(id)}
             >
@@ -2773,14 +2888,15 @@ export default function ImageEditor({
         {asset.url && (
           <a
             className="btn btn-sm lv-ed-download"
-            aria-label="Download"
+            aria-label={de ? 'Herunterladen' : 'Download'}
+            title={de ? 'Herunterladen' : 'Download'}
             href={downloadHref(asset)}
             onClick={downloadClick(asset)}
             target="_blank"
             rel="noreferrer"
           >
             <Icon name="download" />
-            Download
+            {de ? 'Herunterladen' : 'Download'}
           </a>
         )}
         <button
@@ -3036,7 +3152,8 @@ export default function ImageEditor({
                 })()}
                 onAnswer={(value) => answer(ask.id, value)}
                 onDone={() => setAsking(null)}
-                onRemove={() => removeIn(ask.id)}
+                onRemove={colorEdit ? undefined : () => removeIn(ask.id)}
+                colorEdit={colorEdit}
                 removeCost={
                   zones.length === 1 && !why && !subscription
                     ? fmtRange(least, cost)
@@ -3066,12 +3183,90 @@ export default function ImageEditor({
         </div>
       </div>
       <form
-        className="lv-ed-compose"
+        className={'lv-ed-compose' + (colorEdit ? ' lv-svg-edit' : '')}
         onSubmit={(e) => {
           e.preventDefault();
           generate();
         }}
       >
+        {colorEdit && (
+          <div className="lv-svg-scope">
+            <strong>
+              {marked
+                ? de
+                  ? 'Nur Markierung'
+                  : 'Marked areas only'
+                : de
+                  ? 'Ganze Grafik'
+                  : 'Whole graphic'}
+            </strong>
+            {marked ? (
+              <button
+                type="button"
+                className="btn btn-plain btn-sm"
+                disabled={busy || waiting}
+                onClick={clear}
+              >
+                {de ? 'Markierung löschen' : 'Clear marks'}
+              </button>
+            ) : (
+              swatches.length > 0 && (
+                <div
+                  className="lv-svg-chips"
+                  role="group"
+                  aria-label={
+                    de ? 'Ausgangsfarbe einfügen' : 'Insert source color'
+                  }
+                >
+                  {swatches.map((color) => (
+                    <button
+                      type="button"
+                      key={color}
+                      style={{ backgroundColor: color }}
+                      title={
+                        (de ? 'Farbe einfügen · ' : 'Insert color · ') + color
+                      }
+                      aria-label={
+                        (de ? 'Farbe einfügen ' : 'Insert color ') + color
+                      }
+                      disabled={busy || waiting}
+                      onClick={(e) => {
+                        const input = e.currentTarget
+                          .closest('form')
+                          .querySelector('textarea#edPrompt');
+                        const next = general.trim()
+                          ? general.slice(0, input.selectionStart) +
+                            color +
+                            general.slice(input.selectionEnd)
+                          : de
+                            ? 'Ändere ' + color + ' in '
+                            : 'Change ' + color + ' to ';
+                        const position = general.trim()
+                          ? input.selectionStart + color.length
+                          : next.length;
+                        setGeneral(next);
+                        input.focus();
+                        requestAnimationFrame(() =>
+                          input.setSelectionRange(position, position),
+                        );
+                      }}
+                    />
+                  ))}
+                </div>
+              )
+            )}
+            {canRestore && !marked && !general && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={busy || waiting}
+                onClick={restoreColors}
+              >
+                {de ? 'Farbänderung rückgängig' : 'Undo color change'}
+              </button>
+            )}
+          </div>
+        )}
         {zones.length > 0 && (
           <ol className="lv-ed-zones" aria-label="Changes">
             {zones.map((z) => (
@@ -3110,7 +3305,9 @@ export default function ImageEditor({
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label={`Remove zone ${z.n}`}
+                  aria-label={
+                    de ? 'Bereich ' + z.n + ' entfernen' : `Remove zone ${z.n}`
+                  }
                   data-tip="Remove"
                   onClick={() => drop(z.id)}
                 >
@@ -3121,7 +3318,7 @@ export default function ImageEditor({
           </ol>
         )}
         <label className="vh" htmlFor="edPrompt">
-          The change to make
+          {de ? 'Gewünschte Änderung' : 'The change to make'}
         </label>
         {offerBackground && (
           <button
@@ -3140,11 +3337,19 @@ export default function ImageEditor({
           rows={zones.length ? 1 : 2}
           value={general}
           placeholder={
-            keep
-              ? 'What should everything else become?'
-              : marked
-                ? 'Anything else, for the whole image (optional)'
-                : 'Describe the change, or mark where it goes first'
+            colorEdit
+              ? marked
+                ? de
+                  ? 'Welche Farbe sollen die markierten Flächen bekommen?'
+                  : 'What color should the marked areas become?'
+                : de
+                  ? 'Welche Farbe soll durch welche ersetzt werden?'
+                  : 'Which color should change, and what should it become?'
+              : keep
+                ? 'What should everything else become?'
+                : marked
+                  ? 'Anything else, for the whole image (optional)'
+                  : 'Describe the change, or mark where it goes first'
           }
           onChange={(e) => {
             setGeneral(e.target.value);
@@ -3167,10 +3372,19 @@ export default function ImageEditor({
             <>
               <span className="lv-ed-hint" role="status">
                 {status ||
-                  (svg
-                    ? de
-                      ? 'SVG · Farben ändern · Original im Verlauf'
-                      : 'SVG · Edit colors · original in history'
+                  vectorError ||
+                  (colorEdit
+                    ? marked
+                      ? de
+                        ? 'Nur markierte Formen werden geändert.'
+                        : 'Only marked shapes will change.'
+                      : canRestore
+                        ? de
+                          ? 'Als neue Version gespeichert.'
+                          : 'Saved as a new version.'
+                        : de
+                          ? 'Farbe anklicken oder im Bild markieren.'
+                          : 'Pick a color above or mark a shape.'
                     : de
                       ? 'Codex · Bild als Kopie'
                       : 'Codex · edit a copy')}
@@ -3184,20 +3398,26 @@ export default function ImageEditor({
                   })
                 }
               >
-                {de ? 'Abo · Modell' : 'Subscription · model'}
+                {de ? 'Abo-Modell' : 'Subscription model'}
               </button>
               <button
                 type="submit"
                 className="btn btn-sm btn-primary"
-                disabled={!prompt || busy || waiting}
+                disabled={
+                  !prompt || busy || waiting || needsText || !!vectorError
+                }
               >
                 {busy
                   ? de
                     ? 'Wird bearbeitet…'
                     : 'Editing…'
-                  : de
-                    ? 'Anwenden'
-                    : 'Apply'}
+                  : colorEdit
+                    ? de
+                      ? 'Umfärben'
+                      : 'Recolor'
+                    : de
+                      ? 'Anwenden'
+                      : 'Apply'}
               </button>
             </>
           ) : (
@@ -3336,6 +3556,7 @@ export default function ImageEditor({
 /** Asks what a zone should become, beside it: Enter or leaving the field
     keeps the answer, Esc leaves it as it was. */
 function ZoneQuestion({
+  colorEdit = false,
   zone,
   note,
   at,
@@ -3381,7 +3602,10 @@ function ZoneQuestion({
     >
       <span className="lv-ed-num">{zone.n}</span>
       <label className="vh" htmlFor="edZone">
-        What should change in zone {zone.n}
+        {window.filMacLanguage === 'de'
+          ? 'Änderung für Bereich'
+          : 'What should change in zone'}{' '}
+        {zone.n}
       </label>
       <input
         id="edZone"
@@ -3389,9 +3613,13 @@ function ZoneQuestion({
         defaultValue={note}
         maxLength={400}
         placeholder={
-          picture
-            ? 'Anything to say about it? (optional)'
-            : 'What should change here?'
+          colorEdit
+            ? window.filMacLanguage === 'de'
+              ? 'Gewünschte Farbe'
+              : 'New color'
+            : picture
+              ? 'Anything to say about it? (optional)'
+              : 'What should change here?'
         }
         autoComplete="off"
         onBlur={finish}
@@ -3409,9 +3637,9 @@ function ZoneQuestion({
       <button type="submit" className="icon-btn" aria-label="Add the change">
         <Icon name="check" />
       </button>
-      {(picture || !typed || onAddPicture) && (
+      {(picture || (!typed && onRemove) || onAddPicture) && (
         <div className="lv-ed-askmore">
-          {!typed && !picture && (
+          {onRemove && !typed && !picture && (
             <button
               type="button"
               className="btn btn-sm"

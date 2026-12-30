@@ -1735,7 +1735,7 @@ function Studio({ route }) {
         project || '',
         location.hash,
       ].join('|');
-      // Fall back to the sole SVG on a canvas only when no editor owns the request.
+      // Target a single selected file or the sole SVG on a canvas only when no editor owns the request.
       if (detail.op === 'canvasColor') {
         const q = detail.job;
         if (
@@ -1752,12 +1752,43 @@ function Studio({ route }) {
         }
         const hash = location.hash;
         detail.result = (async () => {
+          const target = canvasCommands.current?.colorTarget();
+          if (!target) return null;
           const rows = unwrap(await readItems(db, current.id, 'id,content'));
-          if (hash !== location.hash || rows.length !== 1) return null;
-          const row = rows[0],
-            file = row.content?.assetId && (await assetOf(row.content.assetId));
-          if (!file?.url || !isSvgAsset(file)) return null;
+          if (
+            hash !== location.hash ||
+            canvasCommands.current?.colorTarget() !== target
+          )
+            return null;
+          const row = rows.find((r) => r.id === target);
+          if (!row) return null;
+          const file =
+            row.content?.assetId && (await assetOf(row.content.assetId));
+          if (
+            !file?.url ||
+            !isSvgAsset(file) ||
+            hash !== location.hash ||
+            canvasCommands.current?.colorTarget() !== target
+          )
+            return null;
           const id = [scope, row.id, file.id].join('|');
+          if (q.op === 'peek' && q.preview) {
+            const info = { id, svg: true, title: file.name || '' };
+            // Swatches are local hints. Skip previews for large files and
+            // unsupported styles. Begin still validates the latest version.
+            if (Number(file.size) > 512000) return info;
+            try {
+              const res = await fetch(file.url);
+              if (!res.ok || Number(res.headers.get('content-length')) > 512000) return info;
+              const svg = await res.text();
+              if (svg.length <= 512000) {
+                info.colors = Object.values(vectorEdit(svg, null, false).colors).flat();
+              }
+            } catch {
+              return info;
+            }
+            return location.hash === hash && canvasCommands.current?.colorTarget() === target ? info : null;
+          }
           if (q.op === 'peek') return { id, svg: true };
           if (q.op === 'begin' && q.id === id) {
             const response = await fetch(file.url);
@@ -1766,7 +1797,7 @@ function Studio({ route }) {
             const vector = vectorEdit(await response.text(), null, false);
             const token = crypto.randomUUID();
             colorJob.current = { id, token, vector };
-            return { token, palette: JSON.stringify(vector.palette) };
+            return { token, palette: JSON.stringify(vector.colors) };
           }
           const job = colorJob.current;
           if (
@@ -1778,7 +1809,7 @@ function Studio({ route }) {
             return null;
           colorJob.current = null;
           if (q.error) return null;
-          const text = job.vector.apply(JSON.parse(q.colors));
+          const { text, count } = job.vector.finish(JSON.parse(q.colors));
           const saved = await canvasCommands.current.saveCanvasColor(
             file,
             row.id,
@@ -1789,7 +1820,7 @@ function Studio({ route }) {
             !check.some((r) => r.id === row.id && r.content?.assetId === saved)
           )
             throw Error('Check the saved canvas version.');
-          return { ok: true, id: saved };
+          return { ok: true, id: saved, count };
         })().catch((e) => ({ error: e.message }));
         return;
       }

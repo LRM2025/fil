@@ -44,18 +44,25 @@ The default build has no release feed. To enable Sparkle set BUILD_NUMBER, UPDAT
 
 Open the sidebar with ⌘4. Use the model menu in the composer or Chat Settings (⌘⇧,) to choose a client, model and supported reasoning level. Available choices depend on the installed client and account. A client default can leave the reasoning level unspecified.
 
-- Chat sends messages and explicit attachments. Fil mode adds view metadata, counts, the active canvas ID when available and a list of supported actions. The model does not see a live screenshot. In an active image editor, color requests can use the current selection as described below.
-- Use Auto in the composer or Chat Settings to run supported design actions without another prompt. This preference persists locally and starts off on a fresh install. The bridge checks the active view, project and workspace. The + menu still offers a manual project dialog. Inspect the result locally before sharing it with a client.
-- Use + to request a Codex image. With Auto enabled the image request starts directly. This uses a separately signed-in Codex client even when another client wrote the prompt. Availability and usage limits depend on that account. External generation APIs have separate costs.
-- The control bridge can inspect labeled controls, click buttons, select options and fill supported fields. It does not simulate arbitrary pointer gestures or operate other apps. Unlisted tools, raw UI clicks, deletion and paid generation still require review.
+Choose **Access level** at the top of the sidebar or in Chat Settings. The choice applies immediately in this window and becomes the local default for new windows. Other open conversations keep their own window setting. A fresh install starts with **Ask first**. Existing Auto users keep their choice.
+
+| Access level | Behavior |
+| --- | --- |
+| Chat only | Send conversation text and explicit text attachments to the selected client. No Fil tools are offered. |
+| Ask first | Inspect an action and its target. Choose **Allow once** or **Decline**. Declining a color edit keeps the draft. |
+| Automatic | Run supported actions such as reading the active canvas, creating a project or editing SVG colors. Image generation through the signed-in Codex client can consume subscription allowance. |
+
+Deletion, raw UI actions and paid generation requests require review. The bridge checks the active view and workspace. Switching levels cannot approve a pending action. The scope label above the input shows the current target. The **+** menu offers relevant actions and attachments. A selection does not elevate access.
+
+In the two tool-enabled modes the client receives view metadata, counts, the active canvas ID when available and a list of supported actions. It receives no live screenshot. Tool results stay local until attached or included in the conversation. The control bridge can inspect labeled controls, activate buttons, select options and fill supported fields. It cannot operate other apps.
 
 For a regression check, change canvases before accepting a proposal and verify it cannot modify the new canvas. Repeat without switching, save, reopen and inspect the resulting item. The bundle smoke test checks authentication, workspace requirements and a create/read cycle using temporary data. It requires no personal provider login.
 
 ### Regression check for project creation with artwork
 
-1. In a disposable workspace, enable Auto and ask for a new project with an original vector logo. A folder by itself is a failure.
+1. In a disposable workspace, choose Automatic and ask for a new project with an original vector logo. A folder by itself is a failure.
 2. Open the design, reload and verify that the project contains the SVG and its canvas. Check that the canvas references that asset. Download the SVG and inspect the paths. The PNG is a preview.
-3. Repeat with Auto disabled. Check that a proposal stays pending and dismiss it. Switch projects before accepting a new proposal and verify the bridge rejects the stale request.
+3. Repeat with Ask first. Check that a proposal stays pending and dismiss it. Switch projects before accepting a new proposal and verify the bridge rejects the stale request.
 4. Exercise empty, off-canvas and malformed geometry. Validation must fail before creating a project.
 
 The model provides filled paths with six-digit hex colors in a 512 × 512 viewBox. Fil constructs the SVG locally. The operation combines project creation, upload and canvas creation. It is not a general autonomous tool loop. If storage fails after project creation, inspect the library before retrying.
@@ -64,7 +71,7 @@ The model provides filled paths with six-digit hex colors in a 512 × 512 viewBo
 
 Under AI Apps → Subscriptions on this Mac, choose Subscription or API for the image editor. The Mac editor defaults to Subscription. API mode keeps the provider price and key checks. An unavailable subscription never triggers a paid retry.
 
-For an SVG consisting of untransformed paths with six-digit fill colors, mark a filled area, type a color request and press Apply. Alternatively use the Fil sidebar while Edit is active. The selected subscription client receives instructions and indexed fill colors. Only validated hex colors for the selected paths are accepted. Fil writes a version using its design history. A mark targets the entire filled path it touches. Unsupported SVG structures need the Design editor.
+For SVGs, select a source swatch to insert its exact color in the draft. Supply a target color or choose a second swatch. Sending a color request edits the entire graphic unless you mark an area. A mark targets a complete shape fill or stroke. **Clear marks** returns to the entire graphic. **Undo color change** in the image editor restores the previous colors as a new version while the undo action is available.
 
 For a raster image, Apply sends an image copy (up to 2048 pixels on its longest side) and edit instructions to the signed-in Codex client. It creates a separate PNG. Exact masking is not guaranteed. Reference attachments and other media generation workflows still need their own provider support.
 
@@ -72,9 +79,9 @@ Regression check: use a disposable project, close the sidebar, edit a fill, then
 
 ### Auto permissions and single SVG canvases
 
-In Fil mode, Auto can list canvases and read the active canvas without a review card. Reading a different canvas still needs review. The sidebar removes signed token URLs from tool output before adding it to the transcript.
+Automatic can list canvases and read the active canvas. Reading a different canvas needs review. The sidebar summarizes canvas inspection and strips signed token URLs from tool output before adding it to the transcript.
 
-For a canvas with one SVG file, try “Change all orange to another color” from the canvas itself. The subscription client receives fill colors and the instruction. Fil checks the workspace, canvas, node and asset again before saving and verifies the new asset ID on the node. Reopen the canvas, then repeat with another color to exercise version lookup. With multiple files, open the target in Edit. Turn Auto off to review edits individually.
+Select a single SVG on the canvas or open it in Edit. When there is only one item on the canvas and nothing selected, Fil can use that item. Ask to change a color. Fil checks the workspace, canvas, node and asset before saving and verifies the new asset ID on the node. Repeat with another color to exercise version lookup.
 
 ### Brush precision
 
@@ -84,14 +91,19 @@ To check the first mark, fit a square image, hover off-center and click once. Th
 
 ### Add selection in image views
 
-In Subscription mode, choose **+ → Add selection** in the sidebar. In View this opens the brush on the displayed image. On a canvas select one image file first, or start with a single image node. In Edit the brush keeps existing marks. Draw a mark and send a short instruction from the Fil sidebar. For supported SVGs only the marked paths are eligible for color changes. Raster editing still has the limitations described above. In Design the same menu item attaches a selected layer.
+In Subscription mode, choose **Mark an area** or **+ → Add selection** in the sidebar. In View this opens the brush on the displayed image. On a canvas select one image file first, or start with a single image node. In Edit the brush keeps existing marks. Draw a mark and send a short instruction from the sidebar. For supported SVGs only the marked paths are eligible for color changes. Raster editing still has the limitations described above. In Design the same menu item attaches a selected layer.
 
-To check the empty-selection guard, enter a draft before drawing. Verify the draft survives and no edit starts. Mark a single path, use Add selection again and check that only that path is included. Repeat from the canvas and from View.
+To check the empty-selection guard, enter a draft before drawing. Verify the draft survives and no edit starts. Mark a single path, choose Mark an area again and check that only that path is included. Repeat from the canvas and from View.
 
 ### Follow-up SVG recoloring
 
-In Fil mode, an active SVG can receive a color edit directly from chat. A request such as “make all orange shades teal so the design is no longer orange” describes a desired result. The editor uses the original instruction and the active asset ID. A model-proposed edit cannot supply a different asset ID. Auto runs the edit directly. Review waits for approval.
+The selected subscription client interprets the request against the actual palette. It can name an exact source color, a group or the entire eligible palette, and request a flat or shaded result. The editor expands the mapping locally, preserving repeated colors and the lightness order within a group. A request can include several replacements. The model cannot select another file, supply SVG code or choose paths outside the marked region. Unknown colors, overlapping mappings and stale selection revisions fail before saving. An inspection alone does not count as an edit.
 
-For explicit orange-source phrases, the client limits the allowed fills to saturated orange shades and rejects incomplete mappings. This heuristic covers solid hex fills. It does not identify semantic objects or handle arbitrary color names. The image editor still checks the edit token and applies changes to a new version.
+SVG support includes solid fills, strokes, inherited colors, inline styles, nested groups, common shapes and whole-graphic gradient stops. A local hit test resolves brush marks on supported geometry. Use Design for stylesheets, text outlines that need accurate hit testing, marked gradients, masks and complex references. Muted and pale colors can form separate groups. Use an exact swatch when boundaries are ambiguous. The client interprets natural language, so results can vary. The editor limits recoloring to 10,000 paint entries and 512 distinct eligible colors. Large files can omit the sidebar preview.
 
-Regression check: use an SVG with several orange shades, dark red accents, pale cream and existing teal fills. Ask to recolor the remaining orange shades without marking a region. Reopen the saved version and compare each path and fill with the original. Expect unchanged geometry and non-target colors. Also try a color question, a negated instruction and a canvas inspection. Inspection alone must never report an edit.
+#### Verification
+
+- Run `node --test tests/parts/vectorColors.test.js` for hue coverage, repeated fills, protected colors, simultaneous edits and malformed plans. Run `bash macos/check.sh` for the integrated Mac checks.
+- Use disposable SVGs with multiple shades, a repeated fill, contrasting accents and a neutral. Ask for blue to green with shading, violet to gold while protecting red, and uniform gray to an explicit hex value. Compare each saved fill and path with the original after reopening.
+- Repeat one request under all three access levels. Verify the original stays intact in Chat only and until approval in Ask first. Change the marks before approving and verify the stale request is rejected. Test Automatic against the same target and compare the stored asset.
+- Test keyboard swatch selection, undo, an empty mark, a how-to question and a color change on just one of two same-colored shapes. Check the original file and versions. Repeat in English and German at narrow and wide window sizes.

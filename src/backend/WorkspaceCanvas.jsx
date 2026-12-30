@@ -2147,6 +2147,22 @@ function Board({
   const sheetOfId = (id) =>
     pageOfItem(id, contentOf(id), pageRef.current.sheets, contentOf);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  // The sidebar only needs to refresh when the active target changes.
+  const chatTarget = full || !editable || !active
+    ? null
+    : sels.length === 1
+      ? byId.get(sels[0])
+      : !sels.length && byId.size === 1
+        ? byId.values().next().value
+        : null;
+  const chatNode = chatTarget?.id;
+  const chatAsset = chatTarget?.c?.assetId;
+  useEffect(() => {
+    const chat = window.webkit?.messageHandlers?.filChat;
+    if (!active || !chat) return;
+    const timer = setTimeout(() => chat.postMessage({ action: 'target' }), 100);
+    return () => clearTimeout(timer);
+  }, [active, chatNode, chatAsset]);
   // The canvas's Markdown documents, a teleprompter's scripts
   // (video/Prompter.jsx): not calculators, pasted pages or JSON formats.
   useEffect(() => {
@@ -20409,14 +20425,12 @@ function Board({
   // ⌘K's commands for this canvas. Gone with the canvas.
   if (commands)
     commands.current = {
+      colorTarget() {
+        return !fullRef.current && chatAsset ? chatNode : null;
+      },
       async markImage() {
         if (full || !editable || !guard()) return {};
-        const node =
-          sels.length === 1
-            ? byId.get(sels[0])
-            : !sels.length && byId.size === 1
-              ? byId.values().next().value
-              : null;
+        const node = chatTarget;
         const hash = location.hash;
         let file = node?.c?.assetId && (await assetOf(node.c.assetId));
         if (file?.url && isSvgAsset(file) && !file.url.startsWith('data:')) {

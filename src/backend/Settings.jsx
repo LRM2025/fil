@@ -606,12 +606,14 @@ function NativeAgents() {
     call('status');
   }, []);
   return (
-    <Group title="Subscriptions on this Mac">
+    <Group title={de ? 'Abos auf diesem Mac' : 'Subscriptions on this Mac'}>
       {window.webkit?.messageHandlers?.filChat && (
         <Row label={de ? 'Bildeditor' : 'Image editor'}>
           <select
             className="btn"
-            aria-label="Image editor billing"
+            aria-label={
+              de ? 'Abrechnung im Bildeditor' : 'Image editor billing'
+            }
             value={sub ? 'subscription' : 'api'}
             onChange={(e) => route(e.target.value)}
           >
@@ -640,8 +642,8 @@ function NativeAgents() {
             }
           >
             {window.filMacLanguage === 'de'
-              ? 'Modell und Denkstufe …'
-              : 'Model and effort…'}
+              ? 'Zugriff, Modell und Denkstufe …'
+              : 'Access, model and effort…'}
           </button>
         </Row>
       )}

@@ -452,5 +452,15 @@ export const de = {
   "Version name": "Versionsname",
   "Restore this version": "Diese Version wiederherstellen",
   "Rename page": "Seite umbenennen",
-  "Choose a file": "Datei auswählen"
+  "Choose a file": "Datei auswählen",
+  "Brush size": "Pinselgröße",
+  "Edit image": "Bild bearbeiten",
+  "Describe this change": "Änderung beschreiben",
+  "What should change here?": "Was soll sich hier ändern?",
+  "Add the change": "Änderung übernehmen",
+  "Tool": "Werkzeug",
+  "Changes": "Änderungen",
+  "Mark an area and describe the change": "Bereich markieren und Änderung beschreiben",
+  "Describe the change, or mark where it goes first": "Änderung beschreiben oder zuerst eine Stelle markieren",
+  "Anything else, for the whole image (optional)": "Weitere Wünsche für das ganze Bild (optional)"
 };

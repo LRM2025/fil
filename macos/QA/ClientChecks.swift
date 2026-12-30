@@ -1,4 +1,4 @@
-// Compile only with PersonalClients.swift and Language.swift. No network.
+// Compile with PersonalClients.swift, Language.swift and ChatAccess.swift. No network.
 // Temporary client fixtures implement the command-line contract.
 import Foundation
 enum Local {
@@ -10,6 +10,20 @@ struct Issue: LocalizedError {
 }
 @main struct ClientChecks {
  static func main() throws {
+  let canvas = UUID().uuidString
+  let scope = "workspace|canvas|" + canvas + "||#canvas/" + canvas
+  func proposal(_ name:String,_ args:[String:Any]=[:]) -> FilProposal {
+    FilProposal(name:name,args:args,scope:scope)
+  }
+  precondition(FilAccess.allCases.map(\.rawValue) == ["chat","review","automatic"])
+  precondition(proposal("get_canvas",["canvas_id":canvas]).canRunAutomatically)
+  precondition(!proposal("get_canvas",["canvas_id":UUID().uuidString]).canRunAutomatically)
+  precondition(!proposal("get_canvas").canRunAutomatically)
+  for name in ["delete_canvas","use_control","generate","edit_image","unknown"] {
+    precondition(!proposal(name).canRunAutomatically)
+  }
+  precondition(proposal("create_vector").canRunAutomatically)
+  precondition(proposal("edit_current_image").eligibleForAuto)
   let fm=FileManager.default, root=Local.home, bin=root.appendingPathComponent(".local/bin")
   try fm.createDirectory(at:bin,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
   defer {try? fm.removeItem(at:root)}

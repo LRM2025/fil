@@ -1,0 +1,122 @@
+// The model selects colors in this palette. Only the editor can select
+// shapes, expand a family, interpolate shades or write a new version.
+import { parseColor, rgbToHsl, hslToRgb, toHex } from './design/cssValues.js';
+
+const hex = /^#[0-9a-f]{6}$/i;
+const hues = [
+  [8, 'red'],
+  [43, 'orange'],
+  [69, 'yellow'],
+  [90, 'lime'],
+  [158, 'green'],
+  [176, 'teal'],
+  [196, 'cyan'],
+  [251, 'blue'],
+  [287, 'purple'],
+  [320, 'magenta'],
+  // Halfway between rose (330°) and red (360°) keeps crimson with red.
+  [345, 'pink'],
+  [361, 'red'],
+];
+
+export function family(color) {
+  const rgb = parseColor(color);
+  const { h, s, l } = rgbToHsl(rgb);
+  const chroma = Math.max(rgb.r, rgb.g, rgb.b) - Math.min(rgb.r, rgb.g, rgb.b);
+  if (s < 12 || chroma < 12) return l < 9 ? 'black' : l > 94 ? 'white' : 'gray';
+  if (h >= 8 && h < 60 && l < 38 && s < 79) return 'brown';
+  if (chroma < 0.35 * Math.max(rgb.r, rgb.g, rgb.b))
+    return (l > 73 ? 'pale-' : 'muted-') + hues.find(([end]) => h < end)[1];
+  return hues.find(([end]) => h < end)[1];
+}
+
+export function describePalette(palette) {
+  const groups = {};
+  for (const c of new Set(Object.values(palette).map((v) => v.toUpperCase()))) {
+    if (!hex.test(c)) throw Error('Invalid source color.');
+    (groups[family(c)] ??= []).push(c);
+  }
+  return groups;
+}
+
+// Keep the midtone at the requested color. Scale lights and darks into
+// the remaining range, preserving order even for white and black targets.
+function scale(colors, target, shades) {
+  const result = new Map();
+  const levels = colors.map((c) => rgbToHsl(parseColor(c)).l);
+  const lo = Math.min(...levels),
+    hi = Math.max(...levels);
+  const { h, s, l } = rgbToHsl(parseColor(target));
+  const mid = (hi + lo) / 2,
+    center = Math.min(88, Math.max(12, l));
+  colors.forEach((c, i) => {
+    const d = levels[i] - mid;
+    const value =
+      d < 0
+        ? center + (d * center) / mid
+        : center + (d * (100 - center)) / (100 - mid);
+    result.set(
+      c,
+      !shades || hi === lo
+        ? target.toUpperCase()
+        : '#' + toHex(hslToRgb(h, s / 100, value / 100)),
+    );
+  });
+  return result;
+}
+
+export function planColors(palette, plan, de = false) {
+  const fail = () => {
+    throw Error(
+      de
+        ? 'Wähle eine vorhandene Farbe oder markiere eine Fläche.'
+        : 'Choose an existing color or mark a shape.',
+    );
+  };
+  const groups = describePalette(palette);
+  const all = Object.values(groups).flat();
+  if (
+    !Array.isArray(plan?.edits) ||
+    !plan.edits.length ||
+    plan.edits.length > all.length
+  )
+    fail();
+  const changes = new Map();
+  for (const edit of plan.edits) {
+    if (
+      typeof edit?.source !== 'string' ||
+      typeof edit.target !== 'string' ||
+      !hex.test(edit.target) ||
+      typeof edit.shades !== 'boolean'
+    )
+      fail();
+    const src = edit.source.toLowerCase();
+    const colors =
+      src === 'all'
+        ? all
+        : hex.test(src)
+          ? [src.toUpperCase()]
+          : Object.hasOwn(groups, src)
+            ? groups[src]
+            : [];
+    if (
+      !colors.length ||
+      colors.some((c) => !all.includes(c) || changes.has(c))
+    )
+      fail();
+    for (const [color, value] of scale(colors, edit.target, edit.shades))
+      changes.set(color, value);
+  }
+  const out = {};
+  for (const [id, fill] of Object.entries(palette)) {
+    const next = changes.get(fill.toUpperCase());
+    if (next && next !== fill.toUpperCase()) out[id] = next;
+  }
+  if (!Object.keys(out).length)
+    throw Error(
+      de
+        ? 'Die Farben sind bereits so eingestellt.'
+        : 'These colors are already applied.',
+    );
+  return out;
+}

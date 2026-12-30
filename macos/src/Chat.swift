@@ -17,16 +17,31 @@ struct FilChatLine: Identifiable {
   @Published var provider = PersonalClient(rawValue:UserDefaults.standard.string(forKey:"chat.provider") ?? "") ?? .codex
   @Published var choices = [String:ChatChoice]()
   @Published var catalogs:[String:[ChatModel]] = ["claude":ChatModel.claude]
+  @Published var showAccess=false
   @Published var showSettings=false
-  @Published var automatic=UserDefaults.standard.bool(forKey:"chat.autoDesign") {
-    didSet { UserDefaults.standard.set(automatic,forKey:"chat.autoDesign") }
+  @Published private(set) var access = FilAccess.stored
+  var agent: Bool { access != .chat }
+  var automatic: Bool { access == .automatic }
+  var canChangeAccess: Bool { !busy && !executing && pending == nil }
+
+  func selectAccess(_ next: FilAccess) {
+    guard canChangeAccess, next != access else { return }
+    access = next
+    let store = UserDefaults.standard
+    store.set(next.rawValue, forKey:"chat.access")
+    store.set(automatic, forKey:"chat.autoDesign")
+    error = ""
+    showAccess=false
+    if !agent {
+      markedImage = nil
+      localResult = ""
+    }
   }
   @Published var savedCanvas:String?
-  @Published var agent=true
   @Published var summary=""
-  @Published var pending:FilProposal?
+  @Published var pending:FilProposal? {didSet{if pending != nil {showAccess=false} else {proposedText=nil}}}
   var canCancel:Bool {request != nil}
-  @Published var executing=false
+  @Published var executing=false {didSet{if executing {showAccess=false}}}
   @Published var loadingModels=false
   @Published var localResult=""
   @Published var generated:NSImage?
@@ -81,7 +96,7 @@ struct FilChatLine: Identifiable {
   }
   func readContext() async -> String {
     guard let data=await bridge("context"),let scope=data["scope"] as? String else {
-      summary="";lastScope="";return ""
+      summary="";lastScope="";canvasSVG=false;return ""
     }
     lastScope=scope
     let name=data["name"] as? String ?? ""
@@ -89,6 +104,30 @@ struct FilChatLine: Identifiable {
     let count=data["count"] as? Int ?? 0
     summary=id.isEmpty ? "\(count) "+L("Arbeitsflächen","canvases") : name
     return "View \(data["view"] ?? ""), \(count) canvases, \(data["projects"] ?? 0) projects." + (id.isEmpty ? " No canvas open." : " Active canvas_id \(id).")
+  }
+  @Published var swatches:[String]=[]
+  @Published var canvasImageTitle=""
+  private var lastPreview=UUID()
+  func refreshTarget() async {
+    guard agent,owner?.chatView != nil,openImage.isEmpty,scope.contains("|canvas|") else{return}
+    let route=selectionRoute, preview=UUID()
+    lastPreview=preview
+    let current=await editorJob(["op":"peek","preview":"yes"])
+    guard agent,lastPreview==preview,selectionRoute==route,openImage.isEmpty else{return}
+    canvasSVG=current?["svg"] as? Bool==true
+    canvasImageTitle=current?["title"] as? String ?? ""
+    swatches=Self.validColors(current?["colors"] as? [String] ?? [])
+  }
+  static func validColors(_ input:[String])->[String] {
+    Array(input.prefix(512)).filter{$0.count==7 && $0.first=="#" && $0.dropFirst().allSatisfy(\.isHexDigit)}
+  }
+  func insertColor(_ hex:String) {
+    guard canChangeAccess,agent,isVector,swatches.contains(hex),!hasMarks,markedImage==nil else{return}
+    if draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+      draft=L("Ändere ","Change ")+hex+L(" in "," to ")
+    }else{
+      draft+=(draft.hasSuffix(" ") ? "" : " ")+hex
+    }
   }
   func instructions() async -> String {
     let info=await readContext()
@@ -109,11 +148,20 @@ struct FilChatLine: Identifiable {
     Available Fil tools (* required): create_vector(name*,paths*,new_project), create_project(name*), import_pen() opens the native file chooser, save_design(), open_library(), open_settings() \(specs.joined(separator:" "))
     """
   }
+  private var proposedText:String?
+  func decline(_ proposal: FilProposal) {
+    guard !executing,!busy,pending?.id==proposal.id else{return}
+    if draft.isEmpty {draft=(proposal.args["instruction"] as? String) ?? proposedText ?? ""}
+    proposedText=nil
+    pending=nil
+    if !lines.isEmpty {lines.append(FilChatLine(mine:false,text:L("Abgelehnt. Keine Änderung.","Declined. No changes.")))}
+  }
+
   func run(_ proposal:FilProposal) async {
     guard !busy,!executing,agent,pending?.id==proposal.id else{return}
     if proposal.name=="edit_current_image" {
       pending=nil
-      await edit(proposal.scope,chat:proposal.args["instruction"] as? String)
+      await edit(proposal.scope,chat:proposal.args["instruction"] as? String,revision:proposal.args["revision"] as? String)
       return
     }
     pending=nil; executing=true;localResult="";error=""
@@ -158,6 +206,13 @@ struct FilChatLine: Identifiable {
     }
     guard proposal.scope==lastScope else{return}
     localResult=text.replacingOccurrences(of:#"https?://[^\s]+[?&]token=[^\s]+"#,with:"",options:.regularExpression)
+    if proposal.name=="get_canvas",result["ok"] as? Bool==true {
+      let files=localResult.components(separatedBy:"\n").filter{$0.hasPrefix("- ")}.map{String(($0.dropFirst(2).components(separatedBy:" [").first ?? "").prefix(100))}
+      let title=summary.isEmpty ? L("Arbeitsfläche","Canvas") : summary
+      let info=files.isEmpty ? L("Arbeitsfläche gelesen. Keine Änderung.","Canvas inspected. No changes.") : title+" · "+String(files.count)+"\n"+files.prefix(10).joined(separator:"\n")
+      lines.append(FilChatLine(mine:false,text:info))
+      localResult=""
+    }
     if result["ok"] as? Bool == true,let id=result["canvas"] as? String,UUID(uuidString:id) != nil {savedCanvas=id}
     if result["ok"] as? Bool != true {error=L("Fil meldet einen Fehler.","Fil reported an error.")}
     _=await readContext()
@@ -165,7 +220,7 @@ struct FilChatLine: Identifiable {
   var scope:String {lastScope}
   @Published var draft = ""
   @Published var lines = [FilChatLine]()
-  @Published var busy = false
+  @Published var busy = false {didSet{if busy {showAccess=false}}}
   @Published var error = ""
   @Published var selected = ""
   private var lastSelection: [String:String]?
@@ -183,7 +238,8 @@ struct FilChatLine: Identifiable {
     if route != selectionRoute {
       generated=nil;stop()
       savedCanvas=nil;forgetSelection(); selectionRoute = route;pending=nil;localResult="";summary=""
-      if owner != nil {Task{_=await readContext()}}
+      canvasSVG=false;canvasImageTitle="";swatches=[]
+      if owner != nil {Task{_=await readContext();await refreshTarget()}}
     }
     let parts = route.split(separator: "/")
     let next = parts.first == "canvas" && parts.count > 1 ? String(parts[1]) : "home"
@@ -192,6 +248,7 @@ struct FilChatLine: Identifiable {
     stop()
     history[workspace + "/" + provider.id] = (lines,draft)
     savedCanvas=nil;pending=nil;localResult="";generated=nil;provider = choice
+    lastColorEdit=nil
     workspace = next
     (lines,draft) = history[next + "/" + provider.id] ?? ([], "")
     forgetSelection()
@@ -200,11 +257,13 @@ struct FilChatLine: Identifiable {
   @Published var markedImage:String?
   func forgetSelection() { markedImage=nil; lastSelection=nil; appliedTo=nil; replacementLine=nil; selected="" }
   func clear() {
+    showAccess=false
     stop()
     savedCanvas=nil;pending=nil;localResult="";generated=nil
     lines = []
     error = ""
     draft = ""
+    lastColorEdit=nil
     history.removeValue(forKey:workspace+"/"+provider.id)
     forgetSelection()
   }
@@ -222,13 +281,17 @@ struct FilChatLine: Identifiable {
     forgetSelection()
     guard let record = await owner?.designText(), route==selectionRoute,let text=record["text"],!text.isEmpty else {
       guard route==selectionRoute else{return}
+      guard agent else {
+        error=L("Wähle in Design eine Textebene aus. Für Bildänderungen kannst du oben den Zugriff ändern.","Select a text layer in Design. To edit an image, change access above.")
+        return
+      }
       if let id=await editorJob(["op":"mark"])?["id"] as? String {
         for _ in 0..<24 {
           try? await Task.sleep(nanoseconds:100_000_000)
           if let active=await editorJob(["op":"peek"]),active["id"] as? String==id,active["marked"] != nil {
             context(owner?.web.url)
             error=""
-            agent=true
+            guard agent, selectionRoute == route || openImage==id else{return}
             markedImage=id
             return
           }
@@ -273,7 +336,7 @@ struct FilChatLine: Identifiable {
     error=""
   }
   func apply(_ value: String) async {
-    guard let selection=lastSelection, selection == appliedTo, lines.last?.id == replacementLine, value.count<=4096, !value.contains("\n"),
+    guard agent,let selection=lastSelection, selection == appliedTo, lines.last?.id == replacementLine, value.count<=4096, !value.contains("\n"),
           await owner?.designText(selection, replacement:value)?["ok"] == "yes" else {
       error=L("Wähle dieselbe unveränderte Ebene und eine einzeilige Antwort.", "Select the same unchanged layer and a single-line reply.")
       return
@@ -281,34 +344,58 @@ struct FilChatLine: Identifiable {
     error=""
     forgetSelection()
   }
-  static func requestsColorEdit(_ text:String) -> Bool {
-    let raw=text.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
-    if ["irgendeine","irgendeine farbe","any color","any colour"].contains(raw){return true}
-    // A desired end state ("no longer orange") does not negate the edit verb.
-    let s=raw.replacingOccurrences(of:#"\b(?:nicht mehr|no longer)\s+(?=orange|rot\b|blau\b|grün\b|gelb\b|türkis\b|red\b|blue\b|green\b|yellow\b|teal\b)"#,with:"",options:.regularExpression)
-    guard s.range(of:#"\b(nicht|kein|keine|never|not|new|neues|neue[s]* projekt|don't|do not|without|ohne)\b"#,options:.regularExpression)==nil else{return false}
-    if !s.contains("?"),s.range(of:#"\b(?:alle|die)\s+(?:(?:anderen|übrigen|restlichen)\s+)?(?:farben|farbtöne|orangetöne|farbabstufungen)\b"#,options:.regularExpression) != nil,
-       s.range(of:#"\b(?:machen|umfärben|ersetzen|ändern|anpassen|einfärben)\b"#,options:.regularExpression) != nil {return true}
-    if !s.contains("?"),s.range(of:#"\b(anpassen|umfärben|ändern|wechseln|ersetzen|einfärben)\b"#,options:.regularExpression) != nil,
-       s.range(of:#"(farbe|farbton|umfärben|einfärben|#[0-9a-f]{6})"#,options:.regularExpression) != nil {return true}
-    return s.range(of:#"^(?:(?:please|bitte|kannst du|can you|could you)\s+)*(?:recolou?r|repaint|umfärben|färbe?|mach(?:e)?|änder(?:e|n)?|change|make|set)\b"#,options:.regularExpression) != nil &&
-      s.range(of:#"(colou?r|repaint|umfärb|farb|färb|türkis|teal|#[0-9a-f]{6})"#,options:.regularExpression) != nil
+  @Published var canvasSVG=false
+  @Published var openImage=""
+  @Published var imageTitle=""
+  var targetLabel: String {
+    if !agent { return selected.isEmpty ? L("Nur Nachrichten","Messages only") : L("Text angehängt","Text attached") }
+    if !openImage.isEmpty { return imageTitle.isEmpty ? (isVector ? "SVG" : L("Bild","Image")) : imageTitle }
+    if canvasSVG && !canvasImageTitle.isEmpty { return canvasImageTitle }
+    if !selected.isEmpty { return L("Ausgewählte Ebene","Selected layer") }
+    if scope.contains("|canvas|") { return summary.isEmpty ? L("Arbeitsfläche","Canvas") : summary }
+    if scope.contains("|library|") { return L("Bibliothek","Library") }
+    if scope.contains("|settings|") { return L("Einstellungen","Settings") }
+    return L("Startseite","Home")
   }
-  // Restrict explicit source-color requests before sending a palette to the client.
-  static func sourceOrange(_ instruction:String,_ palette:String) throws -> [String:String]? {
-    let text=instruction.lowercased()
-    guard text.range(of:#"\b(?:die orange sind|das komplette orange|alle orangetöne|all orange shades)\b"#,options:.regularExpression) != nil,
-          !text.contains(" und rot"),!text.contains(" and red") else{return nil}
-    let fills=try JSONDecoder().decode([String:String].self,from:Data(palette.utf8))
-    let selected=fills.filter { _,hex in
-      guard hex.count==7,hex.first=="#",let rgb=Int(hex.dropFirst(),radix:16) else{return false}
-      let r=Double(rgb>>16),g=Double((rgb>>8)&255),b=Double(rgb&255)
-      guard r>g,g>b,r-b>=0.35*r else{return false}
-      return (8...44).contains(60*(g-b)/(r-b))
+  var targetScope: String {
+    guard agent else{return ""}
+    if hasMarks {return L("Nur Markierung","Marked only")}
+    if markedImage != nil {return L("Markierung fehlt","Mark an area")}
+    if isVector {return L("Ganze Grafik","Whole graphic")}
+    if !openImage.isEmpty {return L("Bildkopie","Image copy")}
+    return ""
+  }
+  @Published var imageKind=""
+  @Published var hasMarks=false
+  var isVector:Bool {imageKind=="svg" || (openImage.isEmpty && canvasSVG)}
+  var progress:String {
+    if executing && !openImage.isEmpty {return L("Bild wird bearbeitet …","Editing image…")}
+    return executing ? L("Aktion läuft …","Working in Fil…") : L("Anfrage läuft …","Thinking…")
+  }
+  func removeMarks() async {
+    guard !executing,!busy else{return}
+    if hasMarks && !openImage.isEmpty {
+      guard await editorJob(["op":"clearMarks","id":openImage])?["ok"] as? Bool==true else {
+        error=L("Markierung im Bild löschen.","Clear the marks in the editor.")
+        return
+      }
     }
-    guard !selected.isEmpty else {throw Issue(L("Keine orangefarbene Fläche gefunden.","No orange fills found."))}
-    return selected
+    error=""
+    forgetSelection()
   }
+  static func palettePrompt(_ palette:String, _ instruction:String, marked:Bool, previous:String) -> String {
+    """
+    Plan a color edit on an existing SVG. Return just a JSON object. No markdown, tools, files or commands.
+    Available source groups with their actual colors: \(palette)
+    Scope: \(marked ? "only shapes under the brush" : "the whole graphic"). Each source applies to all of its occurrences in this scope.
+    For an edit return {"edits":[{"source":"<listed group name or one listed #RRGGBB or all>","target":"#RRGGBB","shades":true}]}.
+    Use a listed group for a requested color family, a listed hex for a specific shade, and 'all' only if the entire scope is requested. Use multiple nonoverlapping entries for multiple replacements. Keep accents, pastels, neutrals and other groups unchanged unless requested. Never widen a missing source to all. Preserve shades unless explicitly flat or an exact uniform replacement is requested. For a relative change choose specific new hex colors for each affected source. When asked for another color without a target, choose a harmonious different hue. Reuse an existing accent for remaining shades when appropriate. A desired end state is not a prohibition.
+    Use {"reply":"short explanation in the user's language"} for questions, absent colors, instructions to leave things alone, and ambiguous requests. If a location or object cannot be identified from the palette, ask for a brush mark. Never claim an edit has happened.
+    Earlier edit on this canvas, only to interpret references: \(previous)
+    Current request: \(instruction)
+    """
+  }
+  private var lastColorEdit:(id:String,description:String)?
   func editorJob(_ detail:[String:String]) async -> [String:Any]? {
     guard let w=owner,w.verified,Local.editor(w.web.url) else{return nil}
     return try? await w.web.callAsyncJavaScript("""
@@ -319,16 +406,29 @@ struct FilChatLine: Identifiable {
       return (await fallback.result)||null;
       """,arguments:["detail":detail],in:nil,contentWorld:.page) as? [String:Any]
   }
-  func edit(_ id:String,chat:String?=nil) async {
-    guard !executing,!busy,pending==nil else{return}
+  func edit(_ id:String,chat:String?=nil,revision:String?=nil) async {
+    guard !executing,!busy,pending==nil else{
+      if chat==nil {
+        _=await editorJob(["op":"notice","id":id,"error":L("Beende zuerst die laufende Chat-Aktion.","Finish the current chat action first.")])
+      }
+      return
+    }
     executing=true;error="";localResult="";generated=nil
     defer{executing=false}
     if models.isEmpty || catalogs["codex"]==nil {await reloadModels()}
     let route=selectionRoute,client=provider,choice=choice,models=models
     var begin=["op":"begin","id":id]
+    if let revision {begin["revision"]=revision}
+    if chat != nil {begin["chat"]="yes"}
     if markedImage==id && chat != nil {begin["requireMark"]="yes"}
     let ctx=await editorJob(begin)
-    guard let token=ctx?["token"] as? String else{error=ctx?["error"] as? String ?? L("Editor nicht bereit.","Editor not ready.");return}
+    guard let token=ctx?["token"] as? String else{
+      error=ctx?["error"] as? String ?? L("Prüfe, ob das Bild noch geöffnet ist.","Check that the image is still open.")
+      if let chat,draft.isEmpty,selectionRoute==route {draft=chat}
+      if chat==nil {_=await editorJob(["op":"notice","id":id,"error":error])}
+      return
+    }
+    guard selectionRoute==route else{_=await editorJob(["op":"finish","token":token,"error":L("Ansicht geändert.","View changed.")]);return}
     let instruction=chat ?? ctx?["request"] as? String ?? ""
     let job=ClientRequest()
     request=job
@@ -336,21 +436,25 @@ struct FilChatLine: Identifiable {
     do{
       guard !instruction.isEmpty,instruction.count<=12000 else{throw Issue("Check the edit description.")}
       if let palette=ctx?["palette"] as? String {
-        let restricted=try Self.sourceOrange(instruction,palette)
-        var allowed=palette
-        if let restricted {allowed=String(decoding:try JSONEncoder().encode(restricted),as:UTF8.self)}
-        let guidance=restricted==nil ? "" : "Restricted palette. Cover every index. Use distinct teal shades by default. "
-        let prompt=guidance+"Return only a JSON object mapping allowed path indices to replacement six-digit hex fill strings. No tools. Only change colors. If unspecified choose a fresh contrasting color yourself. Preserve distinct light and dark shades. If no target is specified and some areas already use a new hue, match that hue. Preserve neutral, cream and pale skin tones unless specifically requested. If a color family is specified, change every shade of that family and leave all other fills untouched. If unrelated to colors return {}. Allowed path colors: "+allowed+"\nEdit: "+instruction
-        var colors=try await Task.detached {try job.send(client,prompt,choice:choice,catalog:models)}.value
-        guard request===job,selectionRoute==route else{throw Issue("Edit cancelled.")}
-        if let restricted {
-          let replacements=try JSONDecoder().decode([String:String].self,from:Data(colors.utf8)).filter{restricted[$0.key] != nil}
-          guard replacements.count==restricted.count else{throw Issue(L("Unvollständige Farbänderung.","Incomplete recoloring."))}
-          colors=String(decoding:try JSONEncoder().encode(replacements),as:UTF8.self)
+        let previous=lastColorEdit?.id==id.split(separator:"|").last.map(String.init) ? lastColorEdit?.description ?? "" : ""
+        let prompt=Self.palettePrompt(palette,instruction,marked:ctx?["marked"] as? Bool==true,previous:previous)
+        let answer=try await Task.detached {try job.send(client,prompt,choice:choice,catalog:models)}.value
+        guard request===job,selectionRoute==route else{throw Issue(L("Bearbeitung abgebrochen.","Edit cancelled."))}
+        guard let plan=try? JSONSerialization.jsonObject(with:Data(answer.utf8)) as? [String:Any] else {
+          throw Issue(L("Nenne die Ausgangsfarbe und die Zielfarbe.","Specify the original and new colors."))
         }
-        let result=await editorJob(["op":"finish","token":token,"colors":colors])
-        guard result?["ok"] as? Bool==true else{throw Issue(result?["error"] as? String ?? "Edit target changed.")}
-        localResult=L("SVG-Farben geändert. Original im Verlauf.","SVG colors updated. Original in history.")
+        if let message=plan["reply"] as? String {
+          throw Issue(String(message.prefix(300)))
+        }
+        guard let edits=plan["edits"] as? [[String:Any]],!edits.isEmpty else {
+          throw Issue(L("Welche Farbe möchtest du ersetzen?","Which color would you like to replace?"))
+        }
+        let result=await editorJob(["op":"finish","token":token,"colors":answer])
+        guard result?["ok"] as? Bool==true,let count=result?["count"] as? Int,count>0,let saved=result?["id"] as? String else{
+          throw Issue(result?["error"] as? String ?? L("Bild oder Auswahl hat sich geändert. Prüfe die aktuelle Version.","Image or selection changed. Check the current version."))
+        }
+        lastColorEdit=(saved,String(instruction.prefix(450))+" "+String(answer.prefix(600)))
+        localResult=L("Geänderte Farbwerte: ","Colors updated: ")+String(count)+L(". Vorherige Version im Verlauf.",". Previous version in history.")
       }else{
         guard let data=ctx?["png"] as? String,data.count<26000000,let source=Data(base64Encoded:data) else{throw Issue("Image unavailable.")}
         let options=catalogs["codex"] ?? [],pick=choices["codex"] ?? ChatChoice()
@@ -364,11 +468,23 @@ struct FilChatLine: Identifiable {
         localResult=result["text"] as? String ?? "Saved"
       }
       markedImage=nil
-      if chat != nil {lines.append(FilChatLine(mine:false,text:localResult));if generated==nil {localResult=""}}
+      if chat != nil {lines.append(FilChatLine(mine:false,text:localResult))}
+      if generated==nil {localResult=""}
     }catch{
-      self.error=error.localizedDescription
-      _=await editorJob(["op":"finish","token":token,"error":self.error])
+      let message=error.localizedDescription
+      if request===job && selectionRoute==route {
+        self.error=message
+        if let chat,draft.isEmpty {draft=chat}
+      }
+      _=await editorJob(["op":"finish","token":token,"error":message])
     }
+  }
+  private func proposeEdit(_ id:String,text:String,revision:String?) async {
+    guard agent else{return}
+    if automatic {await edit(id,chat:text,revision:revision);return}
+    var args=["instruction":text,"range":targetScope,"target":targetLabel]
+    args["revision"]=revision
+    pending=FilProposal(name:"edit_current_image",args:args,scope:id)
   }
   func send() {
     let text=draft.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -379,9 +495,11 @@ struct FilChatLine: Identifiable {
     let body=text+attached
     let client=provider
     let previous=lines.lazy.filter{!$0.isNote}.suffix(8).map { ($0.mine ? "User: " : "Assistant: ") + $0.text }.joined(separator:"\n")
-    let prompt="Do not run shell commands or access local files. Answer in the user's language. Return only the replacement if asked to rewrite a selected text.\n"+String(previous.suffix(12000))+"\nUser: "+body
+    let guide=agent ? "" : "In Fil's subscription sidebar, Chat only answers questions. The Access control at the top offers Ask first for reviewed actions and Automatic for supported actions. For image edits select one image, choose Mark an area, brush the shape and describe the edit. Clear marks for the whole graphic. No tool calls or app access in this mode.\n"
+    let prompt=guide+"Do not run shell commands or access local files. Answer in the user's language using plain text. Return only the replacement if asked to rewrite a selected text.\n"+String(previous.suffix(12000))+"\nUser: "+body
     let selectedChoice=choice, options=models, useTools=agent
     let route=selectionRoute
+    proposedText=nil
     pending=nil;localResult=""
     let source=lastSelection, target=markedImage
     replacementLine=nil
@@ -395,34 +513,27 @@ struct FilChatLine: Identifiable {
     lines.append(FilChatLine(mine:true,text:body))
     Task { [weak self] in
       guard let self else{return}
-      if useTools,target != nil || Self.requestsColorEdit(text) {
-        let active=await self.editorJob(["op":"peek"])
-        guard self.request===task else{return}
-        if let target,active?["id"] as? String != target || active?["marked"] as? Bool != true {
-          self.stop()
-          self.error=L("Markiere zuerst eine Stelle im geöffneten Bild.","Mark an area on the open image first.")
-          return
-        }
-        guard let id=active?["id"] as? String else {
-          guard self.request===task else{return}
-          self.stop()
-          self.error=L("Öffne das gewünschte Bild im Abo-Bildeditor.","Open the target image in the subscription editor.")
-          return
-        }
-        guard self.request===task else{return}
-        self.busy=false;self.request=nil;self.sendingText=""
-        if self.automatic {
-          await self.edit(id,chat:text)
-        } else {
-          self.pending=FilProposal(name:"edit_current_image",args:["instruction":text],scope:id)
-        }
+      let scoped=useTools && (target != nil || self.hasMarks)
+      let active=useTools ? await self.editorJob(["op":"peek"]) : nil
+      guard self.request===task else{return}
+      if scoped && (active?["id"] as? String != (target ?? self.openImage) || active?["marked"] as? Bool != true) {
+        self.stop()
+        self.error=L("Markiere zuerst eine Stelle im geöffneten Bild.","Mark an area on the open image first.")
         return
       }
       var instructions = useTools ? await self.instructions() : ""
-      var svgID:String?
-      if useTools,!instructions.isEmpty,let image=await self.editorJob(["op":"peek"]),image["svg"] as? Bool==true,let id=image["id"] as? String {
-        svgID=id
-        instructions+="\nAn SVG is active. For a request to change its colors or shades, including follow-ups, return {\"tool\":\"edit_current_image\",\"arguments\":{}}. Never use get_canvas or image creation for recoloring. Do not edit for questions or prohibited changes."
+      var imageID:String?,revision:String?
+      if useTools,!instructions.isEmpty,let image=active,let id=image["id"] as? String {
+        imageID=id
+        revision=image["revision"] as? String
+        instructions+="""
+
+        For instructions or help, answer directly in the user’s language using this guide. Do not call any tool for a how-to question. In the subscription sidebar, select a single image, choose Mark an area or use + and Add selection. In the image editor choose Edit, then click or brush over a shape, adjust brush size with the slider, and describe the edit. Clear the marks to edit the whole image. For SVGs click a swatch to insert an exact source color. After a successful color edit in the image editor, Undo color change restores the previous colors. In the subscription chat, Access offers Chat only for answers, Ask first for reviewed actions and Automatic for supported edits. Deleting and paid API requests require explicit approval. Use plain text for instructions.
+        The current file is an existing \(image["svg"] as? Bool==true ? "SVG" : "bitmap"). For color changes to it, including short follow-ups, requests in any language, preserving shades, and requests phrased as questions, use {"tool":"edit_current_image","arguments":{}}. This tool reads the actual colors and applies the user's request. Never request get_canvas or create new artwork for such edits. Never edit in response to information-only questions or requests to leave the design unchanged. Only create a new logo or image if explicitly asked for new artwork.
+        """
+        if scoped {
+          instructions+="\nThe user marked an image area. For edits to that area, even a single color name, use edit_current_image. Do not use any other tool. For information or instructions, answer in text only."
+        }
       }
       guard self.request === task else{return}
       if useTools && instructions.isEmpty {
@@ -441,31 +552,32 @@ struct FilChatLine: Identifiable {
       self.busy=false
       switch result {
       case .success(let answer):
-        if useTools,!instructions.isEmpty,route==self.selectionRoute,let proposal=FilProposal.parse(answer,scope:origin,names:self.available.union(svgID == nil ? [] : ["edit_current_image"])) {
-          if proposal.name=="edit_current_image",let id=svgID {
-            if self.automatic {await self.edit(id,chat:text)}
-            else {self.pending=FilProposal(name:proposal.name,args:["instruction":text],scope:id)}
+        if useTools,!instructions.isEmpty,route==self.selectionRoute,let proposal=FilProposal.parse(answer,scope:origin,names:self.available.union(imageID == nil ? [] : ["edit_current_image"])) {
+          if proposal.name=="edit_current_image",let id=imageID {
+            await self.proposeEdit(id,text:text,revision:revision)
+            return
+          }
+          if scoped {
+            self.error=L("Entferne die Markierung, um eine andere Aktion auszuführen.","Clear the marks to perform a different action.")
+            self.draft=text
             return
           }
           if self.automatic && proposal.canRunAutomatically {
             self.pending=proposal
             await self.run(proposal)
             if self.error.isEmpty,self.selectionRoute==route {
-              if proposal.name=="get_canvas" {
-                self.lines.append(FilChatLine(mine:false,text:L("Arbeitsfläche gelesen. Es wurde nichts geändert.","Canvas inspected. No changes were made.")))
-                return
-              }
+              if proposal.name=="get_canvas" {return}
               self.lines.append(FilChatLine(mine:false,text:self.localResult.isEmpty ? L("Ausgeführt","Completed")+" · "+proposal.name : String(self.localResult.prefix(240))))
             }
             return
           }
+          self.proposedText=text
           self.pending=proposal
-          self.lines.append(FilChatLine(mine:false,text:L("Bitte prüfe die Aktion.","Review this action.")+" "+proposal.name))
           return
         }
         let reply = FilChatLine(mine:false,text:answer,layer:source)
         self.lines.append(reply)
-        if let source, source["kind"] == "text", source == self.lastSelection {
+        if useTools,let source, source["kind"] == "text", source == self.lastSelection {
           self.appliedTo = source
           self.replacementLine = reply.id
         }
@@ -478,36 +590,106 @@ struct FilChatLine: Identifiable {
   }
 }
 
-struct FilProposal:Identifiable {
-  let id=UUID()
-  let name:String
-  let args:[String:Any]
-  let scope:String
-  var canRunAutomatically:Bool {
-    if name=="get_canvas" {
-      let fields=scope.components(separatedBy:"|")
-      guard fields.count>=3,fields[1]=="canvas",let id=args["canvas_id"] as? String,
-            UUID(uuidString:id) != nil,fields[2]==id else{return false}
-      return true
+// The same three choices appear in the sidebar and in Settings. Changing
+// access never accepts an outstanding proposal or starts a request.
+struct AccessChoices: View {
+  @ObservedObject var model: FilConversation
+  var finish: () -> Void = {}
+  var body: some View {
+    VStack(alignment:.leading,spacing:8) {
+      ForEach(FilAccess.allCases,id:\.self) { option in
+        let current = model.access == option
+        Button {
+          model.selectAccess(option)
+          finish()
+        } label: {
+          HStack(alignment:.top,spacing:11) {
+            Image(systemName: option.icon).font(.system(size:14,weight:.medium))
+              .foregroundStyle(current ? option.tint : Color.secondary)
+              .frame(width:26,height:26)
+              .background(option.tint.opacity(current ? 0.14 : 0.07),in:RoundedRectangle(cornerRadius:7))
+            VStack(alignment:.leading,spacing:4) {
+              Text(option.title).font(.body.weight(.semibold))
+              Text(option.detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            }
+            Spacer(minLength:0)
+            Image(systemName:current ? "checkmark.circle.fill" : "circle")
+              .foregroundStyle(current ? option.tint : Color.secondary)
+              .font(.system(size:15))
+          }.multilineTextAlignment(.leading).padding(11).frame(maxWidth:.infinity,alignment:.leading)
+            .background(current ? option.tint.opacity(0.08): Color.primary.opacity(0.04),in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(current ? option.tint.opacity(0.65) : Color.primary.opacity(0.05)))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+          .accessibilityLabel(option.title).accessibilityHint(option.detail)
+          .accessibilityAddTraits(current ? .isSelected : [])
+          .accessibilityIdentifier("access."+option.rawValue)
+          .disabled(!model.canChangeAccess)
+      }
+      Label {
+        Text(L("Löschen und kostenpflichtige API-Aufträge erfordern immer deine Freigabe.","Deletion and paid API requests always need approval."))
+      } icon: { Image(systemName:"lock") }.font(.callout).fixedSize(horizontal:false,vertical:true).padding(.top,5)
+      Text(L("Gilt für den Chat in diesem und in neuen Fenstern. Der Bildeditor hat eine eigene Abrechnung.","Applies to chat in this and new windows. Image editor billing is separate."))
+        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
     }
-    return autoDesign
   }
-  var autoDesign:Bool {
-    // Default to review for unknown tools, UI clicks, destructive operations, external services and paid generation.
-    ["list_canvases","codex_image","create_project","create_vector","create_canvas","add_prompt","add_document","add_section","add_canvas_page","add_drawing","draw","connect","arrange","add_file","mesh_gradient","add_page","save_design"].contains(name)
+}
+
+private struct ChatAccessBar: View {
+  @ObservedObject var model: FilConversation
+  var body: some View {
+    Button {if model.canChangeAccess {model.showAccess.toggle()}} label:{
+      VStack(alignment:.leading,spacing:6) {
+        HStack(spacing:6) {
+          Image(systemName:"checkmark.shield").foregroundStyle(.secondary)
+          Text(L("Zugriff","Access level")).font(.callout.weight(.medium))
+          Spacer()
+          HStack(spacing:5) {
+            Image(systemName:model.access.icon).foregroundStyle(model.access.tint)
+            Text(model.access.title).font(.callout.weight(.semibold))
+            Image(systemName:model.showAccess ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+          }.padding(.horizontal,9).padding(.vertical,5)
+            .background(model.access.tint.opacity(0.12),in:Capsule())
+        }
+        if !model.showAccess {
+          Text(model.access.summary).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+        }
+      }.contentShape(Rectangle()).multilineTextAlignment(.leading)
+    }.buttonStyle(.plain).accessibilityValue(model.access.title)
+      .accessibilityIdentifier("chat.access")
+      .help(model.canChangeAccess ? L("Zugriffsrechte anzeigen oder ändern","View or change access") : L("Schließe zuerst die laufende Aktion ab.","Finish the current action first."))
+      .allowsHitTesting(model.canChangeAccess)
   }
-  var preview:String {
-    guard let data=try? JSONSerialization.data(withJSONObject:args,options:[.prettyPrinted,.sortedKeys]) else{return ""}
-    return String(decoding:data,as:UTF8.self)
-  }
-  static func parse(_ reply:String,scope:String,names:Set<String>)->FilProposal? {
-    guard !scope.isEmpty,let obj=try? JSONSerialization.jsonObject(with:Data(reply.utf8)) as? [String:Any],
-      let name=obj["tool"] as? String,names.contains(name),let args=obj["arguments"] as? [String:Any] else{return nil}
-    return FilProposal(name:name,args:args,scope:scope)
+}
+
+private struct ChatTarget: View {
+  @ObservedObject var model: FilConversation
+  var body: some View {
+    HStack(spacing:6) {
+      Image(systemName:!model.agent ? "text.bubble" : (model.openImage.isEmpty ? "square.stack.3d.up" : "photo"))
+      Text(verbatim:model.targetLabel).lineLimit(1).truncationMode(.middle).fontWeight(.medium)
+      Spacer(minLength:0)
+      if !model.targetScope.isEmpty {
+        Text(model.targetScope).lineLimit(1).fixedSize()
+          .padding(.horizontal,7).padding(.vertical,3)
+          .background(model.hasMarks ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.065),in:Capsule())
+      }
+    }.font(.callout).foregroundStyle(.secondary).accessibilityElement(children:.combine)
+      .help(model.targetLabel+" · "+(model.agent ? L("Bei SVGs erhält das Modell die Farben, bei Fotos eine Bildkopie.","For SVGs the model receives colors. For photos it receives a copy.") : model.access.detail))
   }
 }
 
 struct ChatControls:View {
+  private func effortTitle(_ value: String)->String {
+    switch value {
+    case "minimal":return L("Minimal","Minimal")
+    case "low":return L("Niedrig","Low")
+    case "medium":return L("Mittel","Medium")
+    case "high":return L("Hoch","High")
+    case "xhigh":return L("Sehr hoch","Extra high")
+    default:return value.capitalized
+    }
+  }
   @ObservedObject var model:FilConversation
   var body:some View {
     Menu {
@@ -530,12 +712,12 @@ struct ChatControls:View {
     }.help(L("Anbieter und Modell","Provider and model"))
     if let current=model.current,!current.efforts.isEmpty {
       Menu{
-        if current.variants.isEmpty {Button("Auto"){model.choices[model.provider.id]?.effort=""}}
+        if current.variants.isEmpty {Button(L("Standard","Default")){model.choices[model.provider.id]?.effort=""}}
         ForEach(current.efforts,id:\.self){ e in
-          Button(e.capitalized){model.choices[model.provider.id]?.effort=e}
+          Button(effortTitle(e)){model.choices[model.provider.id]?.effort=e}
         }
-      } label:{Text(model.choice.effort.isEmpty ? "Auto" : model.choice.effort.capitalized)}
-      .help(L("Denkstufe","Reasoning effort")).fixedSize()
+      } label:{Text(model.choice.effort.isEmpty ? L("Standard","Default") : effortTitle(model.choice.effort))}
+      .help(L("Denkstufe","Reasoning effort")).accessibilityLabel(L("Denkstufe","Reasoning effort")).fixedSize()
     }
   }
 }
@@ -546,24 +728,117 @@ struct ChatPreferences:View {
   var body:some View {
     VStack(alignment:.leading,spacing:16){
       Text(L("Chat-Einstellungen","Chat settings")).font(.title2.bold())
-      Toggle(L("Designaktionen automatisch ausführen","Run design actions automatically"),isOn:$model.automatic)
-      Text(L("Neue Projekte, Vektoren und unterstützte Designaktionen laufen direkt. Löschen und kostenpflichtige Dienste erfordern eine Freigabe.","Create projects, vectors and supported designs directly. Deletion and paid services require approval.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-      Text(L("Standard für neue Fenster","Default for new windows")).foregroundStyle(.secondary)
+      Text(L("Zugriff","Access level")).font(.headline)
+      AccessChoices(model:model)
+      Divider()
+      Text(L("Modell für diesen Chat","Model for this chat")).foregroundStyle(.secondary)
       Picker(L("Anbieter","Provider"),selection:Binding(get:{model.provider},set:{model.context(model.owner?.web.url,change:$0)})){
         ForEach(PersonalClient.allCases){Text($0.name).tag($0)}
       }
-      HStack{Text(L("Modell und Denkstufe","Model and effort"));ChatControls(model:model)}
+      HStack{Text(L("Modell und Denkstufe","Model and effort"));ChatControls(model:model).menuStyle(.borderlessButton)}
       if model.loadingModels { ProgressView().controlSize(.small) }
       if model.models.isEmpty && !model.loadingModels {
         Text(L("Keine Modellliste. Prüfe die Anmeldung unter ⌘3.","No models listed. Check sign-in under ⌘3.")).foregroundStyle(.secondary)
       }
-      Text(L("Auto übernimmt den Standard des Clients. Die Auswahl gilt sofort für diesen Chat. Speichern übernimmt sie für neue Fenster.","Auto uses the client default. Changes apply to this chat immediately. Save to use them in new windows.")).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+      Text(L("Die Denkstufe „Standard“ wählt der Anbieter. Deine Auswahl gilt sofort. Speichere sie für neue Fenster.","Default uses the provider’s reasoning settings. Changes apply now. Save to use them in new windows.")).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
       HStack{
         Button(L("Schließen","Close")){dismiss()}.keyboardShortcut(.cancelAction)
         Spacer()
         Button(L("Als Standard sichern","Save defaults")){model.saveDefaults();dismiss()}.keyboardShortcut(.defaultAction)
       }
-    }.padding(24).frame(width:460)
+    }.padding(20).frame(width:470).background(Color(nsColor:.windowBackgroundColor))
+  }
+}
+
+// Local swatches only insert text. A color choice never sends a message.
+struct ChatPalette:View {
+  @ObservedObject var model:FilConversation
+  let focus:()->Void
+  var body:some View {
+    if model.agent && model.isVector && !model.hasMarks && model.markedImage==nil && !model.swatches.isEmpty {
+      VStack(alignment:.leading,spacing:4) {
+        Text(L("Farben dieser Grafik","Colors in this graphic")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+        ScrollView(.horizontal,showsIndicators:false) {
+          HStack(spacing:6) {
+            ForEach(model.swatches,id:\.self) { hex in
+              if let number=Int(hex.dropFirst(),radix:16) {
+                Button {
+                  model.insertColor(hex)
+                  focus()
+                } label: {
+                  Circle().fill(Color(.sRGB,red:Double(number>>16)/255,green:Double((number>>8)&255)/255,blue:Double(number&255)/255))
+                    .overlay(Circle().stroke(Color.primary.opacity(0.25),lineWidth:1)).frame(width:26,height:26)
+                    .padding(2).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                  .help(L("Farbe einfügen ","Insert color ")+hex)
+                  .accessibilityLabel(L("Farbe einfügen ","Insert color ")+hex)
+              }
+            }
+          }.padding(3)
+        }
+      }
+    }
+  }
+}
+
+private struct ChatStart: View {
+  @ObservedObject var model:FilConversation
+  let focus:()->Void
+  var heading:String {
+    if !model.agent {return L("Was möchtest du wissen?","What would you like to know?")}
+    if model.hasMarks {return L("Was soll sich hier ändern?","What should change here?")}
+    if model.markedImage != nil {return L("Wo soll sich etwas ändern?","Where should the edit go?")}
+    if model.isVector {return L("Welche Farbe möchtest du ändern?","Which color would you like to change?")}
+    return L("Was möchtest du gestalten?","What would you like to make?")
+  }
+  var tip:String {
+    if !model.agent {return L("Stelle eine Frage oder hänge Text an. Für Änderungen wähle oben einen anderen Zugriff.","Ask a question or attach text. Change the access level above to make edits.")}
+    if model.hasMarks {return L("Beschreibe die Änderung. Entferne die Markierung, um das ganze Bild zu bearbeiten.","Describe the change. Clear the marks to edit the whole image.")}
+    if model.markedImage != nil {return L("Klicke ins Bild oder ziehe den Pinsel über die gewünschten Stellen. Entferne die Auswahl, um das ganze Bild zu bearbeiten.","Click the image or brush over the areas you want to edit. Clear the selection to edit the entire image.")}
+    if model.isVector && !model.swatches.isEmpty {
+      return L("Klicke eine Farbe an und nenne die neue. Oder markiere direkt im Bild, was sich ändern soll.","Pick a color and name its replacement, or mark the shapes to change in the image.")
+    }
+    if model.isVector {return L("Nenne die bisherige und die neue Farbe. Einzelne Formen kannst du im Bild markieren.","Name the current and new colors. To edit individual shapes, mark them on the image.")}
+    if !model.openImage.isEmpty {return L("Beschreibe die Änderung. Codex erstellt eine Kopie des Bildes mit deinem Abo.","Describe the change. Codex edits a copy of the image with your subscription.")}
+    return L("Beschreibe dein Ziel. Für gezielte Änderungen öffne ein Bild und markiere eine Stelle.","Describe what you want to make. For a precise edit, open an image and mark an area.")
+  }
+  func example(_ icon:String,_ label:String,_ action:@escaping ()->Void)->some View {
+    Button(action:action){
+      HStack(spacing:10){
+          Image(systemName:icon).foregroundStyle(Color.accentColor).frame(width:21)
+          Text(label).fontWeight(.medium).multilineTextAlignment(.leading)
+          Spacer()
+          Image(systemName:icon=="paintbrush" ? "chevron.right" : "arrow.up.left").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(10).background(Color.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:10))
+    }.buttonStyle(.plain)
+  }
+  var body:some View {
+    Text(heading).font(.system(size:19,weight:.semibold,design:.rounded)).fixedSize(horizontal:false,vertical:true).accessibilityAddTraits(.isHeader)
+    Text(tip).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+    ChatPalette(model:model,focus:focus)
+    if model.draft.isEmpty && model.pending==nil && model.agent {
+      if model.openImage.isEmpty && !model.isVector {
+        example("folder.badge.plus",L("Projekt anlegen","Start a project")){model.draft=L("Erstelle ein neues Projekt namens ","Create a project called ");focus()}
+        example("scribble.variable",L("Vektorgrafik entwerfen","Design a vector graphic")){model.draft=L("Erstelle eine Vektorgrafik von ","Create a vector graphic of ");focus()}
+        example("photo",L("Bild erstellen","Generate image")){model.draft=L("Erstelle mit Codex ein Bild von ","Generate an image with Codex of ");focus()}
+        if model.scope.contains("|canvas|") {
+          example("square.stack.3d.up",L("Arbeitsfläche prüfen","Inspect canvas")){model.draft=L("Was ist auf dieser Arbeitsfläche?","What’s on this canvas?");focus()}
+        }
+      } else {
+        if model.isVector && (model.markedImage==nil || model.hasMarks) {
+          example("paintpalette",L("Farbtöne ändern","Change shades")){
+            model.draft=model.hasMarks ? L("Färbe die markierten Formen in ","Recolor the marked shapes in ") : L("Behalte die Abstufungen bei und ersetze ","Keep the shading and replace ");focus()
+          }
+        }
+        if !model.hasMarks && model.markedImage==nil {
+          example("paintbrush",L("Bereich markieren","Mark an area")){Task{await model.chooseSelection()}}
+        }
+        if model.openImage.isEmpty && model.scope.contains("|canvas|") {
+          example("square.stack.3d.up",L("Arbeitsfläche prüfen","Inspect canvas")){model.draft=L("Was ist auf dieser Arbeitsfläche?","What’s on this canvas?");focus()}
+        }
+      }
+    }
   }
 }
 
@@ -574,34 +849,31 @@ struct ChatSidebar: View {
     VStack(alignment:.leading,spacing:12) {
       HStack {
         Image(systemName:"bubble.left.and.bubble.right")
-        Text(L("Abo-Chat","Subscription chat")).font(.headline)
+        Text(L("Abo-Chat","Subscription chat")).font(.headline).accessibilityAddTraits(.isHeader)
         Spacer()
-        Button { model.showSettings=true } label:{Image(systemName:"slider.horizontal.3")}
-          .accessibilityLabel(L("Chat-Einstellungen","Chat settings")).disabled(model.busy || model.executing)
+        Button { model.showAccess=false;model.showSettings=true } label:{Image(systemName:"slider.horizontal.3")}
+          .accessibilityLabel(L("Chat-Einstellungen","Chat settings")).help(L("Chat-Einstellungen","Chat settings")).disabled(!model.canChangeAccess)
         Button { model.clear() } label:{Image(systemName:"square.and.pencil")}
           .accessibilityLabel(L("Neuer Chat","New chat")).help(L("Neuer Chat","New chat")).disabled(model.busy || model.executing)
         Button { model.owner?.toggleChat() } label:{Image(systemName:"sidebar.right")}
           .accessibilityLabel(L("Chat ausblenden","Hide chat")).help(L("Chat ausblenden","Hide chat"))
       }.buttonStyle(.borderless)
+      ChatAccessBar(model:model)
       Divider()
+      if model.showAccess {
+        ScrollView {
+          VStack(alignment:.leading,spacing:12) {
+            Text(L("Was darf der Chat?","What can chat do?")).font(.title3.weight(.semibold))
+            AccessChoices(model:model){model.showAccess=false;active=true}
+            Button(L("Zurück zum Chat","Back to chat")) {model.showAccess=false;active=true}
+              .buttonStyle(.link).keyboardShortcut(.cancelAction)
+          }.padding(.bottom,5)
+        }
+      } else {
       ScrollViewReader { reader in
         ScrollView {
           LazyVStack(alignment:.leading,spacing:14) {
-            if model.lines.isEmpty {
-              Text(L("Was möchtest du ändern?","What would you like to change?")).font(.title3.bold())
-              Text(L("Im Fil-Modus kannst du nach der Arbeitsfläche fragen oder ein Projekt anlegen. Nur Angaben zur Ansicht werden automatisch geteilt. Auto führt unterstützte Designaktionen direkt aus.", "In Fil mode, ask about your canvas or start a project. Only view metadata is shared automatically. Auto runs supported design actions directly.")).foregroundStyle(.secondary)
-            }
-            if model.lines.isEmpty && model.agent && model.draft.isEmpty {
-              ForEach([( "square.stack.3d.up",L("Arbeitsfläche prüfen","Inspect canvas")),("folder.badge.plus",L("Projekt anlegen","Start a project")),("photo",L("Bild erstellen","Generate image"))],id:\.0) { item in
-                Button{
-                  let examples=["square.stack.3d.up":L("Was ist auf dieser Arbeitsfläche?","What’s on this canvas?"),"folder.badge.plus":L("Erstelle ein neues Projekt namens ","Create a project called "),"photo":L("Erstelle mit Codex ein Bild von ","Generate an image with Codex of ")]
-                  model.draft=examples[item.0] ?? "";active=true
-                } label:{
-                  HStack{Image(systemName:item.0).frame(width:18);Text(item.1);Spacer();Image(systemName:"arrow.up.left").font(.caption)}
-                    .padding(10).background(Color.primary.opacity(0.05),in:RoundedRectangle(cornerRadius:10))
-                }.buttonStyle(.plain).disabled(!model.draft.isEmpty)
-              }
-            }
+            if model.lines.isEmpty && model.pending==nil {ChatStart(model:model){active=true}}
             ForEach(model.lines){ line in
               VStack(alignment:.leading,spacing:5){
                 Text(line.isNote ? (line.resolved ? L("Erledigt","Resolved"):L("Lokale Notiz","Local note")) : (line.mine ? L("Du","You") : model.provider.name)).font(.caption.bold()).foregroundStyle(.secondary)
@@ -619,7 +891,7 @@ struct ChatSidebar: View {
                       Button(L("Im Chat fragen","Ask in chat")){Task{await model.discuss(line)}}.disabled(model.busy || !model.draft.isEmpty)
                     }
                     Button(L("Kopieren","Copy")) { NSPasteboard.general.clearContents();NSPasteboard.general.setString(line.text,forType:.string) }
-                    if line.id == model.replacementLine && line.text.count <= 4096 && !line.text.contains("\n") {
+                    if model.agent && line.id == model.replacementLine && line.text.count <= 4096 && !line.text.contains("\n") {
                       Button(L("Text übernehmen","Apply text")){Task{await model.apply(line.text)}}.disabled(model.busy)
                     }
                   }.font(.caption).buttonStyle(.borderless)
@@ -627,16 +899,17 @@ struct ChatSidebar: View {
               }.padding(9).frame(maxWidth:.infinity,alignment:.leading)
                 .background(.white.opacity(line.mine ? 0.075 : 0),in:RoundedRectangle(cornerRadius:10)).id(line.id)
             }
-            if model.busy { ProgressView().controlSize(.small) }
+
           }
         }.onChange(of:model.lines.count){_,_ in if let id=model.lines.last?.id {reader.scrollTo(id,anchor:.bottom)} }
       }
-      if !model.error.isEmpty { Text(model.error).font(.callout).foregroundStyle(.orange).textSelection(.enabled) }
-      if model.markedImage != nil {
+      }
+      if !model.error.isEmpty { Text(model.error).font(.callout).foregroundStyle(.orange).textSelection(.enabled).lineLimit(4).help(model.error) }
+      if model.agent && (model.markedImage != nil || model.hasMarks) {
         HStack {
-          Label(L("Im Bild markieren und Änderung beschreiben","Mark the image and describe your edit"),systemImage:"paintbrush").font(.callout)
+          Label(model.hasMarks ? L("Nur markierte Bereiche","Marked areas only") : L("Im Bild eine Stelle markieren","Mark an area on the image"),systemImage:"paintbrush").font(.callout)
           Spacer()
-          Button {model.forgetSelection()} label:{Image(systemName:"xmark.circle")}.buttonStyle(.borderless).accessibilityLabel(L("Auswahl entfernen","Remove selection"))
+          Button(L("Entfernen","Clear")){Task{await model.removeMarks()}}.buttonStyle(.link).disabled(model.busy || model.executing || model.pending != nil)
         }
       }
       if !model.selected.isEmpty {
@@ -660,17 +933,27 @@ struct ChatSidebar: View {
       }
       if let p=model.pending {
         VStack(alignment:.leading,spacing:6){
-          Label(p.name,systemImage:"wrench.and.screwdriver").font(.headline)
-          if !p.args.isEmpty {ScrollView {Text(verbatim:p.preview).font(.system(.caption,design:.monospaced)).textSelection(.enabled)}.frame(maxHeight:110)}
-          if p.name=="codex_image" {
+          Label(p.title,systemImage:"wrench.and.screwdriver").font(.headline)
+          if p.name=="edit_current_image" {
+            if let target=p.args["target"] as? String,let range=p.args["range"] as? String {
+              Text(verbatim:target+" · "+range).font(.caption.weight(.medium)).lineLimit(2)
+            }
+            Text(verbatim:p.preview).lineLimit(4)
+            Text(model.isVector ? L("Farben per Abo ändern. Die bisherige Version bleibt erhalten.","Use your subscription to change colors. The previous version is kept.") : L("Bild über dein Abo mit Codex bearbeiten. Das Original bleibt erhalten.","Edit a copy with your Codex subscription.")).font(.caption)
+          } else if !p.args.isEmpty {
+            DisclosureGroup(L("Details","Details")){ScrollView {Text(verbatim:p.preview).font(.system(.caption,design:.monospaced)).textSelection(.enabled)}.frame(maxHeight:110)}
+          }
+          if p.name=="get_canvas" {
+            Text(L("Zeigt die Inhalte hier an. Die Datei bleibt unverändert.","Lists the contents here. Your file stays unchanged.")).font(.caption)
+          } else if p.name=="codex_image" {
             Text(L("Bild über Codex erstellen und in Fil einfügen. Verbraucht Abo-Kontingent.","Generate with Codex and insert into Fil. Uses subscription allowance.")).font(.caption)
-          } else {
-          Text(L("Erst nach Freigabe. Änderungen und externe Generierungen können Daten verändern oder Kosten auslösen.","Review before running. Changes can affect data and external generation may cost money.")).font(.caption).foregroundStyle(.secondary)
+          } else if p.name != "edit_current_image" {
+            Text(p.eligibleForAuto ? L("Du erlaubst nur diese Aktion.","Approval applies to this action only.") : L("Einmalige Freigabe erforderlich. Prüfe die Details vor dem Ausführen.","One-time approval required. Check the details before running.")).font(.caption).foregroundStyle(.secondary)
           }
           HStack{
-            Button(L("Verwerfen","Dismiss")){model.pending=nil}
+            Button(L("Ablehnen","Decline")){model.decline(p);active=true}
             Spacer()
-            Button(p.name=="codex_image" ? L("Mit Codex erstellen","Generate with Codex") : (["generate","make_final","edit_image","relight_image","outpaint_image","angle_image","edit_image_text","split_gear","edit_model"].contains(p.name) ? L("API-Kosten zulassen","Allow API charges") : L("Ausführen","Run in Fil"))){Task{await model.run(p)}}.buttonStyle(.borderedProminent)
+            Button(p.name=="codex_image" ? L("Mit Codex erstellen","Generate with Codex") : (["generate","make_final","edit_image","relight_image","outpaint_image","angle_image","edit_image_text","split_gear","edit_model"].contains(p.name) ? L("API-Kosten zulassen","Allow API charges") : L("Einmal erlauben","Allow once"))){Task{await model.run(p)}}.buttonStyle(.borderedProminent)
           }
         }.padding(10).background(Color.accentColor.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
       }
@@ -686,11 +969,19 @@ struct ChatSidebar: View {
           Button(L("Schließen","Close")){model.localResult=""}
         }
       }
-      if model.executing {HStack{ProgressView().controlSize(.small);if model.canCancel {Button(L("Stopp","Stop")){model.stop()}}}}
+      if model.executing || model.busy {
+        HStack{ProgressView().controlSize(.small);Text(model.progress).font(.callout);Spacer();if model.executing && model.canCancel {Button(L("Stopp","Stop")){model.stop()}}}
+      }
       VStack(alignment:.leading,spacing:10){
         HStack{
           Menu {
-            Button(L("Auswahl hinzufügen","Add selection")){Task{await model.chooseSelection()}}
+            Button(!model.agent ? L("Text anhängen","Attach text") : model.openImage.isEmpty && !model.canvasSVG ? L("Auswahl hinzufügen","Add selection"):L("Bereich markieren","Mark an area")){Task{await model.chooseSelection()}}
+            if model.agent && model.isVector {
+              Button(L("Farbe ändern …","Change color…")){
+                model.draft=model.hasMarks ? L("Färbe die Markierung in ","Change the marked shapes to ") : L("Ersetze ","Replace ")
+                active=true
+              }.disabled(!model.draft.isEmpty)
+            }
             if model.agent {
               Button(L("Bild mit Codex erstellen","Generate with Codex")){Task{
                 let prompt=model.draft
@@ -710,32 +1001,21 @@ struct ChatSidebar: View {
             }
           } label:{Image(systemName:"plus.circle").font(.title3)}
           .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(L("Hinzufügen","Add"))
-          if model.agent {
-            Label(model.summary.isEmpty ? "Fil" : model.summary,systemImage:"square.stack.3d.up").lineLimit(1).font(.caption)
-              .help(L("Ansicht, Anzahl und aktive Canvas-ID werden gesendet. Inhalte nur nach Freigabe.","Shares view, counts and active canvas ID. Contents require review."))
-          }
-          Spacer()
-          if model.agent {
-            Toggle("Auto",isOn:$model.automatic).toggleStyle(.button).controlSize(.small)
-              .help(L("Designaktionen automatisch ausführen","Run design actions automatically"))
-          }
-          Picker("Mode",selection:$model.agent){
-            Text("Chat").tag(false);Text("Fil").tag(true)
-          }.labelsHidden().pickerStyle(.segmented).fixedSize()
-        }.foregroundStyle(.secondary).disabled(model.busy || model.executing)
-        TextField(L("Was soll Fil tun?","Ask Fil anything…"),text:$model.draft,axis:.vertical)
+          ChatTarget(model:model)
+        }.disabled(!model.canChangeAccess)
+        TextField(model.agent ? (model.hasMarks ? L("Was soll sich hier ändern?","Describe the change here…") : model.isVector ? L("Was möchtest du umfärben?","What would you like to recolor?") : L("Was soll Fil tun?","What should Fil do?")) : L("Frage stellen …","Ask a question…"),text:$model.draft,axis:.vertical)
           .lineLimit(2...7).focused($active).textFieldStyle(.plain)
-          .onSubmit {model.send()}.disabled(model.busy || model.executing)
+          .onSubmit {model.send()}.disabled(model.busy || model.executing || model.pending != nil)
         HStack(spacing:6){
-          ChatControls(model:model).menuStyle(.borderlessButton).disabled(model.busy || model.executing)
+          ChatControls(model:model).menuStyle(.borderlessButton).disabled(model.busy || model.executing || model.pending != nil)
           Spacer(minLength:0)
           Button { if model.busy {model.stop()} else {model.send()} } label:{
             Image(systemName:model.busy ? "stop.fill":"arrow.up").font(.system(size:14,weight:.bold)).foregroundStyle(Color(nsColor:.textBackgroundColor)).frame(width:28,height:28).background(Color.primary,in:Circle())
           }.buttonStyle(.plain).keyboardShortcut(.return,modifiers:.command)
-            .accessibilityLabel(model.busy ? L("Stopp","Stop"):L("Senden","Send"))
+            .accessibilityLabel(model.busy ? L("Stopp","Stop"):L("Senden","Send")).help(model.busy ? L("Stopp","Stop"):L("Senden ⌘↩","Send ⌘↩"))
             .disabled(model.pending != nil || model.executing || (!model.busy && model.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty))
         }
-      }.padding(12).background(Color(nsColor:.textBackgroundColor).opacity(0.55),in:RoundedRectangle(cornerRadius:16))
+      }.disabled(model.showAccess).padding(12).background(Color(nsColor:.textBackgroundColor).opacity(0.55),in:RoundedRectangle(cornerRadius:16))
         .overlay(RoundedRectangle(cornerRadius:16).stroke(active ? Color.accentColor.opacity(0.55) : Color.secondary.opacity(0.3)))
       HStack{
         Text(model.loadingModels ? L("Modelle laden …","Loading models…") : model.provider.name+" · "+L("Abo","Subscription")).lineLimit(1)
@@ -744,8 +1024,9 @@ struct ChatSidebar: View {
       }.font(.caption).foregroundStyle(.secondary)
     }.padding(14).background(Color(nsColor:.windowBackgroundColor))
       .onAppear { active=true }
-      .task(id:model.provider){await model.reloadModels();_=await model.readContext()}
-      .onChange(of:model.agent){_,_ in model.pending=nil;model.localResult="";Task{_=await model.readContext()}}
+      .task(id:model.provider){await model.reloadModels();_=await model.readContext();await model.refreshTarget()}
+      .onChange(of:model.openImage){_,id in if id.isEmpty {Task{await model.refreshTarget()}}}
+      .onChange(of:model.access){_,level in if level != .chat {Task{_=await model.readContext();await model.refreshTarget()}}}
       .sheet(isPresented:$model.showSettings){ChatPreferences(model:model)}
   }
 }
@@ -756,10 +1037,27 @@ struct ChatSidebar: View {
   func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage) {
     guard message.frameInfo.isMainFrame, let w=window, w.verified,
           message.webView === w.web, Local.editor(message.frameInfo.request.url), Local.editor(w.web.url),
-          let value=message.body as? [String:String],let action=value["action"],["show","settings","edit"].contains(action) else {return}
-    if action=="settings" {guard !w.chat.busy,!w.chat.executing else{return};w.showChat();w.chat.showSettings=true;return}
+          let value=message.body as? [String:String],let action=value["action"],["show","settings","edit","imageState","target"].contains(action) else {return}
+    if action=="target" {
+      guard w.chatView != nil,w.chat.agent else{return}
+      Task {await w.chat.refreshTarget()}
+      return
+    }
+    if action=="imageState",let id=value["id"],UUID(uuidString:id) != nil {
+      let m=w.chat
+      if value["kind"]=="closed" {
+        if m.openImage==id {m.openImage="";m.imageTitle="";m.imageKind="";m.hasMarks=false;m.swatches=[]}
+      } else {
+        if m.markedImage != nil && m.markedImage != id {m.forgetSelection()}
+        m.swatches=FilConversation.validColors((value["colors"] ?? "").components(separatedBy:","))
+        m.imageTitle=value["title"] ?? "";m.openImage=id;m.imageKind=value["kind"] ?? "";m.hasMarks=value["marked"]=="yes"
+      }
+      return
+    }
+    if action=="imageState"{return}
+    if action=="settings" {guard w.chat.canChangeAccess else{return};w.showChat();w.chat.showAccess=false;w.chat.showSettings=true;return}
     if action=="edit",let id=value["id"],UUID(uuidString:id) != nil {
-      Task {await w.chat.edit(id)}
+      Task {await w.chat.edit(id,revision:value["revision"])}
       return
     }
     w.showChat()

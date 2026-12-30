@@ -1920,9 +1920,12 @@ export default function ImageEditor({
       // Zoomed in, what's on screen stays where it is as the stage changes
       // around it (the box under the picture grows with a first mark).
       const was = fitWas.current;
+      // A new mark adds a prompt row. Keep the point under the pointer
+      // while the panel grows, including the first click at fit zoom.
+      const marking = was && zones.length > was.count && was.w > next[0];
       if (was)
         setView((v) =>
-          v.z === 1
+          v.z === 1 && !marking
             ? v
             : keepView(
                 {
@@ -1934,14 +1937,14 @@ export default function ImageEditor({
                 [r.width, r.height],
               ),
         );
-      fitWas.current = { w: next[0], mid };
+      fitWas.current = { w: next[0], mid, count: zones.length };
       setFitted(next);
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [nat]);
+  }, [nat, zones.length]);
   useEffect(() => {
     if (shown.current && nat)
       paint(shown.current, ops, scale, color(), {
@@ -2136,7 +2139,7 @@ export default function ImageEditor({
     setCursor(
       (c) => c && [pointer.current[0] - r.left, pointer.current[1] - r.top],
     );
-  }, [view]);
+  }, [view, fitted]);
 
   /** Before and after side by side, or not; a question open closes. Zoomed
       in, the line starts in the middle of what shows. */

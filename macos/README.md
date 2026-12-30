@@ -75,3 +75,9 @@ Regression check: use a disposable project, close the sidebar, edit a fill, then
 In Fil mode, Auto can list canvases and read the active canvas without a review card. Reading a different canvas still needs review. The sidebar removes signed token URLs from tool output before adding it to the transcript.
 
 For a canvas with one SVG file, try “Change all orange to another color” from the canvas itself. The subscription client receives fill colors and the instruction. Fil checks the workspace, canvas, node and asset again before saving and verifies the new asset ID on the node. Reopen the canvas, then repeat with another color to exercise version lookup. With multiple files, open the target in Edit. Turn Auto off to review edits individually.
+
+### Brush precision
+
+In Edit, the brush and eraser show a two-tone ring at the tool diameter with a center point. The system crosshair stays visible until the preview mounts. Use the size slider or the bracket keys for finer marks. Hold Space to pan a zoomed image.
+
+To check the first mark, fit a square image, hover off-center and click once. The image should stay anchored as the prompt row appears. Repeat at 100% and compare the mask center in screen coordinates to the pointer position. Test the smallest brush and confirm the preview disappears on pointer exit.

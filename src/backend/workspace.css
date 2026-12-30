@@ -2059,6 +2059,15 @@ body .menu.menu-over-dz {
   place-items: center;
 }
 /* Zoomed in: the picture larger than the stage, moved about behind its edges. */
+.lv-ed-stage.lv-zoomed {
+  overflow: hidden;
+}
+.lv-ed-stage.lv-zoomed > .lv-ed-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y)));
+}
 .lv-ed-stage.lv-pan .lv-ed-frame,
 .lv-ed-stage.lv-pan .lv-ed-compare {
   cursor: grab;
@@ -2457,8 +2466,30 @@ body .menu.menu-over-dz {
 .lv-fv-star.on .i {
   fill: currentColor;
 }
-.lv-ed-frame:is([data-tool='brush'], [data-tool='erase']) {
+/* Keep the system crosshair until the brush preview is mounted. */
+.lv-ed-frame:has(> .lv-ed-cursor) {
   cursor: none;
+}
+.lv-ed-cursor,
+.lv-ed-cursor::after {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #111,
+    inset 0 0 0 1px #fff;
+}
+.lv-ed-cursor::after {
+  content: '';
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  background: #fff;
+}
+.lv-ed-stage:is(.lv-pan, .lv-panning) .lv-ed-cursor {
+  display: none;
 }
 .lv-ed-frame > :is(img, canvas, svg) {
   position: absolute;

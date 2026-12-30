@@ -40,6 +40,10 @@ The shell selects German or English from macOS preferences. Check keyboard focus
 
 The default build has no release feed. To enable Sparkle set BUILD_NUMBER, UPDATE_FEED (HTTPS) and UPDATE_PUBLIC_KEY (the publisher's base64 EdDSA public key) before building. Use the same bundle identifier and a strictly increasing version. Sign each archive and appcast separately with the matching private key in a trusted release job. Verify the signature and test an upgrade on a separate library before publishing. No contributor key, private feed or account is shared. Never run pull request code with release secrets. This CI job checks the candidate and has read-only permissions. It cannot publish a release or install an update on someone's computer.
 
+## Checking startup
+
+Measure from launching the process until the library count and New canvas control are present. Check a running service separately from a stopped one. After an update, allow for the one-time library backup. Keep the same data and WebKit storage policy across runs. The app probes the service more frequently during its first second and still verifies the local issuer and bundled page. The editor keeps the initial loading screen through session setup while it loads the workspace code and local snapshot.
+
 ## Using the sidebar
 
 Open the sidebar with ⌘4. Use the model menu in the composer or Chat Settings (⌘⇧,) to choose a client, model and supported reasoning level. Available choices depend on the installed client and account. A client default can leave the reasoning level unspecified.
@@ -52,18 +56,21 @@ Choose **Access level** at the top of the sidebar or in Chat Settings. The choic
 | Ask first | Inspect an action and its target. The SVG preview shows the affected paint count and up to five source and target colors. Choose **Allow once** or **Decline**. Declining a color edit keeps the draft. |
 | Automatic | Run supported actions such as reading the active canvas, creating a project or editing SVG colors. Image generation through the signed-in Codex client can consume subscription allowance. |
 
-In **Automatic**, two independent controls let you grant permission once.
+**Subscription only** is the default in **AI Apps (⌘3) → Image editor and chat tools**. The chat model uses the signed-in client in either mode. In Subscription only the sidebar and supported image edits need no API key or spending limit. Paid tools are removed from the advertised catalog. Both the editor bridge and the bundled service reject a paid action in this mode, including a stale proposal with a previously valid account limit. Switching modes updates the other windows. Dedicated features elsewhere, such as video and 3D generation, may have their own provider costs.
 
-- **Delete items and pages** applies to the active canvas. Items go to Trash. A page removal needs the affected item count and can lose the page and its links. This switch is off by default. It does not authorize permanent erasure.
-- **Paid API** uses the existing account setting shared across chats and agents. Choose **Ask** to revoke it or select a maximum of $0.50, $1.00 or $2.50 per run. This sidebar performs one action per message. The lower of the per-run and task limits applies. The server still checks the quote. Missing or excessive limits, unsupported tools and raw UI operations require review. Switching to Automatic does not turn on paid requests. An existing account grant applies immediately. Ask first still reviews every action.
+**Delete without asking** in Automatic applies to the active canvas independently of billing. Items go to Trash. A page removal needs the affected item count and can lose the page and its links. The switch is off by default. It does not authorize permanent erasure.
 
-The access summary shows the effective limits. These controls are also available in Chat Settings. Opening Accounts keeps your canvas open in its own window. The bridge checks the active view and workspace. Switching levels cannot approve a pending action. The scope label above the input shows the current target. The **+** menu offers relevant actions and attachments. A selection does not elevate access.
+**Paid API** explicitly selects provider billing for the image editor and enables optional paid chat tools. Only then does Automatic show the account's existing paid-run setting. Leave it on **Ask** to review paid runs or choose a shared ceiling of $0.50, $1.00 or $2.50 per run. Restoring Paid API reuses the saved setting. The lower of the per-run and task limits applies. The sidebar performs one action per message. Unknown prices, separate provider lookups, excessive quotes and raw UI operations require review. The server checks the price. Ask first still reviews every action.
+
+Opening Accounts keeps your canvas open in its own window. The bridge checks the active view and workspace. Switching levels cannot approve a pending action. The scope label above the input shows the current target. The **+** menu offers relevant actions and attachments. A selection does not elevate access.
 
 In the two tool-enabled modes the client receives view metadata, counts, the active canvas ID when available and a list of supported actions. It receives no live screenshot. Tool results stay local until attached or included in the conversation. The control bridge can inspect labeled controls, activate buttons, select options and fill supported fields. It cannot operate other apps.
 
 For a regression check, change canvases before accepting a proposal and verify it cannot modify the new canvas. Repeat without switching, save, reopen and inspect the resulting item. The bundle smoke test checks authentication, workspace requirements and a create/read cycle using temporary data. It requires no personal provider login.
 
 ### Regression check for project creation with artwork
+
+In an offline test workspace, pick Subscription only and check that Automatic shows no dollar controls. Open a second window. Select Paid API, save a small limit and switch back. Verify both windows update, the paid tools disappear and neither a pending paid action nor a new one can start. Reload and verify the subscription choice persists.
 
 1. In a disposable workspace, choose Automatic and ask for a new project with an original vector logo. A folder by itself is a failure.
 2. Open the design, reload and verify that the project contains the SVG and its canvas. Check that the canvas references that asset. Download the SVG and inspect the paths. The PNG is a preview.
@@ -74,7 +81,7 @@ The model provides filled paths with six-digit hex colors in a 512 × 512 viewBo
 
 ### Subscription image editing
 
-Under AI Apps → Subscriptions on this Mac, choose Subscription or API for the image editor. The Mac editor defaults to Subscription. API mode keeps the provider price and key checks. An unavailable subscription never triggers a paid retry.
+Choose **AI Apps (⌘3) → Image editor and chat tools → Subscription only**. If the subscription is unavailable, Fil never retries through a paid API. Choosing **Paid API** restores the provider price and key checks in the editor.
 
 For SVGs, select a source swatch to insert its exact color in the draft. Supply a target color or choose a second swatch. Sending a color request edits the entire graphic unless you mark an area. A mark targets a complete shape fill or stroke. **Clear marks** returns to the entire graphic. Use **Select a shape** to choose a numbered fill by keyboard or click it with the selection tool. A contrasting outline shows the actual selection. Enter one instruction for the marked areas. Clear marks before changing versions.
 

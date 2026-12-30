@@ -28,22 +28,30 @@ struct FilChatLine: Identifiable {
   @Published var apiCap=100
   @Published var apiBudget=300
   @Published var apiReady=false
+  @Published private(set) var billing:String?
+  var paidTools:Bool { billing == "api" }
   @Published var savedDefaults=false
   var trash:Bool {UserDefaults.standard.bool(forKey:"chat.allowTrash")}
   var accessSummary:String {
     guard automatic else{return access.summary}
     let remove=trash ? L("Löschen an","Delete on") : L("Löschen mit Freigabe","Ask to delete")
+    let edits=L("Direkt bearbeiten","Edit directly")+" · "+remove
+    guard paidTools else {return edits}
     let api=apiReady && apiAuto ? L("API bis ","API up to ")+Self.price(min(apiCap,apiBudget)) : L("API mit Freigabe","Ask for API")
-    return L("Direkt bearbeiten","Edit directly")+" · "+remove+" · "+api
+    return edits+" · "+api
   }
   static func price(_ cents:Int)->String { String(format:"$%.2f",Double(cents)/100) }
   func readLimits(_ data:[String:Any]?) {
-    guard let pref=data?["approval"] as? [String:Any],let cap=pref["cap"] as? Int,let budget=pref["task"] as? Int else {apiReady=false;return}
+    let approval=data?["approval"] as? [String:Any]
+    billing=approval?["mode"] as? String
+    guard paidTools,let pref=approval,let cap=pref["cap"] as? Int,let budget=pref["task"] as? Int else {
+      apiReady=false;apiAuto=false;return
+    }
     apiAuto=pref["auto"] as? Bool==true
     apiCap=cap;apiBudget=budget;apiReady=true
   }
   func changeAPI(_ cap:Int) async {
-    guard automatic,canChangeAccess,apiReady,[0,50,100,250].contains(cap) else{return}
+    guard automatic,canChangeAccess,paidTools,apiReady,[0,50,100,250].contains(cap) else{return}
     savingAccess=true
     defer{savingAccess=false}
     let value=await bridge("apiPreference",options:["auto":cap>0,"cap":cap>0 ? cap:apiCap])
@@ -131,7 +139,7 @@ struct FilChatLine: Identifiable {
   }
   func readContext() async -> String {
     guard let data=await bridge("context"),let scope=data["scope"] as? String else {
-      summary="";lastScope="";canvasSVG=false;apiReady=false;return ""
+      summary="";lastScope="";canvasSVG=false;readLimits(nil);return ""
     }
     readLimits(data)
     lastScope=scope
@@ -169,6 +177,14 @@ struct FilChatLine: Identifiable {
     let info=await readContext()
     guard !info.isEmpty,let tools=await bridge("tools")?["tools"] as? [[String:Any]] else{return ""}
     toolCount=tools.count
+    let billingRule:String
+    if !paidTools {
+      billingRule="Subscription only. Paid API tools are off. Do not request an API key, budget or change in billing. Never use UI controls for paid operations."
+    } else if automatic && apiReady && apiAuto {
+      billingRule="For an explicit paid API request with no smaller user budget set max_cents to at most "+String(min(apiCap,apiBudget))+". Respect smaller user limits."
+    } else {
+      billingRule="Paid API runs require review."
+    }
     let specs=tools.compactMap { row -> String? in
       guard let name=row["name"] as? String,let fields=row["fields"] as? [String] else{return nil}
       let required=row["required"] as? [String] ?? []
@@ -180,7 +196,7 @@ struct FilChatLine: Identifiable {
     For a Fil request return the complete operation as a single raw JSON object {"tool":"name","arguments":{}}. No markdown.
     For new logo, icon or vector creation ALWAYS use create_vector, including when also asked for a project. Design actual original vector geometry now. Never return only a project for artwork. Format {"tool":"create_vector","arguments":{"name":"Artwork title","new_project":"New folder title","paths":[{"d":"M64 64 L448 64 L256 448 Z","fill":"#6545EC"}]}}. Replace the example with your own polished multi-path mark in a 512 by 512 viewBox. Use filled SVG paths starting with capital M, six digit hex fill, no strokes, markup, fonts or images. Omit new_project unless asked to create a project. This saves the artwork, creates its canvas and verifies both.
     For an empty project use create_project(name*), for a canvas use create_canvas. For questions about content request get_canvas or list_canvases. Never invent ids. Otherwise reply normally.
-    For image creation prefer codex_image(prompt*) using ChatGPT subscription, even if another chat client is selected. Never propose a paid generation unless explicitly requested. Never switch from subscription to paid API as a fallback. \(automatic && apiReady && apiAuto ? "For an explicit paid API request with no smaller user budget set max_cents to at most "+String(min(apiCap,apiBudget))+". Respect smaller user limits." : "Paid runs require review.") To interact with Fil UI inspect_controls() then use_control(id*,label*,action*,value) with an exact id and label from the inspection.
+    For image creation prefer codex_image(prompt*) using ChatGPT subscription, even if another chat client is selected. Never propose a paid generation unless explicitly requested. Never switch from subscription to paid API as a fallback. \(billingRule) To interact with Fil UI inspect_controls() then use_control(id*,label*,action*,value) with an exact id and label from the inspection.
     Available Fil tools (* required): create_vector(name*,paths*,new_project), create_project(name*), import_pen() opens the native file chooser, save_design(), open_library(), open_settings() \(specs.joined(separator:" "))
     """
   }
@@ -615,7 +631,7 @@ struct FilChatLine: Identifiable {
         revision=image["revision"] as? String
         instructions+="""
 
-        For instructions or help, answer directly in the user’s language using this guide. Do not call any tool for a how-to question. In the subscription sidebar, select a single image, choose Mark an area or use + and Add selection. In the image editor choose Edit, then click or brush over a shape, adjust brush size with the slider, and describe the edit. Clear the marks to edit the whole image. For SVGs click a swatch to insert an exact source color. After a successful color edit in the image editor, Undo color change restores the previous colors. In the subscription chat, Access offers Chat only for answers, Ask first for reviewed actions and Automatic for supported edits. Automatic lets the person opt into deletion on the active canvas and bounded API calls. Anything outside the chosen limits needs review. Use plain text for instructions.
+        For instructions or help, answer directly in the user’s language using this guide. Do not call any tool for a how-to question. In the subscription sidebar, select a single image, choose Mark an area or use + and Add selection. In the image editor choose Edit, then click or brush over a shape, adjust brush size with the slider, and describe the edit. Clear the marks to edit the whole image. For SVGs click a swatch to insert an exact source color. After a successful color edit in the image editor, Undo color change restores the previous colors. In the subscription chat, Access offers Chat only for answers, Ask first for reviewed actions and Automatic for supported edits. Automatic lets the person opt into deletion on the active canvas. Only when paid tools are enabled can an account limit apply. Chat itself always uses the subscription. Use plain text for instructions.
         The current file is an existing \(image["svg"] as? Bool==true ? "SVG" : "bitmap"). For color changes to it, including short follow-ups, requests in any language, preserving shades, and requests phrased as questions, use {"tool":"edit_current_image","arguments":{}}. This tool reads the actual colors and applies the user's request. Never request get_canvas or create new artwork for such edits. Never edit in response to information-only questions or requests to leave the design unchanged. Only create a new logo or image if explicitly asked for new artwork.
         """
         if scoped {
@@ -731,9 +747,15 @@ struct AccessChoices: View {
           .disabled(!model.canChangeAccess)
       }
       if model.automatic {AutomaticOptions(model:model)}
-      Text(L("Die Stufe gilt sofort für dieses und neue Fenster. Die Abrechnung im Bildeditor bleibt separat.","Access applies now to this and new windows. Image editor billing is separate."))
-        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-    }
+      Divider()
+      if let mode=model.billing {
+        Label(mode=="api" ? L("Chat per Abo · Bildeditor per API","Subscription chat · Paid image editor") : L("Chat und Bildbearbeitung per Abo","Chat and image edits use your subscription"), systemImage:mode=="api" ? "creditcard" : "checkmark.seal")
+          .font(.callout.weight(.medium)).fixedSize(horizontal:false,vertical:true)
+          .foregroundStyle(mode=="api" ? Color.primary : Color.teal)
+        Text(mode=="api" ? L("API-Werkzeuge werden separat berechnet. Ändern in „KI-Programme“ (⌘3).","API tools are billed separately. Change this in AI Apps (⌘3).") : L("Du brauchst keinen API-Schlüssel. Fil wechselt nicht automatisch zur API.","No API key needed. Fil won’t switch to paid tools."))
+          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+      }
+    }.task{_=await model.readContext()}
   }
 }
 
@@ -742,34 +764,32 @@ private struct AutomaticOptions:View {
   @AppStorage("chat.allowTrash") private var trash=false
   var body:some View {
     VStack(alignment:.leading,spacing:9) {
-      Text(L("Ohne Rückfrage","Without asking")).font(.headline)
-      Button {trash.toggle();model.objectWillChange.send()} label:{
-        HStack {
-          Image(systemName:trash ? "checkmark.square.fill":"square").foregroundStyle(trash ? Color.teal : Color.secondary)
-          Text(L("Objekte und Seiten löschen","Delete items and pages"))
+      Toggle(isOn:$trash) {
+        Text(L("Ohne Rückfrage löschen","Delete without asking")).font(.callout.weight(.medium))
+      }.toggleStyle(.switch).controlSize(.small)
+        .onChange(of:trash){_,_ in model.objectWillChange.send()}
+      Text(L("Nur auf der aktiven Arbeitsfläche. Objekte landen im Papierkorb. Seiten und Verknüpfungen können verloren gehen.","Active canvas only. Items go to Trash. Pages and their links can be lost.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+      if model.paidTools {
+        Divider()
+        Text(L("API-Aufträge automatisch erlauben","Auto-approve paid API tools")).font(.callout.bold())
+        Text(L("Optionales Limit pro Auftrag für alle Chats im Konto. Höhere oder unklare Kosten erfordern eine Freigabe.","Optional limit per run across account chats. Higher or unknown costs need review.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+        HStack(spacing:4) {
+          ForEach([0,50,100,250],id:\.self) {cap in
+            let current=model.apiReady && (model.apiAuto ? model.apiCap:0)==cap
+            Button {Task{await model.changeAPI(cap)}} label:{
+              Text(cap==0 ? L("Fragen","Ask") : FilConversation.price(cap)).font(.callout.weight(current ? .semibold:.regular))
+                .frame(maxWidth:.infinity).padding(.vertical,6)
+                .background(current ? Color.teal.opacity(0.20):Color.primary.opacity(0.04),in:RoundedRectangle(cornerRadius:7))
+                .overlay(RoundedRectangle(cornerRadius:7).stroke(current ? Color.teal:Color.clear))
+            }.buttonStyle(.plain).accessibilityAddTraits(current ? .isSelected:[]).disabled(!model.apiReady)
+          }
         }
-      }.buttonStyle(.plain).accessibilityValue(trash ? L("Ein","On"):L("Aus","Off"))
-      Text(L("Nur aktive Arbeitsfläche. Objekte landen im Papierkorb. Seiten und ihre Verknüpfungen können verloren gehen.","Active canvas only. Items go to Trash. Pages and their links can be lost.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-      Divider()
-      Text(L("Kostenpflichtige API · pro Auftrag","Paid API · per run")).font(.callout.bold())
-      Text(L("Gilt für alle Chats im Konto. Bei höheren oder unbekannten Kosten fragt Fil nach.","Account setting for all chats. Higher or unknown costs need review.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-      HStack(spacing:4) {
-        ForEach([0,50,100,250],id:\.self) {cap in
-          let current=model.apiReady && (model.apiAuto ? model.apiCap:0)==cap
-          Button {Task{await model.changeAPI(cap)}} label:{
-            Text(cap==0 ? L("Fragen","Ask") : FilConversation.price(cap)).font(.callout.weight(current ? .semibold:.regular))
-              .frame(maxWidth:.infinity).padding(.vertical,6)
-              .background(current ? Color.teal.opacity(0.20):Color.primary.opacity(0.04),in:RoundedRectangle(cornerRadius:7))
-              .overlay(RoundedRectangle(cornerRadius:7).stroke(current ? Color.teal:Color.clear))
-          }.buttonStyle(.plain).accessibilityAddTraits(current ? .isSelected:[]).disabled(!model.apiReady)
+        if model.apiAuto && model.apiReady {
+          Text(L("Effektives Limit je Auftrag ","Effective limit per run ")+FilConversation.price(min(model.apiCap,model.apiBudget))).font(.caption)
         }
+        if !model.apiReady {Text(L("Kontoeinstellung nicht verfügbar.","Account setting unavailable.")).font(.caption)}
       }
-      if model.apiAuto && model.apiReady {
-        Text(L("Effektives Limit je Auftrag ","Effective limit per run ")+FilConversation.price(min(model.apiCap,model.apiBudget))).font(.caption)
-      }
-      if !model.apiReady {Text(L("Kontoeinstellung nicht verfügbar.","Account setting unavailable.")).font(.caption)}
     }.padding(.vertical,6).disabled(!model.canChangeAccess)
-    .task{_=await model.readContext()}
   }
 }
 
@@ -1129,7 +1149,7 @@ struct ChatSidebar: View {
           HStack{
             Button(L("Ablehnen","Decline")){model.decline(p);active=true}
             Spacer()
-            Button(p.name=="codex_image" ? L("Mit Codex erstellen","Generate with Codex") : (["generate","make_final","edit_image","relight_image","outpaint_image","angle_image","edit_image_text","split_gear","edit_model"].contains(p.name) ? L("API-Kosten zulassen","Allow API charges") : L("Einmal erlauben","Allow once"))){Task{await model.run(p)}}.buttonStyle(.borderedProminent)
+            Button(p.name=="codex_image" ? L("Mit Codex erstellen","Generate with Codex") : (["generate","make_final","edit_image","relight_image","outpaint_image","angle_image","edit_image_text","split_gear","edit_model","fix_cameras","turn_into_skill"].contains(p.name) || (p.args["max_cents"] as? Int ?? 0)>0 ? L("API-Kosten zulassen","Allow API charges") : L("Einmal erlauben","Allow once"))){Task{await model.run(p)}}.buttonStyle(.borderedProminent)
           }
         }.padding(10).background(Color.accentColor.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
       }
@@ -1203,7 +1223,7 @@ struct ChatSidebar: View {
       .onAppear { active=true }
       .onChange(of:model.showAccess){_,shown in active = !shown}
       .onReceive(NotificationCenter.default.publisher(for:NSWindow.didBecomeKeyNotification)) {item in
-        if let window=item.object as? NSWindow,window===model.owner?.window,model.automatic {Task{_=await model.readContext()}}
+        if let window=item.object as? NSWindow,window===model.owner?.window {Task{_=await model.readContext()}}
       }
       .task(id:model.provider){await model.reloadModels();_=await model.readContext();await model.refreshTarget()}
       .onChange(of:model.openImage){_,id in if id.isEmpty {Task{await model.refreshTarget()}}}
@@ -1220,7 +1240,7 @@ struct ChatSidebar: View {
           message.webView === w.web, Local.editor(message.frameInfo.request.url), Local.editor(w.web.url),
           let value=message.body as? [String:String],let action=value["action"],["show","settings","edit","imageState","target","colorHistory","apiRefresh"].contains(action) else {return}
     if action=="apiRefresh" {
-      guard w.chatView != nil,w.chat.automatic else{return}
+      guard w.chatView != nil else{return}
       Task { _=await w.chat.readContext() }
       return
     }

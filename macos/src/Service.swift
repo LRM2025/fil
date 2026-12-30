@@ -121,7 +121,8 @@ enum Local {
     let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
     defer { session.invalidateAndCancel() }
     var submitted = false
-    for pass in 0..<90 {
+    // Probe more often while the service starts, keeping the ~27s retry budget.
+    for pass in 0..<93 {
       try Task.checkCancellation()
       do {
         let (data, response) = try await session.data(
@@ -167,7 +168,7 @@ enum Local {
             }
           }
         }
-        try await Task.sleep(nanoseconds: 300_000_000)
+        try await Task.sleep(nanoseconds: UInt64(min(pass + 1, 6)) * 50_000_000)
       }
     }
     throw Issue(

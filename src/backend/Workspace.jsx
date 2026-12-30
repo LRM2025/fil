@@ -171,7 +171,8 @@ import { canEraseNode, loadTrashedNodes, restoreNodes } from './nodeTrash.js';
 import { nodeName } from './NodeTrash.jsx';
 import { canvasesIn, usesOf } from './fileUses.js';
 import { readEarly, seedEarly } from './canvasEarly.js';
-import { vectorEdit } from './subscriptionEdit.js';
+import { vectorEdit, readEditRoute, onEditRoute } from './subscriptionEdit.js';
+import { requiresPaidAPI } from './macBilling.js';
 import { readItems } from './canvasItems.js';
 import { canEditRole } from './sharing.js';
 import { olderVersions } from './nodeRuns.js';
@@ -1751,7 +1752,7 @@ function Studio({ route }) {
           modal ||
           busy ||
           !memberEditable ||
-          localStorage.getItem('fil.editRoute') === 'api'
+          readEditRoute() === 'api'
         )
           return;
         if (q.op === 'mark') {
@@ -1875,11 +1876,14 @@ function Studio({ route }) {
         return;
       }
       const prefs = () => {
+        const mode = readEditRoute();
+        if (mode !== 'api') return { mode };
         const { auto, cap, task } = accountApprovals(user);
-        return { auto, cap, task };
+        return { mode, auto, cap, task };
       };
       if (detail.op === 'apiPreference') {
         if (
+          readEditRoute() !== 'api' ||
           !user?.id ||
           !CAPS.includes(detail.cap) ||
           typeof detail.auto !== 'boolean'
@@ -1892,6 +1896,21 @@ function Studio({ route }) {
         )
           .then(() => ({ approval: prefs() }))
           .catch(() => ({ approval: prefs(), syncError: true }));
+        return;
+      }
+      // A pending proposal may have outlived a change in Settings.
+      if (
+        detail.op === 'run' &&
+        readEditRoute() !== 'api' &&
+        requiresPaidAPI(detail.name, detail.args)
+      ) {
+        detail.result = {
+          ok: false,
+          text:
+            window.filMacLanguage === 'de'
+              ? 'Nur Abo ist aktiv. Es wurde nichts berechnet.'
+              : 'Subscription only is on. No charge was made.',
+        };
         return;
       }
       // Never execute the model's permission claims. Only the native access
@@ -1930,7 +1949,7 @@ function Studio({ route }) {
           name: current?.name || '',
         };
       } else if (detail.op === 'tools') {
-        detail.result = api('filChatTools');
+        detail.result = api('filChatTools', { billing: readEditRoute() });
       } else if (
         detail.op === 'run' &&
         detail.scope === scope &&
@@ -1980,6 +1999,7 @@ function Studio({ route }) {
           };
         } else if (typeof detail.name === 'string' && detail.name) {
           detail.result = api('filChatTools', {
+            billing: readEditRoute(),
             workspaceId,
             name: detail.name,
             arguments: detail.args,
@@ -1990,15 +2010,17 @@ function Studio({ route }) {
         }
       }
     };
-    const stopApprovalUpdates = onApprovals(() =>
+    const refreshApproval = () =>
       window.webkit?.messageHandlers?.filChat?.postMessage({
         action: 'apiRefresh',
-      }),
-    );
+      });
+    const stopApprovalUpdates = onApprovals(refreshApproval);
+    const stopRouteUpdates = onEditRoute(refreshApproval);
     window.addEventListener('fil:mac-chat', chat);
     window.addEventListener('fil:new-canvas', create);
     return () => {
       stopApprovalUpdates();
+      stopRouteUpdates();
       window.removeEventListener('fil:new-canvas', create);
       window.removeEventListener('fil:mac-chat', chat);
     };

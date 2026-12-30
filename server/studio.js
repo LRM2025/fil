@@ -1798,6 +1798,13 @@ export async function handleStudio(
     // The local workbench already authenticated the owner above. Reuse
     // Fil's tool validators and workspace access checks without exporting a key.
     if (body.action === 'filChatTools') {
+      const { requiresPaidAPI } = await import('../src/backend/macBilling.js');
+      const paid = body.billing === 'api';
+      if (body.name && !paid && requiresPaidAPI(body.name, body.arguments))
+        return json({
+          ok: false,
+          text: 'Paid tools are off. No charge was made.',
+        });
       const { TOOLS } = await import('./mcpTools.js');
       const { inWorkspace, NOTE_TOOLS } = await import('./chatTools.js');
       const { readsFor, READ_TOOLS, SKILL_TOOLS } =
@@ -1823,12 +1830,14 @@ export async function handleStudio(
       const tools = [...TOOLS, ...NOTE_TOOLS, ...read];
       if (!body.name)
         return json({
-          tools: tools.map(({ name, title, inputSchema }) => ({
-            name,
-            title,
-            required: inputSchema.required || [],
-            fields: Object.keys(inputSchema.properties || {}),
-          })),
+          tools: tools
+            .filter((t) => paid || !requiresPaidAPI(t.name))
+            .map(({ name, title, inputSchema }) => ({
+              name,
+              title,
+              required: inputSchema.required || [],
+              fields: Object.keys(inputSchema.properties || {}),
+            })),
         });
       const { answer, sessionFor } = await import('./mcpProtocol.js');
       if (

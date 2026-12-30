@@ -17,6 +17,7 @@ const label = (e) =>
 function usable(e) {
   if (
     !e.isConnected ||
+    e.closest('[data-fil-billing]') ||
     e.closest(
       '[hidden],[inert],[aria-hidden=true],[aria-disabled=true],:disabled',
     ) ||

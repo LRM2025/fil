@@ -33,11 +33,24 @@ try{
   const studio=(params)=>fetch(origin+'/api/studio',{method:'POST',headers,body:JSON.stringify({action:'filChatTools',...params})});
   assert.equal((await req('/api/studio',JSON.stringify({action:'filChatTools'}))).status,401);
   const catalog=await (await studio({})).json();
-  assert.ok(catalog.tools.length>=58);
+  const full=await (await studio({billing:'api'})).json();
+  assert.ok(full.tools.length>=64);
+  assert.ok(catalog.tools.length>=53);
+  assert.ok(catalog.tools.some(t=>t.name==='get_canvas'));
+  for(const name of ['generate','edit_image','split_gear','turn_into_skill']) {
+    assert.ok(full.tools.some(t=>t.name===name));
+    assert.ok(!catalog.tools.some(t=>t.name===name));
+  }
   const rows=await (await fetch(origin+'/rest/v1/memberships?select=workspace_id',{headers})).json();
   const workspaceId=rows[0].workspace_id;
   assert.equal((await studio({name:'list_canvases',arguments:{}})).status,403);
   const run=async(name,args)=>(await studio({workspaceId,name,arguments:args})).json();
+  for(const [name,args] of [['generate',{}],['split_gear',{}],['edit_video',{max_cents:1}]]) {
+    const blocked=await run(name,args);
+    assert.equal(blocked.ok,false);
+    assert.match(blocked.text,/No charge/);
+  }
+  console.log('PASS subscription catalog and paid dispatch guards');
   const created=await run('create_canvas',{name:'Native chat fixture'});
   assert.equal(created.ok,true);
   const id=created.text.match(/[0-9a-f-]{36}/)?.[0];

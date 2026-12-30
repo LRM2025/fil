@@ -1,27 +1,38 @@
 import { parseColor, toHex } from './design/cssValues.js';
 import { describePalette, planColors, mirrorPalette } from './vectorColors.js';
 import { svgViewBox, SVG_MAX } from './svg.js';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+
+const routeKey = 'fil.editRoute';
+
+// Only an explicit API choice enables paid tools in the Mac sidebar.
+export function readEditRoute() {
+  return localStorage.getItem(routeKey) === 'api' ? 'api' : 'subscription';
+}
+
+export function setEditRoute(value) {
+  if (value !== 'subscription' && value !== 'api') return;
+  localStorage.setItem(routeKey, value);
+  window.dispatchEvent(new Event('fil:route'));
+}
+
+export function onEditRoute(update) {
+  const other = (e) => {
+    if (e.key === routeKey || e.key === null) update();
+  };
+  window.addEventListener('fil:route', update);
+  window.addEventListener('storage', other);
+  return () => {
+    window.removeEventListener('fil:route', update);
+    window.removeEventListener('storage', other);
+  };
+}
+
 export function useEditRoute() {
-  const read = () =>
-    !!window.webkit?.messageHandlers?.filChat &&
-    localStorage.getItem('fil.editRoute') !== 'api';
-  const [sub, set] = useState(read);
-  useEffect(() => {
-    const update = () => set(read());
-    window.addEventListener('fil:route', update);
-    window.addEventListener('storage', update);
-    return () => {
-      window.removeEventListener('fil:route', update);
-      window.removeEventListener('storage', update);
-    };
-  }, []);
+  const route = useSyncExternalStore(onEditRoute, readEditRoute);
   return [
-    sub,
-    (v) => {
-      localStorage.setItem('fil.editRoute', v ? 'subscription' : 'api');
-      window.dispatchEvent(new Event('fil:route'));
-    },
+    !!window.webkit?.messageHandlers?.filChat && route === 'subscription',
+    setEditRoute,
   ];
 }
 

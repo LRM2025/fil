@@ -30,7 +30,7 @@ enum FilAccess: String, CaseIterable {
     switch self {
     case .chat: return L("Sendet den Chat und angehängten Text. Ändert dein Projekt nicht.", "Sends chat and attached text. Leaves your project unchanged.")
     case .review: return L("Zeigt dir vor jeder Aktion, was Fil tun möchte. Du kannst zulassen oder ablehnen.", "See each proposed action and decide whether to allow it.")
-    case .automatic: return L("Liest die aktive Arbeitsfläche, erstellt Projekte und bearbeitet Grafiken direkt. Kann Abo-Kontingent nutzen.", "Reads the active canvas, creates projects and edits graphics directly. May use subscription allowance.")
+    case .automatic: return L("Liest die aktive Arbeitsfläche, erstellt Projekte und bearbeitet Grafiken direkt.", "Reads the active canvas, creates projects and edits graphics directly.")
     }
   }
 

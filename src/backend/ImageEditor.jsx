@@ -1,4 +1,4 @@
-import { useEditRoute, vectorEdit } from './subscriptionEdit.js';
+import { useEditRoute, readEditRoute, vectorEdit } from './subscriptionEdit.js';
 import {
   Suspense,
   useEffect,
@@ -1258,12 +1258,7 @@ export function FullView({
     const mark = ({ detail }) => {
       if (detail?.op !== 'mark') return;
       detail.result = {};
-      if (
-        !editable ||
-        mode === 'design' ||
-        localStorage.getItem('fil.editRoute') === 'api'
-      )
-        return;
+      if (!editable || mode === 'design' || readEditRoute() === 'api') return;
       openTool('inpaint');
       setMode('edit');
       window.dispatchEvent(new Event('fil:brush'));
@@ -2775,6 +2770,12 @@ export default function ImageEditor({
       waiting ||
       why ||
       (subscription && (needsText || vectorError))
+    )
+      return;
+    // A window can receive a storage event after the click.
+    if (
+      window.webkit?.messageHandlers?.filChat &&
+      subscription !== (readEditRoute() === 'subscription')
     )
       return;
     if (subscription) {

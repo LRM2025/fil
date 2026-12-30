@@ -21,6 +21,7 @@
    and video agents' cards (their canvas chats), each through
    `startsUnasked`. */
 
+import { boundedCall } from './macBilling.js';
 import { money } from '../data/money.js';
 import { LOOP_RUN_MOST } from '../data/agentLoop.js';
 
@@ -281,18 +282,6 @@ export function askingWhy(a, why, left = 0) {
 // The Mac subscription sidebar performs one Fil operation per user message.
 // Keep this allowlist limited to reversible trash and tools whose server
 // rejects a price above the supplied maximum. No inferred or open budget.
-const boundedCalls = new Set([
-  'generate',
-  'make_final',
-  'edit_image',
-  'outpaint_image',
-  'relight_image',
-  'angle_image',
-  'edit_image_text',
-  'fix_cameras',
-  'edit_model',
-]);
-
 export function macAutomatic(name, args, canvas, prefs, trash) {
   if (!canvas || args?.canvas_id !== canvas) return false;
   if (name === 'remove_node') {
@@ -317,7 +306,8 @@ export function macAutomatic(name, args, canvas, prefs, trash) {
     );
   }
   return (
-    boundedCalls.has(name) &&
+    prefs?.mode === 'api' &&
+    boundedCall(name, args) &&
     prefs?.auto === true &&
     CAPS.includes(prefs.cap) &&
     TASK_BUDGETS.includes(prefs.task) &&

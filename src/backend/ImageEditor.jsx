@@ -1,3 +1,5 @@
+import { useImageZoom, ZoomStep } from './ImageZoom.jsx';
+import ShapePicker from './ShapePicker.jsx';
 import { useEditRoute, readEditRoute, vectorEdit } from './subscriptionEdit.js';
 import {
   Suspense,
@@ -719,6 +721,9 @@ export function editTools(edit, a) {
     leaves out isn't shown. */
 function FullTools({ asset, tools }) {
   const { openMenu } = useUI();
+  const de = window.filMacLanguage === 'de';
+  const upscale = de ? 'Hochskalieren' : 'Upscale';
+  const cutout = de ? 'Hintergrund entfernen' : 'Remove background';
   const size = useImageSize(tools.upscale ? asset : null);
   const on = !!tools.starred?.(asset);
   const open = tools.inCanvas?.(asset);
@@ -770,23 +775,29 @@ function FullTools({ asset, tools }) {
         canUpscale(...size) && (
           <button
             type="button"
-            className="btn btn-sm"
-            data-tip={`×2 with Magnific · ${size[0] * 2} × ${size[1] * 2}`}
+            className="btn btn-sm lv-picture-extra"
+            aria-label={upscale}
+            data-tip={
+              upscale +
+              ' · ' +
+              `×2 with Magnific · ${size[0] * 2} × ${size[1] * 2}`
+            }
             onClick={(e) => tools.upscale(e.currentTarget, asset)}
           >
             <Icon name="upscale" />
-            Upscale
+            <span>{upscale}</span>
           </button>
         )}
       {tools.cutout && canCutout(asset) && (
         <button
           type="button"
-          className="btn btn-sm"
-          data-tip="Cut the subject out onto transparency"
+          className="btn btn-sm lv-picture-extra"
+          aria-label={cutout}
+          data-tip={cutout}
           onClick={(e) => tools.cutout(e.currentTarget, asset)}
         >
           <Icon name="cutout" />
-          Remove background
+          <span>{cutout}</span>
         </button>
       )}
     </>
@@ -1253,16 +1264,87 @@ export function FullView({
   const editable = edit && shown?.kind === 'image';
   const toolList = editable ? editTools(edit, shown) : [];
   const cur = toolList.some((t) => t[0] === tool) ? tool : 'inpaint';
-  // The frontmost viewer owns Add selection. Never target a canvas behind it.
+  // The file visible in View can differ from the last one edited. An
+  // explicit edit switches to that file and rechecks selection before saving.
+  const [useSubscription] = useEditRoute();
+  const viewingImage =
+    !behind &&
+    mode === 'view' &&
+    edit &&
+    useSubscription &&
+    (viewed || shown)?.kind === 'image'
+      ? viewed || shown
+      : null;
+  useEffect(() => {
+    if (!viewingImage) return;
+    const chat = window.webkit?.messageHandlers?.filChat;
+    const { id } = viewingImage;
+    chat?.postMessage({
+      action: 'imageState',
+      id,
+      title: String(titleOf(viewingImage) || '').slice(0, 120),
+      kind: isSvgAsset(viewingImage) ? 'svg' : 'image',
+      marked: 'no',
+    });
+    return () =>
+      chat?.postMessage({ action: 'imageState', id, kind: 'closed' });
+  }, [viewingImage]);
   useEffect(() => {
     const mark = ({ detail }) => {
-      if (detail?.op !== 'mark') return;
+      if (!detail || behind) return;
+      const file = viewingImage || shown;
+      if (
+        detail.op === 'peek' &&
+        viewingImage &&
+        readEditRoute() === 'subscription'
+      ) {
+        const info = {
+          id: file.id,
+          svg: isSvgAsset(file),
+          revision: 'view:' + file.id,
+          viewOnly: true,
+        };
+        detail.result = info;
+        if (
+          detail.context &&
+          info.svg &&
+          file.url &&
+          !(Number(file.size) > 512000)
+        ) {
+          detail.result = fetch(file.url)
+            .then(async (response) => {
+              if (
+                !response.ok ||
+                Number(response.headers.get('content-length')) > 512000
+              )
+                return info;
+              const source = await response.text();
+              if (source.length <= 512000)
+                info.reference = vectorEdit(source, null, false).reference();
+              return info;
+            })
+            .catch(() => info);
+        }
+        return;
+      }
+      if (detail.op !== 'mark') return;
       detail.result = {};
-      if (!editable || mode === 'design' || readEditRoute() === 'api') return;
+      if (
+        !edit ||
+        file?.kind !== 'image' ||
+        mode === 'design' ||
+        readEditRoute() === 'api'
+      )
+        return;
+      if (detail.id && viewingImage?.id !== detail.id) return;
+      if (viewingImage) {
+        setShown(file);
+        setPastOf(file);
+      }
       openTool('inpaint');
       setMode('edit');
       window.dispatchEvent(new Event('fil:brush'));
-      detail.result = { id: shown.id };
+      detail.result = { id: file.id };
     };
     window.addEventListener('fil:editor-job', mark);
     return () => window.removeEventListener('fil:editor-job', mark);
@@ -1774,14 +1856,22 @@ export default function ImageEditor({
   // them.
   const [viewBox, setViewBox] = useState(null);
   const [swatches, setSwatches] = useState([]);
+  const styleReference = useRef(null);
   const [vectorError, setVectorError] = useState('');
   const [subscription] = useEditRoute();
   const de = window.filMacLanguage === 'de';
   const highlight = useRef(null);
   const [regions, setRegions] = useState(null);
-  const [selection, setSelection] = useState({ count: 0, axes: [] });
+  const [selection, setSelection] = useState({
+    count: 0,
+    axes: [],
+    ids: new Set(),
+  });
+  const [previewShape, setPreviewShape] = useState(null);
+  const hoverOutline = useRef(null);
   const colorEdit = subscription && isSvgAsset(asset);
   useEffect(() => {
+    styleReference.current = null;
     setSwatches([]);
     setRegions(null);
     setVectorError('');
@@ -1795,6 +1885,7 @@ export default function ImageEditor({
         if (colorEdit)
           try {
             const edit = vectorEdit(t, null, false);
+            styleReference.current = { id: asset.id, rows: edit.reference() };
             setSwatches(Object.values(edit.colors).flat());
             // Whole-image colors can still work for art without local geometry.
             if (
@@ -1823,7 +1914,12 @@ export default function ImageEditor({
     shown = useRef(),
     stroke = useRef(null),
     discard = useRef(false);
-  const scale = nat ? Math.min(1, SHOWN / Math.max(...nat)) : 1;
+  const scale = nat
+    ? Math.min(
+        colorEdit ? Math.max(1, 1024 / Math.max(...nat)) : 1,
+        SHOWN / Math.max(...nat),
+      )
+    : 1;
   const color = () =>
     getComputedStyle(document.documentElement)
       .getPropertyValue('--accent')
@@ -1892,10 +1988,20 @@ export default function ImageEditor({
       title: String(titleOf(asset) || '').slice(0, 120),
       colors: colorEdit && !marked ? swatches.join(',') : '',
       marked: marked ? 'yes' : 'no',
+      shapes: marked && regions ? String(selection.count) : '',
     });
     return () =>
       chat?.postMessage({ action: 'imageState', id: asset.id, kind: 'closed' });
-  }, [active, subscription, asset.id, colorEdit, marked, swatches]);
+  }, [
+    active,
+    subscription,
+    asset.id,
+    colorEdit,
+    marked,
+    swatches,
+    selection.count,
+    regions,
+  ]);
   const needsText = !(general.trim() || zones.some((z) => notes[z.id]?.trim()));
   async function restoreColors() {
     if (!canRestore || busy || waiting) return;
@@ -1943,6 +2049,10 @@ export default function ImageEditor({
         q.result = {
           id: asset.id,
           svg: colorEdit,
+          reference:
+            q.context && !marked && styleReference.current?.id === asset.id
+              ? styleReference.current.rows
+              : [],
           marked,
           revision,
           mirrors: selection.axes.join(','),
@@ -2105,10 +2215,15 @@ export default function ImageEditor({
     if (!nat) return;
     const el = stage.current;
     const fit = () => {
-      if (!el.clientWidth) return;
-      const k = Math.min(el.clientWidth / nat[0], el.clientHeight / nat[1], 2);
-      const next = [Math.floor(nat[0] * k), Math.floor(nat[1] * k)];
+      // Fractional stage sizes matter here. A rounded-up clientHeight can
+      // grow the grid track and shift the pointer's anchor when zoom starts.
       const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return;
+      const k = Math.min(r.width / nat[0], r.height / nat[1], 2);
+      const next = [
+        Math.max(1, Math.floor(nat[0] * k)),
+        Math.max(1, Math.floor(nat[1] * k)),
+      ];
       const mid = [r.left + r.width / 2, r.top + r.height / 2];
       // Zoomed in, what's on screen stays where it is as the stage changes
       // around it (the box under the picture grows with a first mark).
@@ -2150,8 +2265,6 @@ export default function ImageEditor({
   useEffect(() => {
     const canvas = highlight.current;
     if (!canvas || !regions || !nat) return;
-    const c = canvas.getContext('2d');
-    c.clearRect(0, 0, canvas.width, canvas.height);
     if (!marked) return;
     const hits = regions.selected(shown.current);
     const axes = ['horizontal', 'vertical'].filter((axis) => {
@@ -2166,9 +2279,8 @@ export default function ImageEditor({
     setSelection({
       count: hits.size,
       axes,
-      code: hits.size === 1 ? [...hits][0] : null,
+      ids: hits,
     });
-    c.drawImage(regions.render(hits, true), 0, 0);
   }, [ops, nat, fitted, scale, keep, blend, regions, marked]);
 
   /* ---------- zooming and moving the picture ---------- */
@@ -2176,16 +2288,23 @@ export default function ImageEditor({
     const r = stage.current?.getBoundingClientRect();
     return r ? [r.width, r.height] : [1, 1];
   };
-  /** Zoomed by `by` about a point on screen (the stage's middle unless said). */
-  const zoomAt = (by, cx, cy) => {
-    const r = stage.current?.getBoundingClientRect();
-    if (!r || !fitted) return;
-    const at = [
-      cx == null ? 0 : cx - r.left - r.width / 2,
-      cy == null ? 0 : cy - r.top - r.height / 2,
-    ];
-    setView((v) => zoomView(v, by, at, fitted, [r.width, r.height]));
-  };
+  useLayoutEffect(() => {
+    if (regions && highlight.current)
+      regions.outline(
+        highlight.current,
+        marked ? selection.ids : null,
+        stage.current,
+      );
+  }, [fitted, view, regions, marked, selection, active]);
+  useLayoutEffect(() => {
+    if (regions && hoverOutline.current)
+      regions.outline(
+        hoverOutline.current,
+        previewShape ? new Set([previewShape]) : null,
+        stage.current,
+      );
+  }, [fitted, view, regions, previewShape, active]);
+  const zoomAt = useImageZoom(stage, active, fitted, setView, fingers);
   /** At `pct`% of its own size: 100 is a picture pixel to a screen pixel. */
   const zoomTo = (pct) =>
     fitted && nat && zoomAt(((pct / 100) * nat[0]) / fitted[0] / view.z);
@@ -2210,48 +2329,6 @@ export default function ImageEditor({
               ? setView(FITTED)
               : zoomTo(+v),
     );
-  const wheel = useRef();
-  wheel.current = (e) => {
-    if (!active || !fitted) return;
-    e.preventDefault();
-    if (e.ctrlKey || e.metaKey)
-      zoomAt(
-        Math.exp(-Math.min(50, Math.max(-50, e.deltaY)) * 0.01),
-        e.clientX,
-        e.clientY,
-      );
-    else if (view.z > 1)
-      setView((v) =>
-        keepView(
-          { ...v, x: v.x - e.deltaX, y: v.y - e.deltaY },
-          fitted,
-          stageSize(),
-        ),
-      );
-  };
-  // Safari says a pinch on a trackpad this way, not as a wheel with Ctrl.
-  const pinched = useRef(),
-    pinchScale = useRef(1);
-  pinched.current = (e) => {
-    e.preventDefault();
-    if (fingers.current.size || !active) return;
-    if (e.type !== 'gesturestart')
-      zoomAt(e.scale / pinchScale.current, e.clientX, e.clientY);
-    pinchScale.current = e.type === 'gesturestart' ? 1 : e.scale;
-  };
-  useEffect(() => {
-    const el = stage.current;
-    const on = (e) => wheel.current(e);
-    const pinch = (e) => pinched.current(e);
-    el.addEventListener('wheel', on, { passive: false });
-    el.addEventListener('gesturestart', pinch);
-    el.addEventListener('gesturechange', pinch);
-    return () => {
-      el.removeEventListener('wheel', on);
-      el.removeEventListener('gesturestart', pinch);
-      el.removeEventListener('gesturechange', pinch);
-    };
-  }, []);
   /** A stroke let go of without becoming a mark: a second finger came down. */
   const dropStroke = () => {
     stroke.current = null;
@@ -2390,7 +2467,7 @@ export default function ImageEditor({
     setSize((s) => Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(s * by))));
   const keys = useRef();
   keys.current = (e) => {
-    if (!active) return;
+    if (!active || e.target.closest?.('.lv-shapes,.lv-shapes-trigger')) return;
     const typing = e.target.closest?.('input,textarea,select');
     const k = e.key.toLowerCase(),
       mod = e.metaKey || e.ctrlKey;
@@ -2450,6 +2527,16 @@ export default function ImageEditor({
       it out (`cut`). */
   function pickShape(region, cut = false) {
     if (!region || !nat || !regions || busy || waiting) return;
+    if (
+      cut &&
+      !keep &&
+      marked &&
+      selection.ids.size === 1 &&
+      selection.ids.has(region.code)
+    ) {
+      clear();
+      return;
+    }
     const w = nat[0] / regions.size,
       h = nat[1] / regions.size;
     const op = {
@@ -2476,7 +2563,11 @@ export default function ImageEditor({
         setStatus(
           de ? 'Hier liegt keine farbige Form.' : 'No painted shape here.',
         );
-      else pickShape(region, cut);
+      else
+        pickShape(
+          region,
+          cut || (!keep && marked && selection.ids.has(region.code)),
+        );
       return;
     }
     if (pickBusy.current) return;
@@ -2853,19 +2944,29 @@ export default function ImageEditor({
         <span className="lv-lb-title">
           <b className="lv-ellipsis">{titleOf(asset)}</b>
           <small>
-            {de
-              ? keep
-                ? 'Nur außerhalb der Markierung'
-                : marked
-                  ? zones.length === 1
-                    ? '1 Bereich markiert'
-                    : zones.length + ' Bereiche markiert'
-                  : 'Bereich markieren'
-              : keep
-                ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} kept, the rest changes`
-                : marked
-                  ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} marked`
-                  : 'Mark what to change'}
+            {regions && marked && !keep
+              ? selection.count +
+                ' ' +
+                (de
+                  ? selection.count === 1
+                    ? 'Form ausgewählt'
+                    : 'Formen ausgewählt'
+                  : selection.count === 1
+                    ? 'shape selected'
+                    : 'shapes selected')
+              : de
+                ? keep
+                  ? 'Nur außerhalb der Markierung'
+                  : marked
+                    ? zones.length === 1
+                      ? '1 Bereich markiert'
+                      : zones.length + ' Bereiche markiert'
+                    : 'Bereich markieren'
+                : keep
+                  ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} kept, the rest changes`
+                  : marked
+                    ? `${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} marked`
+                    : 'Mark what to change'}
           </small>
         </span>
         <div className="seg" role="group" aria-label="Tool">
@@ -2885,7 +2986,7 @@ export default function ImageEditor({
         </div>
         {tool === 'pick' && regions ? (
           <span className="lv-ed-hint">
-            {de ? 'Form anklicken' : 'Click a shape'}
+            {de ? 'An- oder abwählen' : 'Click to select or deselect'}
           </span>
         ) : tool === 'pick' ? (
           // Each keeps the question's focus, and what's typed in it.
@@ -2964,6 +3065,7 @@ export default function ImageEditor({
         >
           <Icon name="redo" />
         </button>
+        <ZoomStep view={view} zoomAt={zoomAt} disabled={!fitted} out />
         <button
           type="button"
           className="btn btn-sm btn-plain lv-lx-zoom"
@@ -2975,6 +3077,7 @@ export default function ImageEditor({
           {Math.round(k * 100)}%
           <Icon name="chev-d" />
         </button>
+        <ZoomStep view={view} zoomAt={zoomAt} disabled={!fitted} />
         <button
           type="button"
           className="btn btn-sm btn-plain lv-ed-clear"
@@ -3124,8 +3227,12 @@ export default function ImageEditor({
               onPointerLeave={() => setCursor(null)}
             >
               <img
-                // An SVG is marked on its PNG, the size the edit sees.
-                src={asset.png || asset.url}
+                // Keep the vector source visible. Raster generation still receives its PNG mask.
+                src={
+                  isSvgAsset(asset) && asset.url
+                    ? asset.url
+                    : asset.png || asset.url
+                }
                 alt={asset.prompt || asset.name}
                 draggable="false"
                 onLoad={(e) =>
@@ -3137,8 +3244,8 @@ export default function ImageEditor({
                 <canvas
                   ref={shown}
                   style={
-                    regions && marked && selection.count
-                      ? { opacity: 0.06 }
+                    regions && marked && selection.count && !draft
+                      ? { opacity: 0 }
                       : undefined
                   }
                   className="lv-ed-marks"
@@ -3149,6 +3256,14 @@ export default function ImageEditor({
               {regions && (
                 <canvas
                   ref={highlight}
+                  width={regions.size}
+                  height={regions.size}
+                  aria-hidden="true"
+                />
+              )}
+              {regions && (
+                <canvas
+                  ref={hoverOutline}
                   width={regions.size}
                   height={regions.size}
                   aria-hidden="true"
@@ -3368,47 +3483,14 @@ export default function ImageEditor({
                       : 'shapes')}
             </strong>
             {regions && nat && (
-              <select
-                aria-label={de ? 'Form auswählen' : 'Select a shape'}
-                value={marked && selection.code ? selection.code : ''}
+              <ShapePicker
+                regions={regions}
+                selected={marked ? selection.ids : new Set()}
+                de={de}
                 disabled={busy || waiting}
-                onChange={(e) => pickShape(regions.items.get(+e.target.value))}
-              >
-                <option value="" disabled>
-                  {de ? 'Form auswählen…' : 'Select a shape…'}
-                </option>
-                {Array.from(regions.items.values(), (r) => {
-                  const x = (r.x + r.endX) / (2 * regions.size),
-                    y = (r.y + r.endY) / (2 * regions.size);
-                  const where =
-                    (x < 0.38
-                      ? de
-                        ? 'links'
-                        : 'left'
-                      : x > 0.62
-                        ? de
-                          ? 'rechts'
-                          : 'right'
-                        : de
-                          ? 'mittig'
-                          : 'middle') +
-                    ' ' +
-                    (y < 0.38
-                      ? de
-                        ? 'oben'
-                        : 'top'
-                      : y > 0.62
-                        ? de
-                          ? 'unten'
-                          : 'bottom'
-                        : '');
-                  return (
-                    <option key={r.code} value={r.code}>
-                      {r.code} · {where} · {r.color}
-                    </option>
-                  );
-                })}
-              </select>
+                pick={pickShape}
+                preview={setPreviewShape}
+              />
             )}
             {marked &&
               regions &&
@@ -3447,7 +3529,7 @@ export default function ImageEditor({
                       : 'Match opposite color ↕'}
                 </button>
               ))}
-            {marked ? (
+            {marked && (
               <button
                 type="button"
                 className="btn btn-plain btn-sm"
@@ -3456,51 +3538,60 @@ export default function ImageEditor({
               >
                 {de ? 'Markierung löschen' : 'Clear marks'}
               </button>
-            ) : (
-              swatches.length > 0 && (
-                <div
-                  className="lv-svg-chips"
-                  role="group"
-                  aria-label={
-                    de ? 'Ausgangsfarbe einfügen' : 'Insert source color'
-                  }
-                >
-                  {swatches.map((color) => (
-                    <button
-                      type="button"
-                      key={color}
-                      style={{ backgroundColor: color }}
-                      title={
-                        (de ? 'Farbe einfügen · ' : 'Insert color · ') + color
-                      }
-                      aria-label={
-                        (de ? 'Farbe einfügen ' : 'Insert color ') + color
-                      }
-                      disabled={busy || waiting}
-                      onClick={(e) => {
-                        const input = e.currentTarget
-                          .closest('form')
-                          .querySelector('textarea#edPrompt');
-                        const next = general.trim()
-                          ? general.slice(0, input.selectionStart) +
-                            color +
-                            general.slice(input.selectionEnd)
+            )}
+            {swatches.length > 0 && (
+              <div
+                className="lv-svg-chips"
+                role="group"
+                aria-label={
+                  marked
+                    ? de
+                      ? 'Zielfarbe für Auswahl'
+                      : 'Choose a color for the selection'
+                    : de
+                      ? 'Ausgangsfarbe einfügen'
+                      : 'Insert source color'
+                }
+              >
+                {swatches.map((color) => (
+                  <button
+                    type="button"
+                    key={color}
+                    style={{ backgroundColor: color }}
+                    title={
+                      (de ? 'Farbe einfügen · ' : 'Insert color · ') + color
+                    }
+                    aria-label={
+                      (de ? 'Farbe einfügen ' : 'Insert color ') + color
+                    }
+                    disabled={busy || waiting}
+                    onClick={(e) => {
+                      const input = e.currentTarget
+                        .closest('form')
+                        .querySelector('textarea#edPrompt');
+                      const next = general.trim()
+                        ? general.slice(0, input.selectionStart) +
+                          color +
+                          general.slice(input.selectionEnd)
+                        : marked
+                          ? (de
+                              ? 'Färbe die Auswahl in '
+                              : 'Recolor the selection to ') + color
                           : de
                             ? 'Ändere ' + color + ' in '
                             : 'Change ' + color + ' to ';
-                        const position = general.trim()
-                          ? input.selectionStart + color.length
-                          : next.length;
-                        setGeneral(next);
-                        input.focus();
-                        requestAnimationFrame(() =>
-                          input.setSelectionRange(position, position),
-                        );
-                      }}
-                    />
-                  ))}
-                </div>
-              )
+                      const position = general.trim()
+                        ? input.selectionStart + color.length
+                        : next.length;
+                      setGeneral(next);
+                      input.focus();
+                      requestAnimationFrame(() =>
+                        input.setSelectionRange(position, position),
+                      );
+                    }}
+                  />
+                ))}
+              </div>
             )}
             {canRestore && !marked && !general && (
               <button

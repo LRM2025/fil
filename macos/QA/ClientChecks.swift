@@ -8,6 +8,19 @@ struct Issue: LocalizedError {
   let errorDescription: String?
   init(_ m: String) {errorDescription=m}
 }
+final class Events: @unchecked Sendable {
+  private let lock = NSLock()
+  private var seen = [ClientRequest.Event]()
+  func add(_ value:ClientRequest.Event) {
+    lock.lock(); defer {lock.unlock()}
+    seen.append(value)
+  }
+  func verify() {
+    lock.lock(); defer {lock.unlock()}
+    precondition(seen == [.checking, .waiting, .receiving])
+  }
+}
+
 @main struct ClientChecks {
  static func main() throws {
   let canvas = UUID().uuidString
@@ -85,6 +98,14 @@ esac
     precondition(result=="local reply")
     do { _=try client.input(String(repeating:"A",count:60001));fatalError("Oversized input") } catch is Issue {}
   }
+  DispatchQueue.concurrentPerform(iterations:3) { i in
+    let events=Events()
+    let job=ClientRequest(activity:{events.add($0)})
+    let answer=try? job.send(PersonalClient.allCases[i], "sample message")
+    precondition(answer=="local reply")
+    events.verify()
+  }
+  print("PASS concurrent clients with independent sign-in, wait and response events")
   try fm.removeItem(at:started)
   print("PASS local responses and missing logins on all three clients, oversize guard and isolated environment")
   try Data().write(to:root.appendingPathComponent("long"))

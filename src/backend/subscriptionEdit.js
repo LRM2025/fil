@@ -137,6 +137,7 @@ function regionMap(root, entries) {
     size = 768;
   layer.width = layer.height = size;
   const ctx = layer.getContext('2d', { willReadFrequently: true });
+  const shapes = [];
   ctx.scale(size / w, size / h);
   ctx.translate(-x, -y);
   entries.forEach(({ node, attr }, i) => {
@@ -173,14 +174,22 @@ function regionMap(root, entries) {
       ctx.lineWidth = parseFloat(width);
       ctx.lineCap = paint(node, 'stroke-linecap', 'butt');
       ctx.lineJoin = paint(node, 'stroke-linejoin', 'miter');
-      ctx.stroke(path);
-    } else
-      ctx.fill(
-        path,
-        paint(node, 'fill-rule', 'nonzero') === 'evenodd'
-          ? 'evenodd'
-          : 'nonzero',
-      );
+    }
+    const rule =
+      paint(node, 'fill-rule', 'nonzero') === 'evenodd' ? 'evenodd' : 'nonzero';
+    const stroke = attr === 'stroke';
+    shapes.push({
+      code: i + 1,
+      path,
+      transform: ctx.getTransform(),
+      stroke,
+      rule,
+      lineWidth: ctx.lineWidth,
+      lineJoin: ctx.lineJoin,
+      lineCap: ctx.lineCap,
+    });
+    if (stroke) ctx.stroke(path);
+    else ctx.fill(path, rule);
     ctx.restore();
   });
   const pixels = ctx.getImageData(0, 0, size, size).data;
@@ -201,6 +210,31 @@ function regionMap(root, entries) {
     )
       continue;
     ids[i] = code;
+  }
+  for (let i = 0; i < ids.length; i++) {
+    const code = ids[i];
+    if (!code) continue;
+    // A blend of IDs at an edge can coincidentally pass the check byte.
+    if (
+      ids[i - 1] !== code &&
+      ids[i + 1] !== code &&
+      ids[i - size] !== code &&
+      ids[i + size] !== code
+    ) {
+      const shape = shapes[code - 1];
+      ctx.setTransform(shape.transform);
+      ctx.lineWidth = shape.lineWidth;
+      const x = (i % size) + 0.5,
+        y = Math.floor(i / size) + 0.5;
+      if (
+        !(shape.stroke
+          ? ctx.isPointInStroke(shape.path, x, y)
+          : ctx.isPointInPath(shape.path, x, y, shape.rule))
+      ) {
+        ids[i] = 0;
+        continue;
+      }
+    }
     const px = i % size,
       py = Math.floor(i / size);
     let r = items.get(code);
@@ -252,32 +286,96 @@ function regionMap(root, entries) {
       vertical,
     );
   }
-  function render(selected, outline = false) {
+  function render(selected) {
     const out = document.createElement('canvas');
     out.width = out.height = size;
     const c = out.getContext('2d'),
       im = c.createImageData(size, size);
-    for (let i = 0; i < ids.length; i++) {
-      const code = ids[i];
-      if (!code || !selected.has(code)) continue;
-      const edge =
-        outline &&
-        (ids[i - 3] !== code ||
-          ids[i + 3] !== code ||
-          ids[i - size * 3] !== code ||
-          ids[i + size * 3] !== code);
-      const p = 4 * i;
-      // Alternating contrast keeps the selected edge legible on light
-      // backgrounds, dark artwork and shapes of the same original color.
-      const tone =
-        Math.floor(((i % size) + Math.floor(i / size)) / 8) % 2 ? 250 : 18;
-      im.data[p] = edge ? tone : 53;
-      im.data[p + 1] = edge ? tone : 158;
-      im.data[p + 2] = edge ? tone : 255;
-      im.data[p + 3] = outline ? (edge ? 255 : 24) : 255;
-    }
+    const color = [53, 158, 255, 255];
+    for (let i = 0; i < ids.length; i++)
+      if (selected.has(ids[i])) im.data.set(color, i * 4);
     c.putImageData(im, 0, 0);
     return out;
+  }
+
+  // Replay vector geometry only inside the viewport at display resolution.
+  // The fixed-size ID buffer stays offscreen and is used only for selection.
+  function outline(canvas, selected, stage) {
+    const c = canvas.getContext('2d');
+    c.resetTransform();
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    if (!selected?.size || !stage) return;
+    const r = canvas.parentElement.getBoundingClientRect(),
+      bounds = stage.getBoundingClientRect();
+    const x = Math.max(0, bounds.left - r.left),
+      y = Math.max(0, bounds.top - r.top);
+    const w = Math.min(r.width, bounds.right - r.left) - x,
+      h = Math.min(r.height, bounds.bottom - r.top) - y;
+    if (w <= 0 || h <= 0) return;
+    const dpr = Math.min(
+      window.devicePixelRatio || 1,
+      4096 / Math.max(w, h),
+      Math.sqrt(8000000 / (w * h)),
+    );
+    const width = Math.ceil(w * dpr),
+      height = Math.ceil(h * dpr);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    Object.assign(canvas.style, {
+      left: x + 'px',
+      top: y + 'px',
+      width: w + 'px',
+      height: h + 'px',
+    });
+    c.save();
+    c.scale(width / w, height / h);
+    c.translate(-x, -y);
+    c.scale(r.width / size, r.height / size);
+    let begun = false;
+    for (const shape of shapes) {
+      const on = selected.has(shape.code);
+      if (!begun && !on) continue;
+      begun = true;
+      const {
+        path,
+        transform: t,
+        stroke,
+        rule,
+        lineWidth,
+        lineJoin,
+        lineCap,
+      } = shape;
+      c.save();
+      c.transform(t.a, t.b, t.c, t.d, t.e, t.f);
+      c.lineJoin = lineJoin;
+      c.lineCap = lineCap;
+      c.lineWidth = lineWidth;
+      // Occluding shapes hide the selection as in the document.
+      c.globalCompositeOperation = 'destination-out';
+      if (stroke) c.stroke(path);
+      else c.fill(path, rule);
+      if (on) {
+        c.globalCompositeOperation = 'source-over';
+        c.fillStyle = 'rgba(62,157,255,.16)';
+        if (!stroke) c.fill(path, rule);
+        const unit =
+          1 /
+          Math.max(
+            0.00001,
+            Math.sqrt(Math.abs(t.a * t.d - t.b * t.c) * r.width * r.height) /
+              size,
+          );
+        c.lineJoin = 'round';
+        c.lineWidth = (stroke ? lineWidth : 0) + 3 * unit;
+        c.strokeStyle = 'rgba(9,24,44,.88)';
+        c.stroke(path);
+        c.lineWidth = (stroke ? lineWidth : 0) + 1.5 * unit;
+        c.strokeStyle = '#fff';
+        c.stroke(path);
+      }
+      c.restore();
+    }
+    c.restore();
   }
 
   return {
@@ -286,6 +384,31 @@ function regionMap(root, entries) {
     selected,
     mirror,
     render,
+    outline,
+    thumbnail(canvas, r) {
+      const ctx = canvas.getContext('2d');
+      const n = canvas.width,
+        image = ctx.createImageData(n, n);
+      const w = r.endX - r.x + 1,
+        h = r.endY - r.y + 1,
+        k = Math.min((n - 6) / w, (n - 6) / h);
+      const rgb = parseInt(r.color.slice(1), 16);
+      for (let y = r.y; y <= r.endY; y++)
+        for (let x = r.x; x <= r.endX; x++) {
+          if (ids[y * size + x] !== r.code) continue;
+          const dx = (n - w * k) / 2 + (x - r.x) * k,
+            dy = (n - h * k) / 2 + (y - r.y) * k;
+          for (let j = Math.floor(dy); j < dy + k; j++)
+            for (let i = Math.floor(dx); i < dx + k; i++) {
+              const off = (j * n + i) * 4;
+              image.data[off] = rgb >> 16;
+              image.data[off + 1] = (rgb >> 8) & 255;
+              image.data[off + 2] = rgb & 255;
+              image.data[off + 3] = 255;
+            }
+        }
+      ctx.putImageData(image, 0, 0);
+    },
     at(x, y) {
       if (x >= 0 && x < 1 && y >= 0 && y < 1)
         return items.get(
@@ -389,6 +512,27 @@ export function vectorEdit(source, mask, marked) {
     palette,
     colors,
     regions,
+    // Geometry and paint only. No raw markup, titles, attributes containing
+    // text, file links, or embedded instructions enter a chat request.
+    reference() {
+      const rows = [];
+      let left = 5500;
+      for (const { node, attr, color } of entries.slice(0, 64)) {
+        const d = node.getAttribute('d') || node.getAttribute('points') || '';
+        const geometry =
+          d.length <= left && /^[MLHVCSQTAZmlhvcsqtaz0-9., +\-\n]+$/.test(d)
+            ? d
+            : undefined;
+        rows.push({
+          shape: node.localName,
+          paint: attr,
+          color,
+          ...(geometry ? { geometry } : {}),
+        });
+        left -= geometry?.length || 0;
+      }
+      return rows;
+    },
     mirrorAxes: Object.keys(mirrors),
     finish(plan) {
       let changes;

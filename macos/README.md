@@ -48,11 +48,11 @@ Measure from launching the process until the library count and New canvas contro
 
 Open the sidebar with ⌘4. Use the model menu in the composer or Chat Settings (⌘⇧,) to choose a client, model and supported reasoning level. Available choices depend on the installed client and account. A client default can leave the reasoning level unspecified.
 
-Choose **Access level** at the top of the sidebar or in Chat Settings. The choice applies immediately in this window and becomes the local default for new windows. Other open conversations keep their own window setting. A fresh install starts with **Ask first**. Existing Auto users keep their choice.
+Choose the shield beside Send or open **Access level** in Chat Settings. The choice applies immediately in this window and becomes the local default for new windows. Other open conversations keep their own window setting. A fresh install starts with **Ask first**. Existing Auto users keep their choice.
 
 | Access level | Behavior |
 | --- | --- |
-| Chat only | Send conversation text and explicit text attachments to the selected client. No Fil tools are offered. |
+| Chat only | Send the conversation and any explicit attachment to the selected client. No Fil tools are offered. |
 | Ask first | Inspect an action and its target. The SVG preview shows the affected paint count and up to five source and target colors. Choose **Allow once** or **Decline**. Declining a color edit keeps the draft. |
 | Automatic | Run supported actions such as reading the active canvas, creating a project or editing SVG colors. Image generation through the signed-in Codex client can consume subscription allowance. |
 
@@ -79,11 +79,23 @@ In an offline test workspace, pick Subscription only and check that Automatic sh
 
 The model provides filled paths with six-digit hex colors in a 512 × 512 viewBox. Fil constructs the SVG locally. The operation combines project creation, upload and canvas creation. It is not a general autonomous tool loop. If storage fails after project creation, inspect the library before retrying.
 
+### Context and progress
+
+Open **+** or drop a reference file into chat. Attach a single short text file, or a PNG or JPEG with a compatible Codex selection. The attachment chip shows what the next message will include. Remove the chip to leave the file out. Use **Add selection** to mark part of an image. An unmarked SVG can supply a bounded set of path and color samples for a companion design.
+
+Use **1 Agent** to compare independent responses in Chat only or to request two to six new SVGs on the canvas. Choose variants or split the request into parts. Splitting uses one additional planning request. Each agent can use its own signed-in client and model. The count shown is for one run and each client can consume subscription allowance. Clear image marks before asking for multiple outputs.
+
+The activity row shows sign-in checks, client responses, drafts and verified placements. Expand it for the steps and elapsed time. The badge on the canvas shows the current operation and target. While a client sends no events, the display reports waiting. Private reasoning stays out of the activity log. Stop cancels active clients. Fil validates the returned drawings before a single writer places them in order. If saving stops partway through, check the reported count and the Library before retrying.
+
+### Picture zoom
+
+Use the wheel, pinch or plus and minus buttons in View and Edit. Click in View to enlarge a detail. Drag to pan, or hold Space and drag in Edit. Use ⌘0 to fit the picture again. SVGs keep their vector source and selected paths are outlined at display resolution. Bitmap images still have a fixed resolution.
+
 ### Subscription image editing
 
 Choose **AI Apps (⌘3) → Image editor and chat tools → Subscription only**. If the subscription is unavailable, Fil never retries through a paid API. Choosing **Paid API** restores the provider price and key checks in the editor.
 
-For SVGs, select a source swatch to insert its exact color in the draft. Supply a target color or choose a second swatch. Sending a color request edits the entire graphic unless you mark an area. A mark targets a complete shape fill or stroke. **Clear marks** returns to the entire graphic. Use **Select a shape** to choose a numbered fill by keyboard or click it with the selection tool. A contrasting outline shows the actual selection. Enter one instruction for the marked areas. Clear marks before changing versions.
+For SVGs, select a source swatch to insert its exact color in the draft. Supply a target color or choose a second swatch. Sending a color request edits the entire graphic unless you mark an area. A mark targets a complete shape fill or stroke. **Clear marks** returns to the entire graphic. Click a shape again to deselect it. Open **Shapes** to see thumbnails or search by position, color or hex value. Use the arrow keys to preview a result, Space to toggle it and Escape to return. When a selection is active, a swatch supplies the target color. A contrasting outline shows the actual selection. Enter one instruction for the marked areas. Clear marks before changing versions.
 
 Choose **Match opposite color** to copy paint from the matching shape without calling a model. The arrow shows the direction. You can also ask for symmetry in chat. The client gets the available directions, and the editor resolves the color locally. Reflection uses the bounds of the visible artwork. A pair must overlap by at least 80% of both visible paints after reflection. Only the marked side changes. A selected counterpart, unmatched shape or incompatible paint type prevents that direction from being offered. This operation preserves path geometry. For asymmetric drawings or a different axis, choose a color directly.
 
@@ -97,7 +109,7 @@ Regression check: use a disposable project, close the sidebar, edit a fill, then
 
 Automatic can list canvases and read the active canvas. Reading a different canvas needs review. The sidebar summarizes canvas inspection and strips signed token URLs from tool output before adding it to the transcript.
 
-Select a single SVG on the canvas or open it in Edit. When there is only one item on the canvas and nothing selected, Fil can use that item. Ask to change a color. Fil checks the workspace, canvas, node and asset before saving and verifies the new asset ID on the node. Repeat with another color to exercise version lookup.
+Select a single SVG on the canvas or open it in View or Edit. When there is only one item on the canvas and nothing selected, Fil can use that item. Ask to change a color. Fil checks the workspace, canvas, node and asset before saving and verifies the new asset ID on the node. Repeat with another color to exercise version lookup.
 
 ### Brush precision
 
@@ -135,3 +147,7 @@ Three independent AI participants used fresh sample projects without source acce
 | Discover account limits | The sidebar contradicted the account preference. | Set and revoke a limit. Check under-budget, over-budget, changed-canvas and revoked cases with no live charge. Verify removal on a disposable item. |
 
 A fourth AI participant received the two application prompts in isolation. It chose the existing-image edit and horizontal reflection. Reading back the saved SVG confirmed one changed fill and unchanged geometry on all 25 paths. Additional local fixtures covered both axes and rejected unmatched pairs. The test did not require a live subscription account. Native system popup menus and provider-specific responses need separate coverage.
+
+Two more independent AI participants tried the model and permissions menus and the shape picker. They found a hard-to-discover agent count, a model picker that closed before effort selection, a stale shape preview, and inconsistent counts after deselection. The revised composer labels the agent count, keeps supported effort settings in the same menu and shows the scope of the next action. The shape picker supports keyboard selection and German or English position and color searches.
+
+For a repeatable zoom check, select three shapes and click them again in reverse order. Both counts should agree and clear. At a 2× display scale, zoom around an off-center feature and verify its screen position, outline and hit target. Include a viewport whose height in CSS pixels is fractional. Check View and Edit separately. For progress, use three local fixture clients, return one answer early, then verify the other two remain marked as waiting. Stop a second run and check that all workers exit. The isolated UI harness invokes menu content directly and does not verify native popover positioning.

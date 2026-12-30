@@ -78,6 +78,7 @@ struct FilProposal:Identifiable {
     case "get_canvas":return L("Arbeitsfläche lesen","Inspect canvas")
     case "new_project","create_project":return L("Projekt anlegen","Create project")
     case "create_canvas":return L("Arbeitsfläche anlegen","Create canvas")
+    case "place_variants":return L("SVGs nebeneinander einfügen","Place SVGs side by side")
     case "create_vector":return L("Vektorgrafik erstellen","Create vector graphic")
     case "codex_image":return L("Bild mit Codex erstellen","Generate with Codex")
     case "inspect_controls":return L("Bedienelemente anzeigen","Inspect controls")
@@ -91,7 +92,11 @@ struct FilProposal:Identifiable {
     return String(decoding:data,as:UTF8.self)
   }
   static func parse(_ reply:String,scope:String,names:Set<String>)->FilProposal? {
-    guard !scope.isEmpty,let obj=try? JSONSerialization.jsonObject(with:Data(reply.utf8)) as? [String:Any],
+    var raw=reply.trimmingCharacters(in:.whitespacesAndNewlines)
+    if raw.hasPrefix("```"),raw.hasSuffix("```") {
+      raw=raw.split(separator:"\n").dropFirst().dropLast().joined(separator:"\n")
+    }
+    guard !scope.isEmpty,let obj=try? JSONSerialization.jsonObject(with:Data(raw.utf8)) as? [String:Any],
       let name=obj["tool"] as? String,names.contains(name),let args=obj["arguments"] as? [String:Any] else{return nil}
     return FilProposal(name:name,args:args,scope:scope)
   }

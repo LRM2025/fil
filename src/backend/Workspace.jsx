@@ -390,6 +390,27 @@ export default function Workspace({ route }) {
   );
 }
 
+function MacActivity() {
+  const [work, setWork] = useState(null);
+  useEffect(() => {
+    function update({ detail }) {
+      if (detail?.label && detail.hash === location.hash) setWork(detail);
+      else setWork(null);
+    }
+    window.addEventListener('fil:activity', update);
+    return () => window.removeEventListener('fil:activity', update);
+  }, []);
+  return (
+    work &&
+    work.hash === location.hash && (
+      <div className="lv-chat-progress" role="status">
+        <i aria-hidden="true" />
+        <span>{work.label}</span>
+      </div>
+    )
+  );
+}
+
 function Studio({ route }) {
   const { user } = useAuth();
   const { toast, openMenu } = useUI();
@@ -1686,43 +1707,132 @@ function Studio({ route }) {
     );
   }
 
-  async function createArtwork(args, vector) {
-    const name = String(args.name || '')
-      .trim()
-      .slice(0, 100);
-    if (!name) throw Error('Missing name');
-    // Validate before creating a folder. A failed model response must not leave an empty project.
-    const svg = vector ? vectorSource(args.paths) : null;
-    const projectName = vector
-      ? String(args.new_project || '')
+  // Parallel clients produce plans only. A single writer validates the
+  // entire batch, places siblings in order and verifies each saved node.
+  async function createArtwork(detail, current) {
+    const { name: operation, args } = detail;
+    const projectOnly = operation === 'create_project';
+    const batch = operation === 'place_variants';
+    const list = batch ? args.variants : [args];
+    if (!Array.isArray(list) || list.length < 1 || list.length > 6)
+      throw Error('Invalid batch');
+    const art = list.map((a) => {
+      const name = String(a.name || '')
+        .trim()
+        .slice(0, 100);
+      if (!name) throw Error('Missing name');
+      const svg = projectOnly ? null : vectorSource(a.paths);
+      const filename =
+        (name.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 70) || 'Vector') +
+        '.svg';
+      return { name, svg, filename };
+    });
+    const projectName = projectOnly
+      ? art[0].name
+      : String(args.new_project || '')
           .trim()
-          .slice(0, 100)
-      : name;
+          .slice(0, 100);
+    const hash = location.hash;
+    let board = projectName || args.new_canvas === true ? null : current;
+    const anchor = board && canvasCommands.current?.chatAnchor();
+    let saved = 0,
+      lastAsset;
+    const check = () => {
+      if (hash !== location.hash) throw Error('View changed');
+      if (
+        board === current &&
+        current &&
+        detail.anchor &&
+        detail.anchor !==
+          JSON.stringify(
+            canvasCommands.current?.chatAnchor(saved ? anchor : null),
+          )
+      )
+        throw Error('Selection changed');
+    };
+    check();
     const target = projectName
       ? (await insertProject(projectName)).id
-      : (view === 'canvas' ? canvas?.project_id : project) || null;
-    if (!vector) {
+      : current?.project_id || project || null;
+    if (projectOnly) {
       await refresh();
-      return { ok: true, text: 'Created project ' + name };
+      return { ok: true, text: 'Created project ' + art[0].name };
     }
-    const filename =
-      (name.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 70) || 'Vector') + '.svg';
-    const [file] = await uploadFiles(
-      [new File([svg], filename, { type: 'image/svg+xml' })],
-      target,
-    );
-    if (!file?.id || (target && file.project_id !== target))
-      throw Error('Check SVG in Library');
-    const c = await createCanvas(null, { file, name }, true);
-    const rows = unwrap(await readItems(db, c.id, 'id,content'));
-    if (!rows.length || (target && c.project_id !== target))
-      throw Error('Check saved canvas');
-    return {
-      ok: true,
-      text: 'Saved ' + filename + ' · ' + name,
-      canvas: c.id,
-      asset: file.id,
-    };
+    let previous = anchor?.node;
+
+    try {
+      for (const { name, filename, svg } of art) {
+        check();
+        const [file] = await uploadFiles(
+          [new File([svg], filename, { type: 'image/svg+xml' })],
+          target,
+        );
+        if (!file?.id || (target && file.project_id !== target))
+          throw Error('Check SVG in Library');
+        check();
+        if (!board) {
+          board = await createCanvas(null, { file, name }, true);
+          if (target && board.project_id !== target)
+            throw Error('Check saved canvas');
+        } else {
+          const rows = unwrap(await readItems(db, board.id, 'id,content'));
+          const source = rows.find((r) => r.id === previous)?.content;
+          if (previous && !source) throw Error('Reference changed');
+          const page = source?.sheet || anchor?.page;
+          const at = source
+            ? {
+                x: (Number(source.x) || 0) + (Number(source.w) || 280) + 96,
+                y: Number(source.y) || 0,
+              }
+            : {};
+          check();
+          const result = await api('filChatTools', {
+            workspaceId,
+            billing: readEditRoute(),
+            name: 'add_file',
+            arguments: {
+              canvas_id: board.id,
+              asset_id: file.id,
+              ...at,
+              ...(page ? { page } : {}),
+            },
+          });
+          if (!result?.ok) throw Error('Could not place SVG. Check Library.');
+        }
+        const rows = unwrap(await readItems(db, board.id, 'id,content'));
+        const item = rows.find((r) => r.content?.assetId === file.id);
+        if (!item) throw Error('Could not verify the saved SVG');
+        previous = item.id;
+        lastAsset = file.id;
+        saved++;
+        if (detail.run)
+          window.webkit?.messageHandlers?.filChat?.postMessage({
+            action: 'placed',
+            run: detail.run,
+            count: String(saved),
+          });
+      }
+      await refresh();
+      const names = art.map((a) => a.filename).join(', ');
+      return {
+        ok: true,
+        text:
+          (window.filMacLanguage === 'de' ? 'Gespeichert · ' : 'Saved · ') +
+          names +
+          ' · ' +
+          board.name,
+        canvas: board.id,
+        asset: lastAsset,
+        saved,
+      };
+    } catch (error) {
+      await refresh().catch(fail);
+      return {
+        ok: false,
+        text: saved + ' / ' + art.length + ' · ' + error.message,
+        saved,
+      };
+    }
   }
 
   const newCanvas = () => task(() => createCanvas());
@@ -1823,7 +1933,7 @@ function Studio({ route }) {
               return null;
             return save(last.text, last.other, 0, !last.redo);
           }
-          if (q.op === 'peek' && q.preview) {
+          if (q.op === 'peek' && (q.preview || q.context)) {
             const info = { id, svg: true, title: file.name || '' };
             // Swatches are local hints. Skip previews for large files and
             // unsupported styles. Begin still validates the latest version.
@@ -1834,9 +1944,9 @@ function Studio({ route }) {
                 return info;
               const svg = await res.text();
               if (svg.length <= 512000) {
-                info.colors = Object.values(
-                  vectorEdit(svg, null, false).colors,
-                ).flat();
+                const edit = vectorEdit(svg, null, false);
+                info.colors = Object.values(edit.colors).flat();
+                if (q.context) info.reference = edit.reference();
               }
             } catch {
               return info;
@@ -1942,6 +2052,9 @@ function Studio({ route }) {
           scope,
           view,
           approval: prefs(),
+          anchor: current
+            ? JSON.stringify(canvasCommands.current?.chatAnchor() || null)
+            : '',
           count: canvases.length,
           projects: projects.length,
           project: project || '',
@@ -1983,13 +2096,14 @@ function Studio({ route }) {
             return result;
           })();
         } else if (
+          detail.name === 'place_variants' ||
           detail.name === 'create_vector' ||
           detail.name === 'create_project'
         ) {
-          detail.result = createArtwork(
-            detail.args,
-            detail.name === 'create_vector',
-          ).catch((e) => ({ ok: false, text: e.message }));
+          detail.result = createArtwork(detail, current).catch((e) => ({
+            ok: false,
+            text: e.message,
+          }));
         } else if (detail.name === 'new_project') {
           setProjectSuggestion(String(detail.args?.name || '').slice(0, 100));
           setModal('project');
@@ -4613,6 +4727,7 @@ function Studio({ route }) {
             />
           </div>
         </header>
+        {window.webkit?.messageHandlers?.filChat && <MacActivity />}
         <CanvasPane
           on={canvasOn}
           {...shared}

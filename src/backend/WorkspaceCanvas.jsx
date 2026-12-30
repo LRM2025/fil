@@ -20426,6 +20426,15 @@ function Board({
   // ⌘K's commands for this canvas. Gone with the canvas.
   if (commands)
     commands.current = {
+      chatAnchor(pinned) {
+        // A sibling removes the implicit single-node target. Keep its identity
+        // while writing, but always check the user's actual selection.
+        const open = fullRef.current?.node || '';
+        const ids = open ? [open] : sels;
+        const node = open || (ids.length ? chatNode : pinned?.node ?? chatNode);
+        const c = node && contentOf(node);
+        return { node: node || '', asset: c?.assetId || '', page: pageRef.current.sheet.id || '', open, ids };
+      },
       colorTarget() {
         return !fullRef.current && chatAsset ? chatNode : null;
       },

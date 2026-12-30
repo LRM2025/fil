@@ -85,6 +85,15 @@ enum PersonalClient: String, CaseIterable, Identifiable {
 
 // Each request runs from a private empty directory. Keep only the answer in memory.
 final class ClientRequest: @unchecked Sendable {
+  // Events carry only the transport state. Never forward output chunks,
+  // authentication details, command lines or private reasoning to the UI.
+  enum Event {case checking,waiting,receiving}
+  private let activity: @Sendable (Event)->Void
+  private let attachment:Data?
+  init(attachment:Data?=nil, activity:@escaping @Sendable (Event)->Void = {_ in}) {
+    self.attachment=attachment
+    self.activity=activity
+  }
   private let lock = NSLock()
   private var running: Process?
   private var stopped = false
@@ -158,9 +167,11 @@ final class ClientRequest: @unchecked Sendable {
         defer {try? stdin.fileHandleForWriting.close()}
         try stdin.fileHandleForWriting.write(contentsOf: input)
       }
+      if input != nil {activity(.waiting)}
       var data=Data()
       while let read = try stdout.fileHandleForReading.read(upToCount:65536), !read.isEmpty {
         guard data.count+read.count<=4_194_304 else { throw Issue(L("Antwort zu groß.", "Response too large.")) }
+        if input != nil && data.isEmpty {activity(.receiving)}
         data.append(read)
       }
       task.waitUntilExit()
@@ -168,6 +179,8 @@ final class ClientRequest: @unchecked Sendable {
       if cancelled { throw Issue(L("Chat gestoppt oder Zeitlimit erreicht.", "Chat stopped or timed out.")) }
       return (data,task.terminationStatus)
     }
+    guard attachment==nil || client == .codex else{throw Issue(L("Bildreferenzen benötigen Codex.","Image references require Codex."))}
+    activity(.checking)
     let (state,code) = try perform(client.check,nil,15)
     guard client.accepts(state,code) else {
       throw Issue(L("Bitte zuerst in ⌘3 mit dem Abo anmelden.", "Sign in with your subscription in ⌘3 first."))
@@ -178,7 +191,7 @@ final class ClientRequest: @unchecked Sendable {
     }
     var args=try choice.arguments(client,catalog:catalog)
     if client == .codex {
-      if let source {
+      if let source = source ?? attachment {
         let path=dir.appendingPathComponent("source.png")
         try source.write(to:path)
         args.insert(contentsOf:["--image",path.path],at:args.count-1)

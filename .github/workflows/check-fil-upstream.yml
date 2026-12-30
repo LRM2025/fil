@@ -1,0 +1,34 @@
+name: Check Fil upstream on Apple Silicon
+on:
+  schedule:
+    - cron: '27 4 * * *'
+  workflow_dispatch:
+concurrency: fil-upstream-check
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'LRM2025/fil' && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: feat/macos-design-workflow
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the combination in a disposable checkout
+        run: |
+          git fetch --no-tags https://github.com/MengTo/fil.git refs/heads/main
+          echo "Contribution $(git rev-parse HEAD), upstream $(git rev-parse FETCH_HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          git -c user.name=CI -c user.email=ci@example.invalid merge --no-ff --no-commit FETCH_HEAD
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          architecture: arm64
+      - name: Install locked dependencies without lifecycle scripts
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix PenImport --ignore-scripts --no-audit --no-fund
+      - name: Check editor, MCP, importer, native chat and isolated app runtime
+        run: bash macos/check.sh
